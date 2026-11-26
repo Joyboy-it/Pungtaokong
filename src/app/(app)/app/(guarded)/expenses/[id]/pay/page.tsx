@@ -1,4 +1,3 @@
-import { ArrowLeft } from "lucide-react";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { withTransaction } from "@/lib/db";
@@ -6,8 +5,8 @@ import { ExpenseError, expenses } from "@/modules/expenses";
 import { can } from "@/modules/identity";
 import { treasury } from "@/modules/treasury";
 import { Banner } from "@/ui/Banner";
-import { LinkButton } from "@/ui/LinkButton";
 import { requirePageActor } from "../../../../guard";
+import { BackLink } from "../../../BackLink";
 import { PayWizard } from "./PayWizard";
 
 export default async function PayExpensePage({ params }: { params: Promise<{ id: string }> }) {
@@ -31,17 +30,16 @@ export default async function PayExpensePage({ params }: { params: Promise<{ id:
   if (detail.status !== "approved") {
     return (
       <>
+        <BackLink href={`/app/expenses/${id}`} />
         <h1>จ่ายเงิน</h1>
         <Banner tone="warning">รายการนี้ยังไม่อยู่ในสถานะที่จ่ายเงินได้ จ่ายเงินได้เฉพาะรายจ่ายที่อนุมัติแล้วและยังไม่ได้จ่าย</Banner>
-        <LinkButton href={`/app/expenses/${id}`} icon={ArrowLeft} variant="secondary">
-          กลับไปดูรายการ
-        </LinkButton>
       </>
     );
   }
 
   return (
     <>
+      <BackLink href={`/app/expenses/${id}`} />
       <PayWizard
         expenseId={id}
         payee={detail.payee ?? "ยังไม่ระบุผู้รับเงิน"}

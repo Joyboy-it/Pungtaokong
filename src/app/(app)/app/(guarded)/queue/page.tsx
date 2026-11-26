@@ -1,4 +1,5 @@
 import { withTransaction } from "@/lib/db";
+import type { Tx } from "@/lib/db";
 import { approval, canView } from "@/modules/approval";
 import type { ApprovalCaseRow, Status } from "@/modules/approval";
 import { ExpenseError, expenses } from "@/modules/expenses";
@@ -11,10 +12,19 @@ import { ListRow } from "@/ui/ListRow";
 import { StatusBadge } from "@/ui/StatusBadge";
 import { requirePageActor } from "../../guard";
 import { money, thaiDateTime } from "../format";
+import { actedInRound } from "../steps";
 import styles from "./queue.module.css";
 
-type Tx = Parameters<Parameters<typeof withTransaction>[0]>[0];
-type Item = { key: string; href: string; title: string; typeLabel: string; row: ApprovalCaseRow; makerName: string };
+type Item = {
+  key: string;
+  href: string;
+  title: string;
+  typeLabel: string;
+  row: ApprovalCaseRow;
+  /** เวลาของขั้นล่าสุดในรอบนี้ (ส่งตรวจ หรืออนุมัติครั้งก่อน) ใช้เรียง "เก่าสุดก่อน" */
+  since: Date;
+  makerName: string;
+};
 
 const EXPENSE = "expense";
 const OPENING = "opening_balance";
@@ -54,6 +64,10 @@ async function load(tx: Tx, actor: Actor, status: Status): Promise<Item[]> {
   const names = await displayNames(tx, cases.map((row) => row.makerId));
   const items: Item[] = [];
   for (const row of cases) {
+    const steps = await approval.historyOf(tx, row.recordType, row.recordId);
+    // ผู้ตรวจของรอบนี้อนุมัติไม่ได้ และผู้ที่อนุมัติไปแล้วอนุมัติซ้ำไม่ได้ (approval ปฏิเสธอยู่แล้ว จึงไม่แสดงในคิว)
+    if (status === "pending_approval" && actedInRound(steps, row.round, actor.id, "review", "approve")) continue;
+    const since = steps.filter((s) => s.round === row.round).reduce<Date>((latest, s) => (s.at > latest ? s.at : latest), row.createdAt);
     let found: { href: string; title: string } | null = null;
     let typeLabel = row.recordType === EXPENSE ? "รายจ่าย" : "ยอดยกมา";
     if (row.recordType === REVERSAL) {
@@ -64,9 +78,9 @@ async function load(tx: Tx, actor: Actor, status: Status): Promise<Item[]> {
     } else {
       found = await sourceOf(tx, actor, row.recordType, row.recordId, accountNames);
     }
-    if (found) items.push({ key: row.id, ...found, typeLabel, row, makerName: names.get(row.makerId) ?? "ไม่ทราบชื่อ" });
+    if (found) items.push({ key: row.id, ...found, typeLabel, row, since, makerName: names.get(row.makerId) ?? "ไม่ทราบชื่อ" });
   }
-  return items;
+  return items.sort((a, b) => a.since.getTime() - b.since.getTime());
 }
 
 function Section({ heading, empty, items }: { heading: string; empty: string; items: Item[] }) {
@@ -82,7 +96,7 @@ function Section({ heading, empty, items }: { heading: string; empty: string; it
               key={item.key}
               href={item.href}
               title={item.title}
-              subtitle={`${item.typeLabel} · โดย ${item.makerName} · ส่งเมื่อ ${thaiDateTime(item.row.createdAt)}`}
+              subtitle={`${item.typeLabel} · โดย ${item.makerName} · รอมาตั้งแต่ ${thaiDateTime(item.since)}`}
               amount={money(item.row.amount)}
               badge={<StatusBadge status={item.row.status} round={item.row.round} />}
             />

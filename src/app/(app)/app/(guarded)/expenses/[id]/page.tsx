@@ -1,7 +1,8 @@
-import { ArrowLeft, CreditCard, Pencil, Undo2 } from "lucide-react";
+import { CreditCard, Pencil, Undo2 } from "lucide-react";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { withTransaction } from "@/lib/db";
+import { approval } from "@/modules/approval";
 import type { Action } from "@/modules/approval";
 import { ExpenseError, expenses } from "@/modules/expenses";
 import type { ExpenseDetail } from "@/modules/expenses";
@@ -14,6 +15,7 @@ import { LinkButton } from "@/ui/LinkButton";
 import { StatusBadge } from "@/ui/StatusBadge";
 import { requirePageActor } from "../../../guard";
 import { money, thaiDay } from "../../format";
+import { BackLink } from "../../BackLink";
 import { HistoryList } from "../../HistoryList";
 import { ReversalCard } from "../../ReversalCard";
 import { FLAG_HINTS, FLAG_LABELS, GENERAL_PURPOSE, PAYMENT_METHODS } from "../labels";
@@ -43,14 +45,22 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
         detail.reversal ? reversals.get(tx, detail.reversal.id) : Promise.resolve(null),
       ]);
       const names = await displayNames(tx, reversal ? [reversal.makerId] : []);
-      return { detail, purposes, accounts, reversal, reverserName: reversal ? (names.get(reversal.makerId) ?? "ไม่ทราบชื่อ") : "" };
+      const reversalSteps = reversal ? await approval.historyOf(tx, "reversal", reversal.id) : [];
+      return {
+        detail,
+        purposes,
+        accounts,
+        reversal,
+        reversalSteps,
+        reverserName: reversal ? (names.get(reversal.makerId) ?? "ไม่ทราบชื่อ") : "",
+      };
     });
   } catch (error) {
     if (error instanceof ExpenseError && error.code === "NOT_FOUND") notFound();
     throw error;
   }
 
-  const { detail, purposes, accounts, reversal, reverserName } = data;
+  const { detail, purposes, accounts, reversal, reversalSteps, reverserName } = data;
   const view = expenseView(actor, detail);
   const purposeName = detail.purposeId ? (purposes.find((p) => p.id === detail.purposeId)?.name ?? "วัตถุประสงค์") : GENERAL_PURPOSE;
   const total = money(detail.total);
@@ -61,6 +71,7 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
 
   return (
     <>
+      <BackLink href="/app/expenses" />
       <h1>{`รายจ่าย ${payee}`}</h1>
       <p>
         <StatusBadge status={detail.status} round={detail.round} />
@@ -180,15 +191,12 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
             ยกเลิกรายการนี้
           </LinkButton>
         ) : null}
-        <LinkButton href="/app/expenses" icon={ArrowLeft} variant="secondary">
-          กลับไปรายการรายจ่าย
-        </LinkButton>
       </div>
-      {view.specs.length > 0 ? <ExpenseActions id={id} specs={view.specs} summary={summary} /> : null}
+      <ExpenseActions id={id} specs={view.specs} summary={summary} />
 
       {reversal ? (
         <section className={styles.section}>
-          <ReversalCard reversal={reversal} actor={actor} subject={`ของรายจ่ายให้ ${payee}`} makerName={reverserName} />
+          <ReversalCard reversal={reversal} actor={actor} subject={`ของรายจ่ายให้ ${payee}`} makerName={reverserName} steps={reversalSteps} />
         </section>
       ) : null}
 

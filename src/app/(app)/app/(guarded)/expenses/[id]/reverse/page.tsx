@@ -1,11 +1,10 @@
-import { ArrowLeft } from "lucide-react";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { withTransaction } from "@/lib/db";
 import { ExpenseError, expenses } from "@/modules/expenses";
 import { Banner } from "@/ui/Banner";
-import { LinkButton } from "@/ui/LinkButton";
 import { requirePageActor } from "../../../../guard";
+import { BackLink } from "../../../BackLink";
 import { money } from "../../../format";
 import { expenseView } from "../specs";
 import { ReverseForm } from "./ReverseForm";
@@ -26,14 +25,17 @@ export default async function ReverseExpensePage({ params }: { params: Promise<{
   if (!expenseView(actor, detail).canReverse) {
     return (
       <>
+        <BackLink href={`/app/expenses/${id}`} />
         <h1>ยกเลิกรายการจ่ายเงิน</h1>
         <Banner tone="warning">ยกเลิกรายการนี้ไม่ได้ เพราะรายการยังไม่ได้จ่ายเงิน มีคำขอยกเลิกอยู่แล้ว หรือคุณไม่มีสิทธิ์ขอยกเลิก</Banner>
-        <LinkButton href={`/app/expenses/${id}`} icon={ArrowLeft} variant="secondary">
-          กลับไปดูรายการ
-        </LinkButton>
       </>
     );
   }
 
-  return <ReverseForm expenseId={id} payee={detail.payee ?? "ยังไม่ระบุผู้รับเงิน"} total={money(detail.total)} />;
+  return (
+    <>
+      <BackLink href={`/app/expenses/${id}`} />
+      <ReverseForm expenseId={id} payee={detail.payee ?? "ยังไม่ระบุผู้รับเงิน"} total={money(detail.total)} />
+    </>
+  );
 }

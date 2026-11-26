@@ -48,26 +48,27 @@ export function ActionPanel<K extends string>({ specs, summary, run }: Props<K>)
   const router = useRouter();
   const [active, setActive] = useState<ActionSpec<K> | null>(null);
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  /** ข้อผิดพลาดแสดงในกล่องยืนยันที่ยังเปิดอยู่ เพื่อให้เหตุผลที่พิมพ์ไว้ไม่หาย */
+  const [failure, setFailure] = useState<string | null>(null);
   const busy = useRef(false);
 
   async function confirm(reason?: string) {
     if (!active || busy.current) return;
     busy.current = true;
     setPending(true);
+    setFailure(null);
     try {
       const result = await run(active.action, reason);
-      const done = active.done;
-      setActive(null);
       if (result.ok) {
-        setNotice({ tone: "success", text: done });
+        setNotice(active.done);
+        setActive(null);
         router.refresh();
       } else {
-        setNotice({ tone: "error", text: result.message });
+        setFailure(result.message);
       }
     } catch {
-      setActive(null);
-      setNotice({ tone: "error", text: "เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง" });
+      setFailure("เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง");
     } finally {
       busy.current = false;
       setPending(false);
@@ -76,22 +77,25 @@ export function ActionPanel<K extends string>({ specs, summary, run }: Props<K>)
 
   return (
     <>
-      {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
-      <div className={styles.actions}>
-        {specs.map((spec) => (
-          <Button
-            key={spec.action}
-            variant={spec.variant ?? "primary"}
-            icon={ICONS[spec.action] ?? CircleCheck}
-            onClick={() => {
-              setNotice(null);
-              setActive(spec);
-            }}
-          >
-            {spec.label}
-          </Button>
-        ))}
-      </div>
+      {notice ? <Banner tone="success">{notice}</Banner> : null}
+      {specs.length > 0 ? (
+        <div className={styles.actions}>
+          {specs.map((spec) => (
+            <Button
+              key={spec.action}
+              variant={spec.variant ?? "primary"}
+              icon={ICONS[spec.action] ?? CircleCheck}
+              onClick={() => {
+                setNotice(null);
+                setFailure(null);
+                setActive(spec);
+              }}
+            >
+              {spec.label}
+            </Button>
+          ))}
+        </div>
+      ) : null}
       <ConfirmDialog
         key={active?.action ?? "none"}
         open={active !== null}
@@ -101,7 +105,9 @@ export function ActionPanel<K extends string>({ specs, summary, run }: Props<K>)
         pending={pending}
         onCancel={() => setActive(null)}
         onConfirm={confirm}
-      />
+      >
+        {failure ? <Banner tone="error">{failure}</Banner> : null}
+      </ConfirmDialog>
     </>
   );
 }

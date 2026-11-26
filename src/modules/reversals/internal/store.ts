@@ -90,7 +90,7 @@ export async function request(
     if (error instanceof MoneyError) throw new ReversalError("INVALID", "Invalid reversal amount");
     throw error;
   }
-  if (Number(amount) <= 0) throw new ReversalError("INVALID", "Reversal amount must be greater than zero");
+  if (parseMoney(amount).lte(0)) throw new ReversalError("INVALID", "Reversal amount must be greater than zero");
 
   const entry = await tx.journalEntry.findUnique({ where: { id: r.entryId }, select: { id: true } });
   if (!entry) throw new ReversalError("NOT_FOUND", `Journal entry ${r.entryId} not found`);

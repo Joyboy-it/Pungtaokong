@@ -2,6 +2,8 @@ import type { Status } from "@/modules/approval";
 import { can } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
 import type { ActionSpec } from "../../ActionPanel";
+import { actedInRound } from "../../steps";
+import type { Step } from "../../steps";
 
 export type ExpenseActionKind = "review" | "approve" | "sendBack" | "reject" | "cancel";
 export type ExpenseActionSpec = ActionSpec<ExpenseActionKind>;
@@ -42,9 +44,12 @@ export type ExpenseView = {
  */
 export function expenseView(
   actor: Actor,
-  detail: { status: Status; makerId: string; reversal: { status: Status } | null },
+  detail: { status: Status; makerId: string; round: number; history: Step[]; reversal: { status: Status } | null },
 ): ExpenseView {
   const isMaker = detail.makerId === actor.id;
+  // ผู้ตรวจของรอบนี้อนุมัติ/ไม่อนุมัติไม่ได้ และผู้ที่อนุมัติไปแล้วอนุมัติซ้ำไม่ได้ (เซิร์ฟเวอร์ตรวจซ้ำ)
+  const reviewed = actedInRound(detail.history, detail.round, actor.id, "review");
+  const approved = actedInRound(detail.history, detail.round, actor.id, "approve");
   const none: ExpenseView = { specs: [], canEdit: false, canPay: false, canReverse: false };
   switch (detail.status) {
     case "draft": {
@@ -89,15 +94,19 @@ export function expenseView(
       return {
         ...none,
         specs:
-          !isMaker && can(actor, "record.approve")
+          !isMaker && !reviewed && can(actor, "record.approve")
             ? [
-                {
-                  action: "approve",
-                  label: "อนุมัติ",
-                  question: "อนุมัติรายจ่าย",
-                  confirmLabel: "ยืนยันการอนุมัติ",
-                  done: "อนุมัติแล้ว",
-                },
+                ...(approved
+                  ? []
+                  : [
+                      {
+                        action: "approve",
+                        label: "อนุมัติ",
+                        question: "อนุมัติรายจ่าย",
+                        confirmLabel: "ยืนยันการอนุมัติ",
+                        done: "อนุมัติแล้ว",
+                      } satisfies ExpenseActionSpec,
+                    ]),
                 SEND_BACK,
                 REJECT,
               ]
@@ -107,7 +116,7 @@ export function expenseView(
       return {
         ...none,
         canPay: can(actor, "record.post"),
-        specs: !isMaker && can(actor, "record.approve") ? [REJECT] : [],
+        specs: !isMaker && !reviewed && can(actor, "record.approve") ? [REJECT] : [],
       };
     case "posted": {
       const closed = detail.reversal === null || detail.reversal.status === "rejected" || detail.reversal.status === "cancelled";

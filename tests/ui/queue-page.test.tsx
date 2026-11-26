@@ -108,6 +108,23 @@ describe("work queue page", () => {
     expect(screen.queryByText(waitingReview)).toBeNull();
   });
 
+  it("does not offer an approver the records they reviewed themselves", async () => {
+    const both = actor(["checker", "approver"], 3);
+    const reviewedByMe = tag();
+    const reviewedByOther = tag();
+    await renderQueue(both, async (tx, w) => {
+      const owner = maker();
+      const mine = await draftExpense(tx, owner, w, { payee: reviewedByMe });
+      await expenses.act(tx, owner, mine, "submit");
+      await expenses.act(tx, both, mine, "review");
+      const theirs = await draftExpense(tx, owner, w, { payee: reviewedByOther });
+      await expenses.act(tx, owner, theirs, "submit");
+      await expenses.act(tx, checker(), theirs, "review");
+    });
+    expect(screen.getByText(reviewedByOther)).toBeTruthy();
+    expect(screen.queryByText(reviewedByMe)).toBeNull();
+  });
+
   it("hides the viewer's own records (separation of duties) and drafts", async () => {
     const both = actor(["maker", "checker"]);
     const mine = tag();

@@ -31,6 +31,7 @@ import { expenses } from "@/modules/expenses";
 import type { Actor } from "@/modules/identity";
 import { disconnect } from "../helpers/db";
 import {
+  actor,
   approvedExpense,
   approver,
   cashPayment,
@@ -120,6 +121,31 @@ describe("expense detail page: buttons by role and status", () => {
 
     await renderDetail(owner, seed);
     expect(buttons()).toEqual([]);
+  });
+
+  it("hides approve and reject from the person who reviewed it, even when they hold both roles", async () => {
+    const owner = maker();
+    const both = actor(["checker", "approver"], 3);
+    const seed = async (tx: Tx, w: World) => {
+      const id = await draftExpense(tx, owner, w, { payee });
+      await expenses.act(tx, owner, id, "submit");
+      await expenses.act(tx, both, id, "review");
+      return id;
+    };
+    await renderDetail(both, seed);
+    expect(buttons()).toEqual([]);
+    cleanup();
+
+    await renderDetail(approver(), seed);
+    expect(buttons()).toEqual(["อนุมัติ", "ส่งกลับให้แก้ไข", "ไม่อนุมัติ"]);
+  });
+
+  it("puts a labelled back button at the top that returns to the list", async () => {
+    const me = maker();
+    await renderDetail(me, (tx, w) => draftExpense(tx, me, w, { payee }));
+    const back = screen.getByRole("link", { name: /ย้อนกลับ/ });
+    expect(back.getAttribute("href")).toBe("/app/expenses");
+    expect(screen.getAllByRole("link")[0]).toBe(back);
   });
 
   it("shows a pay link on an approved expense only to those who may post", async () => {

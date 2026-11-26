@@ -2,6 +2,8 @@ import type { Status } from "@/modules/approval";
 import { can } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
 import type { ActionSpec } from "./ActionPanel";
+import { actedInRound } from "./steps";
+import type { Step } from "./steps";
 
 export type ReversalActionKind = "submit" | "review" | "approve" | "sendBack" | "reject" | "post";
 export type ReversalActionSpec = ActionSpec<ReversalActionKind>;
@@ -27,8 +29,14 @@ const REJECT: ReversalActionSpec = {
 };
 
 /** ปุ่มของคำขอกลับรายการตามสถานะและสิทธิ์ (ผู้ขอไม่เห็นปุ่มตรวจสอบ/อนุมัติของคำขอตัวเอง) */
-export function reversalActionSpecs(actor: Actor, reversal: { status: Status; makerId: string }): ReversalActionSpec[] {
+export function reversalActionSpecs(
+  actor: Actor,
+  reversal: { status: Status; makerId: string; round: number },
+  steps: Step[],
+): ReversalActionSpec[] {
   const isMaker = reversal.makerId === actor.id;
+  const reviewed = actedInRound(steps, reversal.round, actor.id, "review");
+  const approved = actedInRound(steps, reversal.round, actor.id, "approve");
   switch (reversal.status) {
     case "draft":
       return isMaker && can(actor, "record.create")
@@ -58,15 +66,19 @@ export function reversalActionSpecs(actor: Actor, reversal: { status: Status; ma
           ]
         : [];
     case "pending_approval":
-      return !isMaker && can(actor, "record.approve")
+      return !isMaker && !reviewed && can(actor, "record.approve")
         ? [
-            {
-              action: "approve",
-              label: "อนุมัติ",
-              question: "อนุมัติคำขอยกเลิกรายการ",
-              confirmLabel: "ยืนยันการอนุมัติ",
-              done: "อนุมัติแล้ว",
-            },
+            ...(approved
+              ? []
+              : [
+                  {
+                    action: "approve",
+                    label: "อนุมัติ",
+                    question: "อนุมัติคำขอยกเลิกรายการ",
+                    confirmLabel: "ยืนยันการอนุมัติ",
+                    done: "อนุมัติแล้ว",
+                  } satisfies ReversalActionSpec,
+                ]),
             SEND_BACK,
             REJECT,
           ]
@@ -82,7 +94,7 @@ export function reversalActionSpecs(actor: Actor, reversal: { status: Status; ma
           done: "บันทึกการยกเลิกรายการแล้ว",
         });
       }
-      if (!isMaker && can(actor, "record.approve")) specs.push(REJECT);
+      if (!isMaker && !reviewed && can(actor, "record.approve")) specs.push(REJECT);
       return specs;
     }
     default:

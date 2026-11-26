@@ -172,7 +172,7 @@ describe("openingActionSpecs", () => {
   const approver = { id: "ap", roles: ["approver"], approverTier: 1 } as Actor;
   const poster = { id: "f", roles: ["finance_admin"] } as Actor;
   const names = (actor: Actor, status: Parameters<typeof openingActionSpecs>[1]["status"], makerId = "m") =>
-    openingActionSpecs(actor, { status, makerId }).map((s) => s.action);
+    openingActionSpecs(actor, { status, makerId, round: 1 }, []).map((s) => s.action);
 
   it("offers each role only the steps it may take, and never a self review", () => {
     expect(names(maker, "draft")).toEqual(["cancel"]);
@@ -190,7 +190,7 @@ describe("openingActionSpecs", () => {
   });
 
   it("every step that needs a reason says so, and none is silent about its effect", () => {
-    const all = openingActionSpecs(checker, { status: "pending_review", makerId: "m" });
+    const all = openingActionSpecs(checker, { status: "pending_review", makerId: "m", round: 1 }, []);
     for (const spec of all) {
       expect(spec.question).not.toBe("");
       expect(spec.done).not.toBe("");
@@ -200,7 +200,7 @@ describe("openingActionSpecs", () => {
 });
 
 describe("OpeningActions", () => {
-  const specs = openingActionSpecs({ id: "c", roles: ["checker"] } as Actor, { status: "pending_review", makerId: "m" });
+  const specs = openingActionSpecs({ id: "c", roles: ["checker"] } as Actor, { status: "pending_review", makerId: "m", round: 1 }, []);
   const summary = "ของบัญชี ออมทรัพย์ A รวม 3,500.50 บาท";
 
   it("restates the action, account and total, and needs a reason for sending back", async () => {
@@ -235,7 +235,7 @@ describe("OpeningActions", () => {
 
   it("a reversal request goes through the reversal action", async () => {
     const user = userEvent.setup();
-    const reverse = openingActionSpecs({ id: "m", roles: ["maker"] } as Actor, { status: "posted", makerId: "m" });
+    const reverse = openingActionSpecs({ id: "m", roles: ["maker"] } as Actor, { status: "posted", makerId: "m", round: 1 }, []);
     render(<OpeningActions id={DRAFT_ID} specs={reverse} summary={summary} />);
     await user.click(screen.getByRole("button", { name: "ขอกลับรายการ" }));
     await user.type(screen.getByLabelText("เหตุผล"), "บันทึกผิดบัญชี");

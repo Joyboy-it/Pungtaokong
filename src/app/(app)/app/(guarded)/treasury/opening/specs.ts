@@ -1,6 +1,8 @@
 import type { Status } from "@/modules/approval";
 import { can } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
+import { actedInRound } from "../../steps";
+import type { Step } from "../../steps";
 import type { OpeningActionSpec } from "./OpeningActions";
 
 const SEND_BACK: OpeningActionSpec = {
@@ -27,8 +29,14 @@ const REJECT: OpeningActionSpec = {
  * ปุ่มที่ควรแสดงตามสถานะและสิทธิ์ (เพื่อไม่ให้เห็นปุ่มที่ทำไม่ได้) เซิร์ฟเวอร์ตรวจซ้ำทุกครั้งที่กด
  * ผู้บันทึกไม่เห็นปุ่มตรวจสอบ/อนุมัติของรายการตัวเอง (แยกหน้าที่)
  */
-export function openingActionSpecs(actor: Actor, detail: { status: Status; makerId: string }): OpeningActionSpec[] {
+export function openingActionSpecs(
+  actor: Actor,
+  detail: { status: Status; makerId: string; round: number },
+  steps: Step[],
+): OpeningActionSpec[] {
   const isMaker = detail.makerId === actor.id;
+  const reviewed = actedInRound(steps, detail.round, actor.id, "review");
+  const approved = actedInRound(steps, detail.round, actor.id, "approve");
   switch (detail.status) {
     case "draft":
       return isMaker && can(actor, "record.create")
@@ -59,15 +67,19 @@ export function openingActionSpecs(actor: Actor, detail: { status: Status; maker
           ]
         : [];
     case "pending_approval":
-      return !isMaker && can(actor, "record.approve")
+      return !isMaker && !reviewed && can(actor, "record.approve")
         ? [
-            {
-              action: "approve",
-              label: "อนุมัติ",
-              question: "อนุมัติยอดยกมา",
-              confirmLabel: "ยืนยันการอนุมัติ",
-              done: "อนุมัติแล้ว",
-            },
+            ...(approved
+              ? []
+              : [
+                  {
+                    action: "approve",
+                    label: "อนุมัติ",
+                    question: "อนุมัติยอดยกมา",
+                    confirmLabel: "ยืนยันการอนุมัติ",
+                    done: "อนุมัติแล้ว",
+                  } satisfies OpeningActionSpec,
+                ]),
             SEND_BACK,
             REJECT,
           ]
@@ -83,7 +95,7 @@ export function openingActionSpecs(actor: Actor, detail: { status: Status; maker
           done: "บันทึกบัญชีแล้ว",
         });
       }
-      if (!isMaker && can(actor, "record.approve")) specs.push(REJECT);
+      if (!isMaker && !reviewed && can(actor, "record.approve")) specs.push(REJECT);
       return specs;
     }
     case "posted":

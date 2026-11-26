@@ -5,6 +5,7 @@ import { StatusBadge } from "@/ui/StatusBadge";
 import { money } from "./format";
 import { ReversalActions } from "./ReversalActions";
 import { reversalActionSpecs } from "./reversal-specs";
+import type { Step } from "./steps";
 import styles from "./reversal.module.css";
 
 type Props = {
@@ -13,11 +14,13 @@ type Props = {
   /** ข้อความท้ายคำถามในกล่องยืนยัน เช่น "ของรายจ่ายให้ ร้านสมชาย" */
   subject: string;
   makerName: string;
+  /** ประวัติขั้นของคำขอนี้ (ใช้ซ่อนปุ่มที่ผู้ตรวจของรอบนี้ทำไม่ได้) */
+  steps: Step[];
 };
 
 /** คำขอยกเลิก (กลับรายการ) ของรายการที่ Post แล้ว พร้อมปุ่มตามสิทธิ์ ใช้ร่วมกันระหว่างรายจ่ายและยอดยกมา */
-export function ReversalCard({ reversal, actor, subject, makerName }: Props) {
-  const specs = reversalActionSpecs(actor, reversal);
+export function ReversalCard({ reversal, actor, subject, makerName, steps }: Props) {
+  const specs = reversalActionSpecs(actor, reversal, steps);
   return (
     <Card>
       <h2>คำขอยกเลิกรายการ</h2>
@@ -44,9 +47,7 @@ export function ReversalCard({ reversal, actor, subject, makerName }: Props) {
           </div>
         ) : null}
       </dl>
-      {specs.length > 0 ? (
-        <ReversalActions id={reversal.id} specs={specs} summary={`${subject} รวม ${money(reversal.amount)} บาท`} />
-      ) : null}
+      <ReversalActions id={reversal.id} specs={specs} summary={`${subject} รวม ${money(reversal.amount)} บาท`} />
     </Card>
   );
 }

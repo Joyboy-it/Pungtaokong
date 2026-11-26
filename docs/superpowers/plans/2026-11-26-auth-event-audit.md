@@ -53,7 +53,7 @@ tests/identity/auth-audit.test.ts             (ใหม่)
 
 **Interfaces:**
 - Produces:
-  - `type AuthRequestInfo = { path: string; userId: string | null; hadSession: boolean; succeeded: boolean; newSession: boolean; ip?: string; userAgent?: string }`
+  - `type AuthRequestInfo = { path: string; userId: string | null; pendingTwoFactor: boolean; succeeded: boolean; newSession: boolean; ip?: string; userAgent?: string }`
   - `describeAuthEvent(info: AuthRequestInfo): AuditEvent | null`
   - `recordAuthEvent(tx: Tx, info: AuthRequestInfo): Promise<{ id: string } | null>`
 - ตารางแปลง (เมื่อ `succeeded` และ `userId` ไม่ใช่ null เท่านั้น):
@@ -62,8 +62,8 @@ tests/identity/auth-audit.test.ts             (ใหม่)
 |---|---|---|---|
 | `/sign-in/email` | `newSession` | `sign_in` | `{ method: "password" }` |
 | `/passkey/verify-authentication` | `newSession` | `sign_in` | `{ method: "passkey" }` |
-| `/two-factor/verify-totp` | `!hadSession && newSession` | `sign_in` | `{ method: "totp" }` |
-| `/two-factor/verify-totp` | `hadSession` | `two_factor_enable` | ไม่มี |
+| `/two-factor/verify-totp` | `pendingTwoFactor && newSession` | `sign_in` | `{ method: "totp" }` |
+| `/two-factor/verify-totp` | `!pendingTwoFactor && newSession` | `two_factor_enable` | ไม่มี |
 | `/two-factor/verify-backup-code` | `newSession` | `sign_in` | `{ method: "backup_code" }` |
 | `/change-password` | | `change_password` | ไม่มี |
 | `/two-factor/disable` | | `two_factor_disable` | ไม่มี |
@@ -72,6 +72,8 @@ tests/identity/auth-audit.test.ts             (ใหม่)
 | `/passkey/delete-passkey` | | `passkey_remove` | ไม่มี |
 
 path อื่นทั้งหมดคืน `null`
+
+ที่มาของเงื่อนไข (อ่านจากซอร์ส Better Auth 1.7.28): `verify-totp` ไม่ใช้ session middleware จึงไม่มี `ctx.context.session`; ตอนเข้าสู่ระบบคำขอมีคุกกี้ challenge ของ two-factor (`pendingTwoFactor`) ส่วนตอนตั้งค่าไม่มี และ `newSession` เกิดเฉพาะครั้งแรกที่ยืนยันสำเร็จ (สลับ `twoFactorEnabled` เป็น true และออก session ใหม่) การยืนยันซ้ำของผู้ที่เปิดอยู่แล้วไม่เกิด `newSession` จึงไม่ถูกบันทึกเป็น `two_factor_enable`
 
 - [ ] **Step 1: เขียนเทสล้มเหลว** (`tests/identity/auth-audit.test.ts`): ชื่อเทสและ assertion ตามตาราง — (a) ทุกแถวของตารางคืน action/after ตามนั้น พร้อม `actorId === entityId === userId`, `entityType === "user"`, ส่ง `ip`/`userAgent` ต่อ; (b) `/sign-in/email` ที่ `newSession: false` (บัญชีเปิด TOTP รอขั้นสอง) คืน `null`; (c) `succeeded: false` คืน `null` ทุก path; (d) `userId: null` คืน `null`; (e) path ที่ไม่รู้จัก (เช่น `/sign-out`, `/get-session`) คืน `null`; (f) `JSON.stringify(event)` ของทุกแถวไม่มีคำว่า `password`, `secret`, `token`, `code` ใน key ของ `before`/`after` ยกเว้น `method`; (g) `recordAuthEvent` ภายใน `withRollback` เขียนแถวลง `audit_log` หนึ่งแถว และเมื่อ describe คืน `null` ไม่เขียนอะไร (คืน `null`)
 - [ ] **Step 2: รันให้เห็นว่าล้ม** — `npx vitest run tests/identity/auth-audit.test.ts` คาดว่า FAIL (ไม่พบโมดูล)
@@ -88,7 +90,7 @@ path อื่นทั้งหมดคืน `null`
 
 **Interfaces:**
 - Consumes: `describeAuthEvent`, `recordAuthEvent`, `withTransaction` จาก `@/lib/db`
-- Produces: `authAuditHook` = `createAuthMiddleware(async (ctx) => void)` สร้าง `AuthRequestInfo` จาก `ctx.path`, `ctx.context.newSession` (user id, `session.ipAddress`, `session.userAgent`), `ctx.context.session` (มี session ก่อนหน้า = `hadSession`), และผลลัพธ์ (`ctx.context.returned` ไม่ใช่ `APIError` = `succeeded`) ถ้า `userId` ไม่มีใน `newSession` ให้ใช้ user id จาก session เดิม
+- Produces: `authAuditHook` = `createAuthMiddleware(async (ctx) => void)` สร้าง `AuthRequestInfo` จาก `ctx.path`, `ctx.context.newSession` (user id, `session.ipAddress`, `session.userAgent`), `ctx.context.session` (ใช้หา user id/ip/ua เมื่อไม่มี `newSession`), คุกกี้ challenge two-factor ในคำขอ (`ctx.context.createAuthCookie("two_factor").name` อยู่ใน header `cookie` = `pendingTwoFactor`), และผลลัพธ์ (`ctx.context.returned` ไม่ใช่ `APIError` = `succeeded`) ถ้า `userId` ไม่มีใน `newSession` ให้ใช้ user id จาก session เดิม
 
 - [ ] **Step 1: เขียนเทสล้มเหลว**: mock `@/lib/db` ให้ `withTransaction` รันใน transaction ที่ rollback (แบบเดียวกับ `tests/ui/users-actions.test.ts`) เรียก handler ด้วย ctx จำลอง — (a) เหตุการณ์สำเร็จเขียน audit หนึ่งแถว (b) เมื่อ `record` โยน error handler ไม่โยนต่อ และ `console.error` ถูกเรียกด้วยข้อความที่มีเฉพาะ `error.name` (c) ctx ที่ `returned` เป็น `APIError` ไม่เขียนอะไร
 - [ ] **Step 2: รันให้เห็นว่าล้ม** — `npx vitest run tests/identity/auth-audit.test.ts` คาดว่า FAIL

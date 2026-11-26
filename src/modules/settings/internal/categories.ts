@@ -3,6 +3,7 @@ import { record } from "@/modules/audit";
 import { can } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
 import { ledger } from "@/modules/ledger";
+import type { AccountType } from "@/modules/ledger";
 import { SettingsError } from "./errors";
 
 export type CategoryKind = "income" | "expense";
@@ -15,6 +16,8 @@ export type Category = {
   accountId: string;
   active: boolean;
 };
+
+const ACCOUNT_TYPE_BY_KIND: Record<CategoryKind, AccountType> = { income: "revenue", expense: "expense" };
 
 function requireManage(by: Actor): void {
   if (!can(by, "settings.manage")) {
@@ -32,6 +35,15 @@ export async function createCategory(
   const account = await ledger.findAccount(tx, c.accountKey);
   if (!account) {
     throw new SettingsError("ACCOUNT_NOT_FOUND", `Account ${c.accountKey} not found`);
+  }
+  if (account.type !== ACCOUNT_TYPE_BY_KIND[c.kind]) {
+    throw new SettingsError(
+      "ACCOUNT_TYPE_MISMATCH",
+      `A ${c.kind} category must use a ${ACCOUNT_TYPE_BY_KIND[c.kind]} account`,
+    );
+  }
+  if (!account.active) {
+    throw new SettingsError("ACCOUNT_INACTIVE", `Account ${c.accountKey} is inactive`);
   }
 
   if (c.parentId !== undefined) {

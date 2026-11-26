@@ -258,6 +258,26 @@ describe("ledger accounts", () => {
     });
   });
 
+  it("listAccounts is ordered by code and filters by type and activeOnly", async () => {
+    await withRollback(async (tx) => {
+      const tag = randomUUID().slice(0, 6);
+      const make = (key: string, code: string, type: "asset" | "expense") =>
+        ledger.createAccount(tx, { key: `LST_${tag}_${key}`, code: `${code}${tag}`, name: key, type }, ACTOR);
+      await make("B", "9B", "expense");
+      await make("A", "9A", "asset");
+      await make("C", "9C", "expense");
+      await ledger.deactivateAccount(tx, `LST_${tag}_C`, ACTOR, "เลิกใช้");
+
+      const mine = (rows: { key: string }[]) => rows.map((row) => row.key.replace(`LST_${tag}_`, "")).filter((k) => /^[ABC]$/.test(k));
+      expect(mine(await ledger.listAccounts(tx))).toEqual(["A", "B", "C"]);
+      expect(mine(await ledger.listAccounts(tx, { type: "expense" }))).toEqual(["B", "C"]);
+      expect(mine(await ledger.listAccounts(tx, { type: "expense", activeOnly: true }))).toEqual(["B"]);
+
+      const row = (await ledger.listAccounts(tx, { type: "asset" })).find((r) => r.key === `LST_${tag}_A`);
+      expect(row).toMatchObject({ code: `9A${tag}`, name: "A", type: "asset", active: true });
+    });
+  });
+
   it("findAccount returns the account by key and null when unknown", async () => {
     await withRollback(async (tx) => {
       const tag = randomUUID().slice(0, 8);

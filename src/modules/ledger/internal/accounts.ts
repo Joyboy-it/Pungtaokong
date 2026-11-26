@@ -31,6 +31,33 @@ export async function findAccount(tx: Tx, key: string): Promise<AccountInfo | nu
   return { id: account.id, key: account.key, type: account.type as AccountType, active: account.active };
 }
 
+export type AccountSummary = {
+  id: string;
+  key: string;
+  code: string;
+  name: string;
+  type: AccountType;
+  active: boolean;
+};
+
+export async function listAccounts(
+  tx: Tx,
+  f: { type?: AccountType; activeOnly?: boolean } = {},
+): Promise<AccountSummary[]> {
+  const rows = await tx.account.findMany({
+    where: { ...(f.type ? { type: f.type } : {}), ...(f.activeOnly ? { active: true } : {}) },
+    orderBy: { code: "asc" },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    key: row.key,
+    code: row.code,
+    name: row.name,
+    type: row.type as AccountType,
+    active: row.active,
+  }));
+}
+
 export async function deactivateAccount(
   tx: Tx,
   key: string,

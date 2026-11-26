@@ -4,6 +4,7 @@ import type { Tx } from "@/lib/db";
 import { list as listAudit } from "@/modules/audit";
 import type { Actor } from "@/modules/identity";
 import { ledger } from "@/modules/ledger";
+import type { AccountType } from "@/modules/ledger";
 import { settings } from "@/modules/settings";
 import type { LimitRow } from "@/modules/settings";
 import { disconnect, withRollback } from "../helpers/db";
@@ -19,10 +20,10 @@ async function expectCode(promise: Promise<unknown>, code: string) {
   await expect(promise).rejects.toMatchObject({ name: "SettingsError", code });
 }
 
-async function newAccount(tx: Tx): Promise<string> {
+async function newAccount(tx: Tx, type: AccountType = "expense"): Promise<string> {
   const tag = randomUUID().slice(0, 8);
   const key = `CAT_${tag}`;
-  await ledger.createAccount(tx, { key, code: `7${tag}`, name: "บัญชีทดสอบ", type: "expense" }, ADMIN.id);
+  await ledger.createAccount(tx, { key, code: `7${tag}`, name: "บัญชีทดสอบ", type }, ADMIN.id);
   return key;
 }
 
@@ -84,11 +85,46 @@ describe("categories", () => {
         settings.createCategory(tx, ADMIN, { kind: "expense", name: "x", parentId: randomUUID(), accountKey }),
         "CATEGORY_NOT_FOUND",
       );
-      const income = await settings.createCategory(tx, ADMIN, { kind: "income", name: "บริจาค", accountKey });
+      const revenueKey = await newAccount(tx, "revenue");
+      const income = await settings.createCategory(tx, ADMIN, { kind: "income", name: "บริจาค", accountKey: revenueKey });
       await expectCode(
         settings.createCategory(tx, ADMIN, { kind: "expense", name: "x", parentId: income.id, accountKey }),
         "KIND_MISMATCH",
       );
+    });
+  });
+
+  it("links income to a revenue account and expense to an expense account only", async () => {
+    await withRollback(async (tx) => {
+      const expenseKey = await newAccount(tx, "expense");
+      const revenueKey = await newAccount(tx, "revenue");
+      const assetKey = await newAccount(tx, "asset");
+      await expectCode(
+        settings.createCategory(tx, ADMIN, { kind: "income", name: "x", accountKey: expenseKey }),
+        "ACCOUNT_TYPE_MISMATCH",
+      );
+      await expectCode(
+        settings.createCategory(tx, ADMIN, { kind: "expense", name: "x", accountKey: revenueKey }),
+        "ACCOUNT_TYPE_MISMATCH",
+      );
+      await expectCode(
+        settings.createCategory(tx, ADMIN, { kind: "expense", name: "x", accountKey: assetKey }),
+        "ACCOUNT_TYPE_MISMATCH",
+      );
+      await settings.createCategory(tx, ADMIN, { kind: "income", name: "ถูกประเภท", accountKey: revenueKey });
+      expect(await tx.category.count({ where: { name: "x" } })).toBe(0);
+    });
+  });
+
+  it("rejects an inactive account (ACCOUNT_INACTIVE)", async () => {
+    await withRollback(async (tx) => {
+      const accountKey = await newAccount(tx);
+      await ledger.deactivateAccount(tx, accountKey, ADMIN.id, "เลิกใช้");
+      await expectCode(
+        settings.createCategory(tx, ADMIN, { kind: "expense", name: "x", accountKey }),
+        "ACCOUNT_INACTIVE",
+      );
+      expect(await tx.category.count({ where: { name: "x" } })).toBe(0);
     });
   });
 
@@ -181,6 +217,37 @@ describe("approval limits", () => {
     await withRollback(async (tx) => {
       await expectCode(settings.replaceApprovalLimits(tx, MAKER, VALID_LIMITS, "x"), "FORBIDDEN");
       await expectCode(settings.replaceApprovalLimits(tx, ADMIN, VALID_LIMITS, " "), "REASON_REQUIRED");
+    });
+  });
+
+  it("currentApprovalLimits is null when no version exists", async () => {
+    // ตารางวงเงินแก้/ลบไม่ได้ จึงจำลองฐานข้อมูลที่ยังไม่เคยตั้งวงเงิน
+    const emptyTx = { approvalLimitVersion: { findFirst: async () => null } } as unknown as Tx;
+    expect(await settings.currentApprovalLimits(emptyTx)).toBeNull();
+  });
+
+  it("currentApprovalLimits returns the latest version with ordered string rows", async () => {
+    await withRollback(async (tx) => {
+      const before = await settings.currentApprovalLimits(tx);
+      const baseVersion = before?.version ?? 0;
+      await settings.replaceApprovalLimits(tx, ADMIN, [...VALID_LIMITS].reverse(), "เวอร์ชันแรก");
+      const second = await settings.replaceApprovalLimits(
+        tx,
+        ADMIN,
+        [{ minAmount: "0.00", maxAmount: "1000.50", minTier: 0, requiredApprovals: 1 }, { minAmount: "1000.51", maxAmount: null, minTier: 2, requiredApprovals: 2 }],
+        "เวอร์ชันสอง",
+      );
+      const current = await settings.currentApprovalLimits(tx);
+      expect(current).toMatchObject({
+        versionId: second.versionId,
+        version: baseVersion + 2,
+        reason: "เวอร์ชันสอง",
+        rows: [
+          { minAmount: "0.00", maxAmount: "1000.50", minTier: 0, requiredApprovals: 1 },
+          { minAmount: "1000.51", maxAmount: null, minTier: 2, requiredApprovals: 2 },
+        ],
+      });
+      expect(current?.createdAt).toBeInstanceOf(Date);
     });
   });
 

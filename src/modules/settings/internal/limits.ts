@@ -136,6 +136,35 @@ export async function replaceApprovalLimits(
   return { versionId: created.id };
 }
 
+export type CurrentLimits = {
+  versionId: string;
+  version: number;
+  createdAt: Date;
+  reason: string;
+  rows: LimitRow[];
+};
+
+/** เวอร์ชันวงเงินล่าสุด (null เมื่อยังไม่เคยตั้ง) สำหรับแสดงและแก้ไขในหน้าตั้งค่า */
+export async function currentApprovalLimits(tx: Tx): Promise<CurrentLimits | null> {
+  const latest = await tx.approvalLimitVersion.findFirst({
+    orderBy: { version: "desc" },
+    include: { limits: { orderBy: { minAmount: "asc" } } },
+  });
+  if (!latest) return null;
+  return {
+    versionId: latest.id,
+    version: latest.version,
+    createdAt: latest.createdAt,
+    reason: latest.reason,
+    rows: latest.limits.map((limit) => ({
+      minAmount: limit.minAmount.toFixed(2),
+      maxAmount: limit.maxAmount === null ? null : limit.maxAmount.toFixed(2),
+      minTier: limit.minTier,
+      requiredApprovals: limit.requiredApprovals,
+    })),
+  };
+}
+
 /** เงื่อนไขอนุมัติของยอดนี้ ตามเวอร์ชันล่าสุดที่สร้างไม่เกินเวลา `at` */
 export async function requirementFor(tx: Tx, amount: string, at: Date): Promise<Requirement> {
   const value = parseMoney(amount);

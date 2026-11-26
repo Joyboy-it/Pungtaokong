@@ -5,6 +5,8 @@ export type SettingsErrorCode =
   | "KIND_MISMATCH"
   | "CATEGORY_NOT_FOUND"
   | "ACCOUNT_NOT_FOUND"
+  | "ACCOUNT_TYPE_MISMATCH"
+  | "ACCOUNT_INACTIVE"
   | "LIMITS_INVALID"
   | "NO_LIMITS";
 

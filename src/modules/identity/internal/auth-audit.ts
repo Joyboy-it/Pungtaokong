@@ -1,3 +1,5 @@
+import { createAuthMiddleware, isAPIError } from "better-auth/api";
+import { withTransaction } from "@/lib/db";
 import type { Tx } from "@/lib/db";
 import { record } from "@/modules/audit";
 import type { AuditEvent } from "@/modules/audit";
@@ -63,3 +65,45 @@ export async function recordAuthEvent(tx: Tx, info: AuthRequestInfo): Promise<{ 
   const event = describeAuthEvent(info);
   return event ? record(tx, event) : null;
 }
+
+type HookSession = { session: { ipAddress?: string | null; userAgent?: string | null }; user: { id: string } };
+
+/** ส่วนของ context ใน hooks.after ของ Better Auth ที่ใช้ (กำหนดเองเพื่อให้เทสได้โดยไม่ต้องรัน Better Auth) */
+export type AuthHookContext = {
+  path: string;
+  headers?: Headers;
+  context: {
+    returned?: unknown;
+    newSession: HookSession | null;
+    session: HookSession | null;
+    createAuthCookie: (name: string) => { name: string };
+  };
+};
+
+const TWO_FACTOR_CHALLENGE_COOKIE = "two_factor";
+
+/**
+ * บันทึกเหตุการณ์บัญชีหลัง Better Auth ทำงานเสร็จ ความล้มเหลวของ audit ไม่บล็อกการเข้าสู่ระบบ
+ * (ฐานข้อมูลเดียวกับที่ใช้เข้าระบบ) แต่ต้องล็อกชื่อ error ไว้ ห้ามล็อกข้อความเพราะอาจมีข้อมูลลับ
+ */
+export async function handleAuthAudit(ctx: AuthHookContext): Promise<void> {
+  try {
+    const current = ctx.context.newSession ?? ctx.context.session;
+    const challengeCookie = ctx.context.createAuthCookie(TWO_FACTOR_CHALLENGE_COOKIE).name;
+    const info: AuthRequestInfo = {
+      path: ctx.path,
+      userId: current?.user.id ?? null,
+      pendingTwoFactor: (ctx.headers?.get("cookie") ?? "").split(/;\s*/).some((c) => c.startsWith(`${challengeCookie}=`)),
+      succeeded: !isAPIError(ctx.context.returned),
+      newSession: ctx.context.newSession !== null,
+      ip: current?.session.ipAddress ?? undefined,
+      userAgent: current?.session.userAgent ?? undefined,
+    };
+    if (!describeAuthEvent(info)) return;
+    await withTransaction((tx) => recordAuthEvent(tx, info));
+  } catch (error) {
+    console.error(`บันทึก audit เหตุการณ์บัญชีไม่สำเร็จ: ${error instanceof Error ? error.name : "UnknownError"}`);
+  }
+}
+
+export const authAuditHook = createAuthMiddleware(async (ctx) => handleAuthAudit(ctx));

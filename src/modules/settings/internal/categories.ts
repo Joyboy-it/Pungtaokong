@@ -59,6 +59,19 @@ export async function createCategory(
     }
   }
 
+  const sameName = await tx.category.findFirst({
+    where: {
+      kind: c.kind,
+      parentId: c.parentId ?? null,
+      active: true,
+      name: { equals: c.name.trim(), mode: "insensitive" },
+    },
+    select: { id: true },
+  });
+  if (sameName) {
+    throw new SettingsError("DUPLICATE_NAME", "An active category with this name already exists here");
+  }
+
   const created = await tx.category.create({
     data: { kind: c.kind, name: c.name, parentId: c.parentId ?? null, accountId: account.id },
     select: { id: true },

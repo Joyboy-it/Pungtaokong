@@ -7,6 +7,7 @@ export type SettingsErrorCode =
   | "ACCOUNT_NOT_FOUND"
   | "ACCOUNT_TYPE_MISMATCH"
   | "ACCOUNT_INACTIVE"
+  | "DUPLICATE_NAME"
   | "LIMITS_INVALID"
   | "NO_LIMITS";
 

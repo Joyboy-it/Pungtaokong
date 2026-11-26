@@ -116,6 +116,36 @@ describe("categories", () => {
     });
   });
 
+  it("rejects a second active category with the same name under the same parent (DUPLICATE_NAME)", async () => {
+    await withRollback(async (tx) => {
+      const accountKey = await newAccount(tx);
+      const root = await settings.createCategory(tx, ADMIN, { kind: "expense", name: "สาธารณูปโภค", accountKey });
+      await expectCode(
+        settings.createCategory(tx, ADMIN, { kind: "expense", name: " สาธารณูปโภค ", accountKey }),
+        "DUPLICATE_NAME",
+      );
+      // ชนิดต่างกันหรือต่างหมวดหลักใช้ชื่อเดียวกันได้
+      const revenueKey = await newAccount(tx, "revenue");
+      await settings.createCategory(tx, ADMIN, { kind: "income", name: "สาธารณูปโภค", accountKey: revenueKey });
+      const other = await settings.createCategory(tx, ADMIN, { kind: "expense", name: "อื่นๆ", accountKey });
+      await settings.createCategory(tx, ADMIN, { kind: "expense", name: "ค่าไฟ", parentId: root.id, accountKey });
+      await settings.createCategory(tx, ADMIN, { kind: "expense", name: "ค่าไฟ", parentId: other.id, accountKey });
+      await expectCode(
+        settings.createCategory(tx, ADMIN, { kind: "expense", name: "ค่าไฟ", parentId: root.id, accountKey }),
+        "DUPLICATE_NAME",
+      );
+    });
+  });
+
+  it("a deactivated category does not block reusing its name", async () => {
+    await withRollback(async (tx) => {
+      const accountKey = await newAccount(tx);
+      const first = await settings.createCategory(tx, ADMIN, { kind: "expense", name: "เก่า", accountKey });
+      await settings.deactivateCategory(tx, ADMIN, first.id, "เลิกใช้");
+      await settings.createCategory(tx, ADMIN, { kind: "expense", name: "เก่า", accountKey });
+    });
+  });
+
   it("rejects an inactive account (ACCOUNT_INACTIVE)", async () => {
     await withRollback(async (tx) => {
       const accountKey = await newAccount(tx);

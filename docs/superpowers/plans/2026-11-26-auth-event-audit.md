@@ -94,7 +94,7 @@ path อื่นทั้งหมดคืน `null`
 
 - [ ] **Step 1: เขียนเทสล้มเหลว**: mock `@/lib/db` ให้ `withTransaction` รันใน transaction ที่ rollback (แบบเดียวกับ `tests/ui/users-actions.test.ts`) เรียก handler ด้วย ctx จำลอง — (a) เหตุการณ์สำเร็จเขียน audit หนึ่งแถว (b) เมื่อ `record` โยน error handler ไม่โยนต่อ และ `console.error` ถูกเรียกด้วยข้อความที่มีเฉพาะ `error.name` (c) ctx ที่ `returned` เป็น `APIError` ไม่เขียนอะไร
 - [ ] **Step 2: รันให้เห็นว่าล้ม** — `npx vitest run tests/identity/auth-audit.test.ts` คาดว่า FAIL
-- [ ] **Step 3: เขียน `authAuditHook`** และเพิ่ม `hooks: { after: authAuditHook }` ใน `betterAuth({...})`; ใช้ `createAuthMiddleware` จาก `better-auth/api` ตรวจ API จริงจาก `node_modules/better-auth` ก่อน (field ของ `ctx.context.newSession`/`returned` อาจต่างจากที่เขียนไว้ในแผน ให้ปรับ mapping ใน Task 1 ตามจริงแล้วแจ้งผู้ใช้ ห้ามเดา)
+- [x] **Step 3: เขียน `handleAuthAudit` + `authAuditPlugin`** (ผลจริง: ต้องผูกเป็น plugin ตัวสุดท้ายใน `plugins` ไม่ใช่ `hooks.after` ของ `betterAuth` เพราะ hooks ของผู้ใช้ทำงานก่อน plugin two-factor ซึ่งเป็นตัวลบ `newSession` ตอนรอ TOTP — พบจากการตรวจจริงใน Task 3 ครั้งแรกที่บันทึก `sign_in` ผิดตั้งแต่ขั้นรหัสผ่าน แล้วแก้พร้อมเทสกันเรียงลำดับ plugin); ใช้ `createAuthMiddleware` จาก `better-auth/api` ตรวจ API จริงจาก `node_modules/better-auth` ก่อน (field ของ `ctx.context.newSession`/`returned` อาจต่างจากที่เขียนไว้ในแผน ให้ปรับ mapping ใน Task 1 ตามจริงแล้วแจ้งผู้ใช้ ห้ามเดา)
 - [ ] **Step 4: รันเทสทั้งชุด** — `npm test` คาดว่าผ่านทั้งหมด; `npm run lint` และ `npx tsc --noEmit` ไม่มี error
 - [ ] **Step 5: Commit** — `feat(identity): ผูก audit เหตุการณ์บัญชีเข้ากับ Better Auth`
 

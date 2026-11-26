@@ -318,6 +318,28 @@ model PurposeCommitment {
   @@map("purpose_commitments")
 }
 
+/// ไฟล์แนบของรายการ (ใบเสร็จ หลักฐานการจ่าย ฯลฯ) ไม่มีการลบ ถอดออกได้ครั้งเดียวด้วย removed_at (trigger)
+model Document {
+  id           String    @id @default(uuid()) @db.Uuid
+  ownerType    String    @map("owner_type")
+  ownerId      String    @map("owner_id")
+  kind         String
+  fileName     String    @map("file_name")
+  mime         String
+  size         Int
+  sha256       String
+  /// ที่เก็บจริงใต้ DOCUMENT_STORAGE_DIR ไม่เคยส่งออกนอกโมดูล
+  storageKey   String    @unique @map("storage_key")
+  uploadedBy   String    @map("uploaded_by") @db.Uuid
+  uploadedAt   DateTime  @default(now()) @map("uploaded_at") @db.Timestamptz(6)
+  removedAt    DateTime? @map("removed_at") @db.Timestamptz(6)
+  removedBy    String?   @map("removed_by") @db.Uuid
+  removeReason String?   @map("remove_reason")
+
+  @@index([ownerType, ownerId])
+  @@map("documents")
+}
+
 /// ขั้นตอนที่เกิดขึ้นจริง เพิ่มได้อย่างเดียว (trigger)
 model ApprovalStep {
   id      String       @id @default(uuid()) @db.Uuid

@@ -1,5 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
+
+// เทสนี้เข้าสู่ระบบผ่าน Better Auth จริง (commit จริง) จึงปิด audit เหตุการณ์บัญชี ไม่ให้ทิ้งแถวถาวรใน audit_log (append-only)
+vi.mock("@/modules/identity/internal/auth-audit", async () => {
+  const { createAuthMiddleware } = await import("better-auth/api");
+  return { authAuditHook: createAuthMiddleware(async () => undefined) };
+});
+
 import { prisma } from "@/lib/db";
 import { list as listAudit } from "@/modules/audit";
 import { assignRoles, resolveActor } from "@/modules/identity";

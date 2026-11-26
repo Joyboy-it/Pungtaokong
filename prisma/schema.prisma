@@ -1,0 +1,26 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// ประวัติการดำเนินการ ห้ามแก้หรือลบ (บังคับด้วย trigger ใน migration)
+model AuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  actorId        String?  @map("actor_id") @db.Uuid
+  entityType     String   @map("entity_type")
+  entityId       String   @map("entity_id")
+  action         String
+  before         Json?
+  after          Json?
+  reason         String?
+  ip             String?
+  userAgent      String?  @map("user_agent")
+  approvalCaseId String?  @map("approval_case_id") @db.Uuid
+  at             DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("audit_logs")
+}

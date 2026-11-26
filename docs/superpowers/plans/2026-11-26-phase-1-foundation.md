@@ -125,7 +125,7 @@ tests/{lib,audit,numbering,ledger,identity,settings,approval}/*.test.ts
   - `audit.record(tx: Tx, e: AuditEvent): Promise<{ id: string }>`
   - `audit.list(tx: Tx, f: { entityType?: string; entityId?: string; actorId?: string; from?: Date; to?: Date; limit?: number }): Promise<AuditRow[]>`
 
-**เกต G1 (ต้องผ่านก่อนเริ่มขั้นที่ต้องใช้ฐานข้อมูล):** ผู้ใช้ต้องสั่งอย่างชัดเจนว่าให้ใช้ฐานข้อมูลเทสชื่อใด และสร้างไฟล์ `.env.test` ที่มี `TEST_DATABASE_URL` เอง ผู้ลงมือห้ามอ่านค่าในไฟล์ และ `global-setup.ts` ต้องปฏิเสธการรันถ้าชื่อฐานข้อมูลไม่ลงท้าย `_test` ถ้ายังไม่ได้รับคำสั่ง ให้หยุดและถามผู้ใช้
+**เกต G1 (ต้องผ่านก่อนเริ่มขั้นที่ต้องใช้ฐานข้อมูล):** ผู้ใช้สั่งให้ใช้ฐานข้อมูลท้องถิ่นชื่อ `pungtaokong` (ไม่ใช้ชื่อ `_test` เพราะฐานจริงจะอยู่เครื่องอื่น) และสร้างไฟล์ `.env.test` ที่มี `TEST_DATABASE_URL` เอง ผู้ลงมือห้ามอ่านหรือแสดงค่าในไฟล์ `global-setup.ts` ต้องปฏิเสธการรันถ้า host ไม่ใช่ `localhost`/`127.0.0.1` หรือชื่อฐานไม่ใช่ `pungtaokong` และไม่ลงท้าย `_test`
 
 - [ ] **Step 1:** เขียน `prisma.config.ts` และ `schema.prisma` (Prisma 7 ต้องใช้ driver adapter `@prisma/adapter-pg` และ generator `prisma-client` ตรวจเอกสาร Prisma 7 ก่อนเขียน); `AuditLog`: `id uuid`, `actorId uuid?`, `entityType`, `entityId`, `action`, `before Json?`, `after Json?`, `reason?`, `ip?`, `userAgent?`, `approvalCaseId uuid?`, `at timestamptz default now()`
 - [ ] **Step 2:** สร้าง migration ด้วย `prisma migrate dev --create-only --name audit_logs` (ผ่านเกต G1) แล้วเติม SQL: trigger `BEFORE UPDATE OR DELETE` และ `BEFORE TRUNCATE` บน `audit_logs` ที่ `RAISE EXCEPTION 'audit_logs is append-only'`
@@ -326,7 +326,7 @@ tests/{lib,audit,numbering,ledger,identity,settings,approval}/*.test.ts
 
 ## ข้อที่ผู้ใช้ต้องยืนยันก่อนหรือระหว่างลงมือ
 
-1. **เกต G1:** ชื่อฐานข้อมูลเทส (ต้องลงท้าย `_test`) และสร้าง `.env.test` เอง
+1. **เกต G1:** ผู้ใช้สั่งใช้ฐานท้องถิ่น `pungtaokong` แล้ว ยังต้องสร้าง `.env.test` เอง (รหัสผ่านไม่ส่งในแชท)
 2. **ระดับผู้อนุมัติ (`minTier`)** เป็นแนวคิดที่ผมเพิ่ม เพื่อให้วงเงินต่างระดับและ "สิทธิ์สูงกว่าอนุมัติแทน" ทำงานได้ (`DOC.MD` มีหลายระดับผู้อนุมัติแต่มีบทบาทเดียว)
 3. **คำนำหน้าเลขที่เอกสาร:** `AUC` และ `EXP` มาจาก `DOC.MD` ส่วน `SAL PAY DON TRF RCT WOF REV OPN` ผมตั้งเอง ลำดับ 4 หลักทุกชนิด (ตัวอย่าง `AUC-2026-001` ใน `DOC.MD` ใช้ 3 หลัก)
 4. **ผู้ที่ Post (จ่าย) รายจ่ายได้:** ผมให้ `maker` และ `finance_admin` (`record.post`) `DOC.MD` ไม่ได้ระบุ

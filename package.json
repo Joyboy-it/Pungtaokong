@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "pretest": "prisma generate",
+    "prebuild": "prisma generate",
     "test": "vitest run"
   },
   "dependencies": {

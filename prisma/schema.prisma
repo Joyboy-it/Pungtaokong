@@ -27,14 +27,15 @@ model AuditLog {
 
 /// ผังบัญชี (key เป็นรหัสคงที่ที่โค้ดอ้างถึง)
 model Account {
-  id        String        @id @default(uuid()) @db.Uuid
-  key       String        @unique
-  code      String        @unique
-  name      String
-  type      String
-  active    Boolean       @default(true)
-  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  lines     JournalLine[]
+  id         String        @id @default(uuid()) @db.Uuid
+  key        String        @unique
+  code       String        @unique
+  name       String
+  type       String
+  active     Boolean       @default(true)
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  lines      JournalLine[]
+  categories Category[]
 
   @@map("accounts")
 }
@@ -194,4 +195,47 @@ model UserRole {
 
   @@unique([userId, role])
   @@map("user_roles")
+}
+
+/// หมวดรายรับ/รายจ่าย (ลึกได้ 2 ระดับ) ผูกกับบัญชีในผังบัญชี ไม่มีการลบ มีแต่ปิดใช้งาน
+model Category {
+  id        String     @id @default(uuid()) @db.Uuid
+  kind      String
+  name      String
+  parentId  String?    @map("parent_id") @db.Uuid
+  parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  children  Category[] @relation("CategoryTree")
+  accountId String     @map("account_id") @db.Uuid
+  account   Account    @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  active    Boolean    @default(true)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([kind])
+  @@index([parentId])
+  @@map("categories")
+}
+
+/// เวอร์ชันของตารางวงเงินอนุมัติ สร้างใหม่ทุกครั้งที่แก้ ห้ามแก้หรือลบเวอร์ชันเดิม (trigger)
+model ApprovalLimitVersion {
+  id        String          @id @default(uuid()) @db.Uuid
+  version   Int             @unique
+  createdAt DateTime        @map("created_at") @db.Timestamptz(6)
+  createdBy String          @map("created_by") @db.Uuid
+  reason    String
+  limits    ApprovalLimit[]
+
+  @@map("approval_limit_versions")
+}
+
+model ApprovalLimit {
+  id                String               @id @default(uuid()) @db.Uuid
+  versionId         String               @map("version_id") @db.Uuid
+  version           ApprovalLimitVersion @relation(fields: [versionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  minAmount         Decimal              @map("min_amount") @db.Decimal(18, 2)
+  maxAmount         Decimal?             @map("max_amount") @db.Decimal(18, 2)
+  minTier           Int                  @map("min_tier")
+  requiredApprovals Int                  @map("required_approvals")
+
+  @@index([versionId])
+  @@map("approval_limits")
 }

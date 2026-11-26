@@ -249,6 +249,16 @@ describe("ledger accounts", () => {
     });
   });
 
+  it("findAccount returns the account by key and null when unknown", async () => {
+    await withRollback(async (tx) => {
+      const tag = randomUUID().slice(0, 8);
+      const key = `FIND_${tag}`;
+      const { id } = await ledger.createAccount(tx, { key, code: `8${tag}`, name: "ทดสอบ", type: "asset" }, ACTOR);
+      expect(await ledger.findAccount(tx, key)).toEqual({ id, key, type: "asset", active: true });
+      expect(await ledger.findAccount(tx, `NOPE_${randomUUID()}`)).toBeNull();
+    });
+  });
+
   it("deactivating an unknown account fails with ACCOUNT_NOT_FOUND", async () => {
     await withRollback(async (tx) => {
       await expectLedgerError(

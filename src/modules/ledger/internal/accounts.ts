@@ -23,6 +23,14 @@ export async function createAccount(
   return created;
 }
 
+export type AccountInfo = { id: string; key: string; type: AccountType; active: boolean };
+
+export async function findAccount(tx: Tx, key: string): Promise<AccountInfo | null> {
+  const account = await tx.account.findUnique({ where: { key } });
+  if (!account) return null;
+  return { id: account.id, key: account.key, type: account.type as AccountType, active: account.active };
+}
+
 export async function deactivateAccount(
   tx: Tx,
   key: string,

@@ -256,7 +256,9 @@ tests/{lib,audit,numbering,ledger,identity,settings,approval}/*.test.ts
   - `type LimitRow = { minAmount: string; maxAmount: string | null; minTier: number; requiredApprovals: number }`
   - `settings.replaceApprovalLimits(tx, by: Actor, rows: LimitRow[], reason: string): Promise<{ versionId: string }>` — สร้างเวอร์ชันใหม่ ไม่แก้เวอร์ชันเดิม; ช่วงต้องต่อเนื่อง เริ่มที่ `0.00`, ไม่ทับกัน, แถวสุดท้าย `maxAmount = null`; `requiredApprovals >= 1`
   - `settings.requirementFor(tx, amount: string, at: Date): Promise<{ minTier: number; requiredApprovals: number; limitVersionId: string }>`
-  - `class SettingsError extends Error { code: 'FORBIDDEN' | 'DEPTH_EXCEEDED' | 'LIMITS_INVALID' | 'NO_LIMITS' | 'ACCOUNT_NOT_FOUND' }`
+  - `class SettingsError extends Error { code: 'FORBIDDEN' | 'REASON_REQUIRED' | 'DEPTH_EXCEEDED' | 'KIND_MISMATCH' | 'CATEGORY_NOT_FOUND' | 'LIMITS_INVALID' | 'NO_LIMITS' | 'ACCOUNT_NOT_FOUND' }`
+  - ช่วงวงเงินเป็นแบบปิดทั้งสองด้าน ("ไม่เกิน 5,000 บาท" ตาม `DOC.MD`): แถวถัดไปเริ่มที่ `maxAmount + 0.01`; เวอร์ชันมีเลขลำดับ (`version`) และเวลา `createdAt`; trigger ห้ามแก้/ลบเวอร์ชันและแถววงเงิน
+  - เพิ่ม `ledger.findAccount(tx, key)` (อ่านอย่างเดียว) เพื่อให้ `settings` ตรวจบัญชีผ่าน interface
 - ระดับผู้อนุมัติ (`minTier`) เป็นข้อเสนอเพื่อรองรับ "สิทธิ์สูงกว่าอนุมัติแทนได้" ผู้ใช้ต้องยืนยัน (ดูท้ายแผน)
 
 - [ ] **Step 1: เทส** `createCategory links to ledger account and audits`; `third level category fails DEPTH_EXCEEDED`; `deactivated category stays listed when activeOnly is false and hidden when true`; `replaceApprovalLimits rejects gap, overlap, non-zero start, last row bounded (LIMITS_INVALID)`; `requirementFor picks the row whose range contains the amount (boundary: 5000.00 vs 5000.01)`; `requirementFor uses the version effective at the given time`; `non system_admin gets FORBIDDEN`

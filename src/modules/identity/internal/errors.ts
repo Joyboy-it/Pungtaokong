@@ -11,7 +11,8 @@ export type IdentityErrorCode =
   | "EMAIL_TAKEN"
   | "INVALID_EMAIL"
   | "ALREADY_BOOTSTRAPPED"
-  | "LAST_ADMIN";
+  | "LAST_ADMIN"
+  | "INVALID_TEXT_SIZE";
 
 export class IdentityError extends Error {
   constructor(

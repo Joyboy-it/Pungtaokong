@@ -19,6 +19,8 @@ export const auth = betterAuth({
   // ไม่เปิดให้สมัครเอง: ผู้ใช้ทุกคนถูกสร้างโดยผู้ดูแลระบบ (มูลนิธิมีเจ้าหน้าที่ไม่กี่คน)
   emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 10 },
   account: { modelName: "authAccount" },
+  // เซสชันอยู่ได้สูงสุด 8 ชั่วโมง (ต่ออายุไม่เกินทุก 15 นาทีเมื่อมีการใช้งาน)
+  session: { expiresIn: 8 * 60 * 60, updateAge: 15 * 60 },
   advanced: {
     database: { generateId: () => crypto.randomUUID() },
   },

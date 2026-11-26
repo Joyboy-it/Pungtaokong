@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { list as listAudit } from "@/modules/audit";
 import { assignRoles, resolveActor } from "@/modules/identity";
 import type { Actor, Role } from "@/modules/identity";
-import { auth, requireActor } from "@/modules/identity/server";
+import { auth, requireActor, requireSession } from "@/modules/identity/server";
 import { disconnect, withRollback } from "../helpers/db";
 
 const EMAIL_SUFFIX = "@identity-test.invalid";
@@ -257,5 +257,36 @@ describe("requireActor", () => {
     await prisma.user.update({ where: { id: approverId }, data: { twoFactorEnabled: true } });
     const actor = await requireActor(approverHeaders);
     expect(actor).toEqual({ id: approverId, roles: ["approver"], approverTier: 1 });
+  });
+});
+
+describe("requireSession", () => {
+  it("throws UNAUTHENTICATED without a cookie", async () => {
+    await expectCode(requireSession(new Headers()), "UNAUTHENTICATED");
+  });
+
+  it("returns the actor and twoFactorEnabled for an approver without TOTP while requireActor still refuses", async () => {
+    const approverId = await createUser();
+    await prisma.userRole.create({ data: { userId: approverId, role: "approver", approverTier: 1 } });
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: approverId } });
+    const { headers } = await auth.api.signInEmail({
+      body: { email: user.email, password: PASSWORD },
+      returnHeaders: true,
+    });
+    const cookies = new Headers({
+      cookie: headers
+        .getSetCookie()
+        .map((c) => c.split(";")[0])
+        .join("; "),
+    });
+
+    const session = await requireSession(cookies);
+    expect(session).toEqual({
+      actor: { id: approverId, roles: ["approver"], approverTier: 1 },
+      name: user.name,
+      email: user.email,
+      twoFactorEnabled: false,
+    });
+    await expectCode(requireActor(cookies), "TWO_FACTOR_REQUIRED");
   });
 });

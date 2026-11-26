@@ -100,6 +100,7 @@ model User {
   passkeys         Passkey[]
   twoFactors       TwoFactor[]
   roles            UserRole[]
+  preference       UserPreference?
 
   @@map("users")
 }
@@ -195,6 +196,16 @@ model UserRole {
 
   @@unique([userId, role])
   @@map("user_roles")
+}
+
+/// ความชอบส่วนตัวของผู้ใช้ (ขนาดตัวอักษร) text_size มี CHECK ในฐานข้อมูลเป็น 'normal' | 'large' | 'xlarge'
+model UserPreference {
+  userId    String   @id @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  textSize  String   @default("normal") @map("text_size")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("user_preferences")
 }
 
 /// หมวดรายรับ/รายจ่าย (ลึกได้ 2 ระดับ) ผูกกับบัญชีในผังบัญชี ไม่มีการลบ มีแต่ปิดใช้งาน

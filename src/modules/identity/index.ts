@@ -6,5 +6,7 @@ export { assignRoles, resolveActor } from "./internal/roles";
 export type { RoleAssignment } from "./internal/roles";
 export { bootstrapAdmin, createUser, listUsers, resetPassword } from "./internal/users";
 export type { NewUser, UserSummary } from "./internal/users";
+export { getTextSize, setTextSize, TEXT_SIZES } from "./internal/preferences";
+export type { TextSize } from "./internal/preferences";
 export { IdentityError } from "./internal/errors";
 export type { IdentityErrorCode } from "./internal/errors";

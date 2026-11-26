@@ -21,7 +21,7 @@ const WHOLE_NUMBER = /^\d{1,4}$/;
 const AMOUNT_HELP = "กรอกจำนวนเงินเป็นตัวเลข ทศนิยมไม่เกิน 2 ตำแหน่ง เช่น 50,000.00";
 
 /** ตัดคอมมาที่คั่นหลักพันก็ต่อเมื่อคั่นถูกต้อง (1,000.50) ไม่รับรูปแบบที่ไม่ชัดเจน */
-function parseAmount(input: string): Decimal | null {
+export function parseAmount(input: string): Decimal | null {
   const text = input.trim();
   const plain = GROUPED_AMOUNT.test(text) ? text.replaceAll(",", "") : text;
   try {

@@ -102,6 +102,16 @@ describe("LimitsEditor", () => {
     expect(range(2).textContent).toContain("12,500.51");
   });
 
+  it("leaves a badly grouped amount as typed instead of rewriting it on blur", async () => {
+    const user = userEvent.setup();
+    render(editor());
+    const field = within(range(1)).getByLabelText("ถึง (บาท)") as HTMLInputElement;
+    await user.clear(field);
+    await user.type(field, "1,5");
+    await user.tab();
+    expect(field.value).toBe("1,5");
+  });
+
   it("removing a range is possible except for the last remaining one", async () => {
     const user = userEvent.setup();
     render(editor());

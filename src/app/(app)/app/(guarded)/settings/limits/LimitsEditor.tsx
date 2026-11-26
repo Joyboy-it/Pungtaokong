@@ -11,7 +11,7 @@ import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { focusFirstInvalidSoon } from "@/ui/focus";
 import { TextField } from "@/ui/TextField";
 import { saveLimitsAction } from "./actions";
-import { buildLimitRows, rangeStart } from "./limits-form";
+import { buildLimitRows, parseAmount, rangeStart } from "./limits-form";
 import type { LimitField, LimitInput } from "./limits-form";
 import styles from "./limits.module.css";
 
@@ -59,12 +59,9 @@ export function LimitsEditor({ initialRows }: { initialRows: LimitRow[] }) {
   }
 
   function formatAmount(id: number, value: string) {
-    try {
-      const text = value.trim();
-      if (text !== "") update(id, { maxAmount: money(text.replaceAll(",", "")) });
-    } catch {
-      // ค่าที่ยังไม่ถูกรูปแบบปล่อยไว้ให้ตรวจตอนกดบันทึก
-    }
+    // ค่าที่ยังไม่ถูกรูปแบบปล่อยไว้ตามที่พิมพ์ ให้ตรวจตอนกดบันทึก
+    const parsed = parseAmount(value);
+    if (parsed !== null) update(id, { maxAmount: formatThb(parsed) });
   }
 
   function addRange() {

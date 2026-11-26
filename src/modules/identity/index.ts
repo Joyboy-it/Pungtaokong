@@ -4,5 +4,7 @@ export { can, requiresTwoFactor } from "./internal/permissions";
 export type { Actor, Permission, Role } from "./internal/permissions";
 export { assignRoles, resolveActor } from "./internal/roles";
 export type { RoleAssignment } from "./internal/roles";
+export { bootstrapAdmin, createUser, listUsers, resetPassword } from "./internal/users";
+export type { NewUser, UserSummary } from "./internal/users";
 export { IdentityError } from "./internal/errors";
 export type { IdentityErrorCode } from "./internal/errors";

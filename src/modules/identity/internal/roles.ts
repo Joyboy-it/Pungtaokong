@@ -3,6 +3,7 @@ import { record } from "@/modules/audit";
 import { IdentityError } from "./errors";
 import { can } from "./permissions";
 import type { Actor, Role } from "./permissions";
+import { lockAdminRoles } from "./users";
 
 export type RoleAssignment = { role: Role; approverTier?: number };
 
@@ -61,6 +62,15 @@ export async function assignRoles(
     const added = roles.filter((r) => r.role !== "system_admin" && !held.has(r.role));
     if (added.length > 0) {
       throw new IdentityError("SELF_GRANT", "A system administrator cannot grant themselves other roles");
+    }
+  }
+
+  const losesAdmin = before.some((r) => r.role === "system_admin") && !roles.some((r) => r.role === "system_admin");
+  if (losesAdmin) {
+    await lockAdminRoles(tx);
+    const others = await tx.userRole.count({ where: { role: "system_admin", userId: { not: userId } } });
+    if (others === 0) {
+      throw new IdentityError("LAST_ADMIN", "The last system administrator cannot lose that role");
     }
   }
 

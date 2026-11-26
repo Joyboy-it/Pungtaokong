@@ -10,7 +10,8 @@
     "pretest": "prisma generate",
     "prebuild": "prisma generate",
     "test": "vitest run",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "admin:create": "tsx scripts/create-admin.ts"
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.28",

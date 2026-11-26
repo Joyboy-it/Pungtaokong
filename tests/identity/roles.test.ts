@@ -160,6 +160,27 @@ describe("assignRoles", () => {
     });
   });
 
+  it("cannot remove system_admin from the last administrator (LAST_ADMIN) but can once another exists", async () => {
+    const actingId = await createUser();
+    const lastId = await createUser();
+    const otherId = await createUser();
+    await withRollback(async (tx) => {
+      // จำลองฐานที่มีผู้ดูแลระบบคนเดียว (ย้อนกลับท้ายเทส)
+      await tx.userRole.deleteMany({ where: { role: "system_admin" } });
+      await tx.userRole.create({ data: { userId: lastId, role: "system_admin" } });
+
+      await expectCode(
+        assignRoles(tx, admin(actingId), lastId, [{ role: "board" }], "ถอดสิทธิ์"),
+        "LAST_ADMIN",
+      );
+      expect((await resolveActor(tx, lastId)).roles).toEqual(["system_admin"]);
+
+      await tx.userRole.create({ data: { userId: otherId, role: "system_admin" } });
+      await assignRoles(tx, admin(actingId), lastId, [{ role: "board" }], "ถอดสิทธิ์");
+      expect((await resolveActor(tx, lastId)).roles).toEqual(["board"]);
+    });
+  });
+
   it("the database rejects an approver without a tier", async () => {
     const targetId = await createUser();
     await expect(

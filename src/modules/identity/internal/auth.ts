@@ -17,7 +17,7 @@ export const auth = betterAuth({
   baseURL,
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   // ไม่เปิดให้สมัครเอง: ผู้ใช้ทุกคนถูกสร้างโดยผู้ดูแลระบบ (มูลนิธิมีเจ้าหน้าที่ไม่กี่คน)
-  emailAndPassword: { enabled: true, disableSignUp: true },
+  emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 10 },
   account: { modelName: "authAccount" },
   advanced: {
     database: { generateId: () => crypto.randomUUID() },

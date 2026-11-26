@@ -6,7 +6,12 @@ export type IdentityErrorCode =
   | "TIER_REQUIRED"
   | "REASON_REQUIRED"
   | "DUPLICATE_ROLE"
-  | "USER_NOT_FOUND";
+  | "USER_NOT_FOUND"
+  | "WEAK_PASSWORD"
+  | "EMAIL_TAKEN"
+  | "INVALID_EMAIL"
+  | "ALREADY_BOOTSTRAPPED"
+  | "LAST_ADMIN";
 
 export class IdentityError extends Error {
   constructor(

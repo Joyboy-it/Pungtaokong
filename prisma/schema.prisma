@@ -65,8 +65,10 @@ model JournalLine {
   account            Account      @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   debit              Decimal      @default(0) @db.Decimal(18, 2)
   credit             Decimal      @default(0) @db.Decimal(18, 2)
-  financialAccountId String?      @map("financial_account_id") @db.Uuid
-  purposeId          String?      @map("purpose_id") @db.Uuid
+  financialAccountId String?           @map("financial_account_id") @db.Uuid
+  financialAccount   FinancialAccount? @relation(fields: [financialAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  purposeId          String?           @map("purpose_id") @db.Uuid
+  purpose            Purpose?          @relation(fields: [purposeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([entryId])
   @@index([accountId])
@@ -270,6 +272,50 @@ model ApprovalCase {
   @@unique([recordType, recordId])
   @@index([status])
   @@map("approval_cases")
+}
+
+/// บัญชีเงินจริงของมูลนิธิ (เงินสด/บัญชีธนาคาร) ไม่มีการลบ มีแต่ปิดใช้งาน ยอดคำนวณจากสมุดรายวัน
+model FinancialAccount {
+  id            String        @id @default(uuid()) @db.Uuid
+  name          String
+  type          String
+  bankName      String?       @map("bank_name")
+  accountNumber String?       @map("account_number")
+  active        Boolean       @default(true)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  lines         JournalLine[]
+
+  @@map("financial_accounts")
+}
+
+/// วัตถุประสงค์ของเงิน (เช่น เงินบริจาคเพื่อโครงการ) ไม่มีการลบ มีแต่ปิดใช้งาน ยอดติดลบไม่ได้
+model Purpose {
+  id          String              @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  active      Boolean             @default(true)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  lines       JournalLine[]
+  commitments PurposeCommitment[]
+
+  @@map("purposes")
+}
+
+/// ภาระผูกพันที่กันเงินของวัตถุประสงค์ไว้ ตั้งตอนอนุมัติขั้นสุดท้าย คืนตอนจ่ายหรือเมื่อรายการสิ้นสุด
+model PurposeCommitment {
+  id         String    @id @default(uuid()) @db.Uuid
+  purposeId  String    @map("purpose_id") @db.Uuid
+  purpose    Purpose   @relation(fields: [purposeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sourceType String    @map("source_type")
+  sourceId   String    @map("source_id")
+  amount     Decimal   @db.Decimal(18, 2)
+  createdBy  String    @map("created_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  releasedAt DateTime? @map("released_at") @db.Timestamptz(6)
+
+  @@unique([sourceType, sourceId])
+  @@index([purposeId])
+  @@map("purpose_commitments")
 }
 
 /// ขั้นตอนที่เกิดขึ้นจริง เพิ่มได้อย่างเดียว (trigger)

@@ -39,6 +39,15 @@ describe("navItemsFor", () => {
     }
   });
 
+  it("shows คิวงาน only to roles that review or approve", () => {
+    for (const role of ALL_ROLES) {
+      const items = navItemsFor({ id: "u", roles: [role], approverTier: 1 });
+      expect(items.some((i) => i.href === "/app/queue" && i.label === "คิวงาน" && i.icon === "queue")).toBe(
+        role === "checker" || role === "approver",
+      );
+    }
+  });
+
   it("keeps each single role within the 5-item limit of the bottom bar", () => {
     for (const role of ALL_ROLES) {
       expect(navItemsFor({ id: "u", roles: [role], approverTier: 1 }).length).toBeLessThanOrEqual(5);

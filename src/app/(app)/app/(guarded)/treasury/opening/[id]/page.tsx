@@ -4,12 +4,14 @@ import { z } from "zod";
 import { withTransaction } from "@/lib/db";
 import { approval } from "@/modules/approval";
 import { can, displayNames } from "@/modules/identity";
+import { reversals } from "@/modules/reversals";
 import { treasury } from "@/modules/treasury";
 import { Card } from "@/ui/Card";
 import { LinkButton } from "@/ui/LinkButton";
 import { StatusBadge } from "@/ui/StatusBadge";
 import { requirePageActor } from "../../../../guard";
 import { HistoryList } from "../../../HistoryList";
+import { ReversalCard } from "../../../ReversalCard";
 import { money, thaiDay } from "../../../format";
 import { GENERAL_FUND, openingTotal } from "../../labels";
 import styles from "../../treasury.module.css";
@@ -29,16 +31,19 @@ export default async function OpeningDetailPage({ params }: { params: Promise<{ 
       treasury.listPurposes(tx, actor),
       approval.historyOf(tx, "opening_balance", id),
     ]);
-    const names = await displayNames(tx, [detail.makerId, ...history.map((h) => h.actorId)]);
-    return { detail, accounts, purposes, history, names };
+    const requests = await reversals.list(tx, { sourceType: "opening_balance", sourceId: id });
+    const reversal = requests.at(-1) ?? null;
+    const names = await displayNames(tx, [detail.makerId, ...history.map((h) => h.actorId), ...(reversal ? [reversal.makerId] : [])]);
+    return { detail, accounts, purposes, history, names, reversal };
   });
   if (!data) notFound();
 
-  const { detail, accounts, purposes, history, names } = data;
+  const { detail, accounts, purposes, history, names, reversal } = data;
+  const reversalClosed = !reversal || reversal.status === "rejected" || reversal.status === "cancelled";
   const accountName = accounts.find((a) => a.id === detail.financialAccountId)?.name ?? "บัญชีเงิน";
   const purposeNames = new Map(purposes.map((p) => [p.id, p.name]));
   const total = money(openingTotal(detail.lines));
-  const specs = openingActionSpecs(actor, detail);
+  const specs = openingActionSpecs(actor, detail).filter((s) => s.action !== "reverse" || reversalClosed);
   const editable = detail.status === "draft" && detail.makerId === actor.id && can(actor, "record.create");
 
   return (
@@ -91,6 +96,17 @@ export default async function OpeningDetailPage({ params }: { params: Promise<{ 
         </LinkButton>
       </div>
       {specs.length > 0 ? <OpeningActions id={id} specs={specs} summary={`ของบัญชี ${accountName} รวม ${total} บาท`} /> : null}
+
+      {reversal ? (
+        <section className={styles.group}>
+          <ReversalCard
+            reversal={reversal}
+            actor={actor}
+            subject={`ของยอดยกมาบัญชี ${accountName}`}
+            makerName={names.get(reversal.makerId) ?? "ไม่ทราบชื่อ"}
+          />
+        </section>
+      ) : null}
 
       <section className={styles.group}>
         <h2>ประวัติการดำเนินการ</h2>

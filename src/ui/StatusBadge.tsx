@@ -18,8 +18,9 @@ const STATUS: Record<Status, { word: string; icon: LucideIcon; tone: Tone }> = {
 const SENT_BACK = { word: "ส่งกลับแก้ไข", icon: Undo2, tone: "pending" } as const;
 
 /** สถานะ = ไอคอน + คำไทย + สี ไม่ใช้สีอย่างเดียว (ร่างที่ round > 1 คือรายการที่ถูกส่งกลับ) */
-export function StatusBadge({ status, round = 1 }: { status: Status; round?: number }) {
-  const { word, icon: Icon, tone } = status === "draft" && round > 1 ? SENT_BACK : STATUS[status];
+export function StatusBadge({ status, round = 1, postedWord }: { status: Status; round?: number; postedWord?: string }) {
+  const { word: baseWord, icon: Icon, tone } = status === "draft" && round > 1 ? SENT_BACK : STATUS[status];
+  const word = status === "posted" && postedWord ? postedWord : baseWord;
   return (
     <span className={`${styles.badge} ${styles[tone]}`}>
       <Icon size={20} strokeWidth={2} aria-hidden="true" />

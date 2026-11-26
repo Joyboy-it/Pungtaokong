@@ -16,6 +16,14 @@ describe("navItemsFor", () => {
     }
   });
 
+  it("shows เงิน to finance_admin, maker and board, but not to system_admin alone", () => {
+    for (const role of ALL_ROLES) {
+      const items = navItemsFor({ id: "u", roles: [role], approverTier: 1 });
+      const shown = role === "finance_admin" || role === "maker" || role === "board" || role === "checker" || role === "approver";
+      expect(items.some((i) => i.href === "/app/treasury" && i.label === "เงิน" && i.icon === "treasury")).toBe(shown);
+    }
+  });
+
   it("always includes the overview and the account page, first and last", () => {
     const items = navItemsFor({ id: "u", roles: [] });
     expect(items[0]).toMatchObject({ href: "/app", label: "ภาพรวม" });

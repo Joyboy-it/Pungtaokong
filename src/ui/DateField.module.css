@@ -1,0 +1,18 @@
+.wrapper {
+  margin-bottom: var(--space-md);
+}
+
+.wrapper > :first-child {
+  margin-bottom: var(--space-xs);
+}
+
+.echo {
+  margin: 0 0 var(--space-sm);
+  font-weight: 600;
+}
+
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}

@@ -25,6 +25,55 @@ model AuditLog {
   @@map("audit_logs")
 }
 
+/// ผังบัญชี (key เป็นรหัสคงที่ที่โค้ดอ้างถึง)
+model Account {
+  id        String        @id @default(uuid()) @db.Uuid
+  key       String        @unique
+  code      String        @unique
+  name      String
+  type      String
+  active    Boolean       @default(true)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  lines     JournalLine[]
+
+  @@map("accounts")
+}
+
+/// สมุดรายวัน ห้ามแก้หรือลบ (บังคับด้วย trigger) การแก้ไขทำโดยกลับรายการ
+model JournalEntry {
+  id         String         @id @default(uuid()) @db.Uuid
+  sourceType String         @map("source_type")
+  sourceId   String         @map("source_id")
+  occurredOn DateTime       @map("occurred_on") @db.Date
+  memo       String?
+  reversesId String?        @unique @map("reverses_id") @db.Uuid
+  reverses   JournalEntry?  @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reversedBy JournalEntry?  @relation("Reversal")
+  createdBy  String?        @map("created_by") @db.Uuid
+  postedAt   DateTime       @default(now()) @map("posted_at") @db.Timestamptz(6)
+  lines      JournalLine[]
+
+  @@map("journal_entries")
+}
+
+model JournalLine {
+  id                 String       @id @default(uuid()) @db.Uuid
+  entryId            String       @map("entry_id") @db.Uuid
+  entry              JournalEntry @relation(fields: [entryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  accountId          String       @map("account_id") @db.Uuid
+  account            Account      @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  debit              Decimal      @default(0) @db.Decimal(18, 2)
+  credit             Decimal      @default(0) @db.Decimal(18, 2)
+  financialAccountId String?      @map("financial_account_id") @db.Uuid
+  purposeId          String?      @map("purpose_id") @db.Uuid
+
+  @@index([entryId])
+  @@index([accountId])
+  @@index([financialAccountId])
+  @@index([purposeId])
+  @@map("journal_lines")
+}
+
 /// ตัวนับเลขที่เอกสาร แยกตามชนิดและปี เพิ่มใน transaction เดียวกับรายการ
 model DocCounter {
   docType String @map("doc_type")

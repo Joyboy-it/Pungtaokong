@@ -1,0 +1,46 @@
+import type { Tx } from "@/lib/db";
+import { record } from "@/modules/audit";
+import { LedgerError } from "./errors";
+
+export type AccountType = "asset" | "liability" | "equity" | "revenue" | "expense";
+
+export async function createAccount(
+  tx: Tx,
+  a: { key: string; code: string; name: string; type: AccountType },
+  actorId: string,
+): Promise<{ id: string }> {
+  const created = await tx.account.create({
+    data: { key: a.key, code: a.code, name: a.name, type: a.type },
+    select: { id: true },
+  });
+  await record(tx, {
+    actorId,
+    entityType: "account",
+    entityId: created.id,
+    action: "create",
+    after: { key: a.key, code: a.code, name: a.name, type: a.type },
+  });
+  return created;
+}
+
+export async function deactivateAccount(
+  tx: Tx,
+  key: string,
+  actorId: string,
+  reason: string,
+): Promise<void> {
+  const account = await tx.account.findUnique({ where: { key } });
+  if (!account) {
+    throw new LedgerError("ACCOUNT_NOT_FOUND", `Account ${key} not found`);
+  }
+  await tx.account.update({ where: { key }, data: { active: false } });
+  await record(tx, {
+    actorId,
+    entityType: "account",
+    entityId: account.id,
+    action: "deactivate",
+    before: { active: account.active },
+    after: { active: false },
+    reason,
+  });
+}

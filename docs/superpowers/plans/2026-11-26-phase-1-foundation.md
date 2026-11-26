@@ -176,7 +176,7 @@ tests/{lib,audit,numbering,ledger,identity,settings,approval}/*.test.ts
   - `ledger.postEntry(tx, input: PostEntryInput, actorId: string): Promise<{ entryId: string }>`
   - `ledger.reverseEntry(tx, r: { entryId: string; occurredOn: string; reason: string; actorId: string }): Promise<{ entryId: string }>`
   - `ledger.balanceOf(tx, f: { accountKey?: string; financialAccountId?: string; purposeId?: string | null; asOf?: string }): Promise<Decimal>` — เดบิต−เครดิต; `purposeId: null` หมายถึงเงินทั่วไป, `undefined` หมายถึงไม่กรอง
-  - `class LedgerError extends Error { code: 'UNBALANCED' | 'LINE_INVALID' | 'ACCOUNT_NOT_FOUND' | 'ACCOUNT_INACTIVE' | 'NOT_FOUND' | 'ALREADY_REVERSED' | 'CANNOT_REVERSE_REVERSAL' }`
+  - `class LedgerError extends Error { code: 'UNBALANCED' | 'LINE_INVALID' | 'ACCOUNT_NOT_FOUND' | 'ACCOUNT_INACTIVE' | 'NOT_FOUND' | 'ALREADY_REVERSED' | 'CANNOT_REVERSE_REVERSAL' | 'REASON_REQUIRED' }`
 - `financialAccountId` และ `purposeId` เป็น uuid ไม่มี FK ในแผนนี้ (ตารางอยู่แผนที่ 3 ซึ่งจะเพิ่ม FK ด้วย migration ใหม่)
 
 - [ ] **Step 1: migration** `prisma migrate dev --create-only --name ledger` แล้วเติม SQL: `journal_entries.reverses_id` มี unique index (partial `WHERE reverses_id IS NOT NULL`); `CHECK (debit >= 0 AND credit >= 0 AND (debit = 0) <> (credit = 0))` บน `journal_lines`; trigger ห้าม UPDATE/DELETE/TRUNCATE ทั้งสองตาราง; deferred constraint trigger ตรวจ `SUM(debit) = SUM(credit)` ต่อ entry

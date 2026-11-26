@@ -1,0 +1,28 @@
+.banner {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: flex-start;
+  margin-bottom: var(--space-md);
+  padding: var(--space-md);
+  border: 2px solid currentColor;
+  border-radius: var(--radius-control);
+  background: var(--color-card);
+  font-weight: 500;
+}
+
+.icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.success {
+  color: var(--color-accent);
+}
+
+.error {
+  color: var(--color-destructive);
+}
+
+.warning {
+  color: var(--color-warning);
+}

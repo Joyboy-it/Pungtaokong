@@ -1,0 +1,39 @@
+/* โทเคนตาม design-system/pungtaokong/MASTER.md (ค่าสีผ่านการคำนวณคอนทราสต์แล้ว ห้ามเปลี่ยนโดยไม่ตรวจซ้ำ) */
+:root {
+  --color-primary: #1e293b;
+  --color-on-primary: #ffffff;
+  --color-accent: #166534;
+  --color-on-accent: #ffffff;
+  --color-background: #f8fafc;
+  --color-foreground: #0f172a;
+  --color-card: #ffffff;
+  --color-muted: #f1f5f9;
+  --color-muted-foreground: #334155;
+  --color-border-control: #64748b;
+  --color-divider: #cbd5e1;
+  --color-destructive: #991b1b;
+  --color-warning: #92400e;
+  --color-ring: #1e293b;
+
+  /* ขนาดตัวอักษรอ้างฐาน 20px (= 1.25rem เมื่อรากเป็น 16px) คูณด้วยตัวปรับขนาดที่ผู้ใช้เลือก */
+  --text-scale: 1;
+  --fs-body: calc(1.25rem * var(--text-scale));
+  --fs-small: calc(1.125rem * var(--text-scale));
+  --fs-h3: calc(1.5625rem * var(--text-scale));
+  --fs-h2: calc(1.875rem * var(--text-scale));
+  --fs-h1: calc(2.1875rem * var(--text-scale));
+  --fs-money: calc(2.5rem * var(--text-scale));
+  --line-height: 1.7;
+
+  --control-height: 56px;
+  --tap-min: 48px;
+  --radius-control: 12px;
+  --radius-card: 16px;
+
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 20px;
+  --space-lg: 32px;
+  --space-xl: 48px;
+  --space-2xl: 64px;
+}

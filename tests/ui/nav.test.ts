@@ -5,10 +5,14 @@ import type { Role } from "@/modules/identity";
 const ALL_ROLES: Role[] = ["maker", "checker", "approver", "finance_admin", "board", "system_admin"];
 
 describe("navItemsFor", () => {
-  it("shows the users link only with users.manage", () => {
+  it("shows the settings link only to roles that manage users, settings or the chart of accounts", () => {
     for (const role of ALL_ROLES) {
-      const labels = navItemsFor({ id: "u", roles: [role], approverTier: 1 }).map((i) => i.label);
-      expect(labels.includes("ผู้ใช้และสิทธิ์")).toBe(role === "system_admin");
+      const items = navItemsFor({ id: "u", roles: [role], approverTier: 1 });
+      const hasSettings = role === "system_admin" || role === "finance_admin";
+      expect(items.some((i) => i.href === "/app/settings" && i.label === "ตั้งค่า" && i.icon === "settings")).toBe(
+        hasSettings,
+      );
+      expect(items.some((i) => i.label === "ผู้ใช้และสิทธิ์")).toBe(false);
     }
   });
 

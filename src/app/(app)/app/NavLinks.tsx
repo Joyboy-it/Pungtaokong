@@ -1,13 +1,18 @@
 "use client";
 
-import { CircleUser, House, Users } from "lucide-react";
+import { CircleUser, House, Settings, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { NavIcon, NavItem } from "./nav";
 import styles from "./AppShell.module.css";
 
-const ICONS: Record<NavIcon, LucideIcon> = { home: House, users: Users, account: CircleUser };
+const ICONS: Record<NavIcon, LucideIcon> = {
+  home: House,
+  users: Users,
+  settings: Settings,
+  account: CircleUser,
+};
 
 export function NavLinks({ items }: { items: NavItem[] }) {
   const pathname = usePathname();

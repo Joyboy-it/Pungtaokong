@@ -24,3 +24,13 @@ model AuditLog {
 
   @@map("audit_logs")
 }
+
+/// ตัวนับเลขที่เอกสาร แยกตามชนิดและปี เพิ่มใน transaction เดียวกับรายการ
+model DocCounter {
+  docType String @map("doc_type")
+  year    Int
+  lastSeq Int    @default(0) @map("last_seq")
+
+  @@id([docType, year])
+  @@map("doc_counters")
+}

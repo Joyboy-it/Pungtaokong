@@ -42,29 +42,31 @@ model Account {
 
 /// สมุดรายวัน ห้ามแก้หรือลบ (บังคับด้วย trigger) การแก้ไขทำโดยกลับรายการ
 model JournalEntry {
-  id         String        @id @default(uuid()) @db.Uuid
-  sourceType String        @map("source_type")
-  sourceId   String        @map("source_id")
-  occurredOn DateTime      @map("occurred_on") @db.Date
-  memo       String?
-  reversesId String?       @unique @map("reverses_id") @db.Uuid
-  reverses   JournalEntry? @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  reversedBy JournalEntry? @relation("Reversal")
-  createdBy  String?       @map("created_by") @db.Uuid
-  postedAt   DateTime      @default(dbgenerated("CURRENT_TIMESTAMP")) @map("posted_at") @db.Timestamptz(6)
-  lines      JournalLine[]
+  id               String        @id @default(uuid()) @db.Uuid
+  sourceType       String        @map("source_type")
+  sourceId         String        @map("source_id")
+  occurredOn       DateTime      @map("occurred_on") @db.Date
+  memo             String?
+  reversesId       String?       @unique @map("reverses_id") @db.Uuid
+  reverses         JournalEntry? @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reversedBy       JournalEntry? @relation("Reversal")
+  createdBy        String?       @map("created_by") @db.Uuid
+  postedAt         DateTime      @default(dbgenerated("CURRENT_TIMESTAMP")) @map("posted_at") @db.Timestamptz(6)
+  lines            JournalLine[]
+  reversalRequests Reversal[]    @relation("ReversalOriginal")
+  reversalPosted   Reversal?     @relation("ReversalPosted")
 
   @@map("journal_entries")
 }
 
 model JournalLine {
-  id                 String       @id @default(uuid()) @db.Uuid
-  entryId            String       @map("entry_id") @db.Uuid
-  entry              JournalEntry @relation(fields: [entryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  accountId          String       @map("account_id") @db.Uuid
-  account            Account      @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  debit              Decimal      @default(0) @db.Decimal(18, 2)
-  credit             Decimal      @default(0) @db.Decimal(18, 2)
+  id                 String            @id @default(uuid()) @db.Uuid
+  entryId            String            @map("entry_id") @db.Uuid
+  entry              JournalEntry      @relation(fields: [entryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  accountId          String            @map("account_id") @db.Uuid
+  account            Account           @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  debit              Decimal           @default(0) @db.Decimal(18, 2)
+  credit             Decimal           @default(0) @db.Decimal(18, 2)
   financialAccountId String?           @map("financial_account_id") @db.Uuid
   financialAccount   FinancialAccount? @relation(fields: [financialAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   purposeId          String?           @map("purpose_id") @db.Uuid
@@ -89,14 +91,14 @@ model DocCounter {
 
 /// ผู้ใช้ระบบ (Better Auth) id เป็น UUID
 model User {
-  id               String        @id @default(uuid()) @db.Uuid
+  id               String          @id @default(uuid()) @db.Uuid
   name             String
-  email            String        @unique
-  emailVerified    Boolean       @default(false) @map("email_verified")
+  email            String          @unique
+  emailVerified    Boolean         @default(false) @map("email_verified")
   image            String?
-  twoFactorEnabled Boolean?      @default(false) @map("two_factor_enabled")
-  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  twoFactorEnabled Boolean?        @default(false) @map("two_factor_enabled")
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   sessions         Session[]
   authAccounts     AuthAccount[]
   passkeys         Passkey[]
@@ -338,6 +340,28 @@ model Document {
 
   @@index([ownerType, ownerId])
   @@map("documents")
+}
+
+/// คำขอกลับรายการของรายการสมุดรายวัน (ใช้ร่วมกันทุกชนิดรายการ) สถานะอยู่ที่ approval_cases (record_type = 'reversal')
+/// แถวที่ Post แล้ว (posted_at ไม่ว่าง) แก้ไม่ได้ ทุกแถวลบไม่ได้ (trigger)
+model Reversal {
+  id              String        @id @default(uuid()) @db.Uuid
+  sourceType      String        @map("source_type")
+  sourceId        String        @map("source_id")
+  entryId         String        @map("entry_id") @db.Uuid
+  entry           JournalEntry  @relation("ReversalOriginal", fields: [entryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  amount          Decimal       @db.Decimal(18, 2)
+  reason          String
+  makerId         String        @map("maker_id") @db.Uuid
+  docNumber       String?       @map("doc_number")
+  reversalEntryId String?       @unique @map("reversal_entry_id") @db.Uuid
+  reversalEntry   JournalEntry? @relation("ReversalPosted", fields: [reversalEntryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  postedAt        DateTime?     @map("posted_at") @db.Timestamptz(6)
+
+  @@index([sourceType, sourceId])
+  @@index([entryId])
+  @@map("reversals")
 }
 
 /// ขั้นตอนที่เกิดขึ้นจริง เพิ่มได้อย่างเดียว (trigger)

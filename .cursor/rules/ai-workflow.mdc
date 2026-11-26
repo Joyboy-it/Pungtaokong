@@ -1,0 +1,44 @@
+---
+description: ลำดับการใช้ skill และกฎของโปรเจกต์
+alwaysApply: true
+---
+
+# AI Workflow
+
+## ลำดับงาน
+1. โจทย์ยังไม่ชัด: `/grill-with-docs` จนไม่มีคำถามค้าง (ข้อกำหนดตั้งต้นอยู่ใน `DOC.MD`)
+2. ออกแบบ: `domain-modeling` และ `codebase-design` ถ้ามีหน้าจอให้อ่าน `design-system/pungtaokong/MASTER.md` และใช้ `ui-ux-pro-max` จากนั้นหยุดรออนุมัติ
+3. วางแผน: `/writing-plans` ระบุไฟล์ที่จะแก้และวิธีตรวจทุกขั้น บันทึกที่ `docs/superpowers/plans/` จากนั้นหยุดรออนุมัติ
+4. พัฒนา: `/implement` (หนึ่งงาน) หรือ `/implement-spec` (หลายงาน)
+5. บั๊ก: `/systematic-debugging` เท่านั้น
+6. ก่อนบอกว่าเสร็จ: `verification-before-completion` แล้ว `finishing-a-development-branch` หยุดรออนุมัติก่อน merge
+
+งานเล็กที่ผู้ใช้ระบุไฟล์และพฤติกรรมชัดแล้ว ข้ามขั้น 1–3 ได้ ขั้น 6 ข้ามไม่ได้
+
+## ห้ามซ้ำซ้อน
+- skill ของ Superpowers บางตัวไม่ได้ติดตั้งโดยตั้งใจ เมื่อ skill อ้างถึงให้ใช้ตัวแทนนี้:
+  - `superpowers:subagent-driven-development` หรือ `superpowers:executing-plans` ใช้ `/implement` หรือ `/implement-spec`
+  - `superpowers:test-driven-development` ใช้ `tdd`
+  - `superpowers:requesting-code-review` ใช้ `code-review`
+  - `superpowers:brainstorming` ใช้ `grill-with-docs`
+  - `superpowers:using-git-worktrees` ไม่ใช้ ทำงานบน branch ปกติ
+- TDD ใช้ `tdd` ชุดเดียว และ review ใช้ `code-review` ชุดเดียวต่องาน
+- ระบบดีไซน์มีแหล่งเดียวคือ `design-system/pungtaokong/MASTER.md`
+- ห้ามสลับ workflow ดีบักกลางงาน
+
+## หลักการเขียนโค้ด
+- เขียนเท่าที่โจทย์ต้องการ ไม่เพิ่มฟีเจอร์ abstraction หรือ config ที่ไม่ได้ขอ
+- แก้เฉพาะบรรทัดที่เกี่ยวกับงาน ไม่จัดรูปแบบ ไม่ refactor โค้ดข้างเคียง
+- ลบเฉพาะของที่การแก้ของเราทำให้ไม่ถูกใช้ ถ้าเจอโค้ดตายเดิมให้แจ้ง ไม่ต้องลบ
+- ห้ามตัด validation, การจัดการ error, ความปลอดภัย หรือ accessibility เพื่อให้โค้ดสั้นลง
+- ไม่แน่ใจให้ถาม ไม่เดาแล้วทำต่อ
+
+## กฎเฉพาะโปรเจกต์
+- ฐานข้อมูล: PostgreSQL ใช้ Prisma ไฟล์ migration อยู่ที่ `prisma/migrations/` (เขียน trigger/constraint เป็น SQL มือด้วย `prisma migrate dev --create-only`) ห้ามแก้ไฟล์ migration ที่มีอยู่ ถ้าต้องเปลี่ยนสคีมาให้เพิ่มไฟล์ใหม่เลขถัดไป และห้ามรันกับฐานข้อมูลจนกว่าผู้ใช้สั่ง
+- กฎการเงิน (จาก `DOC.MD`): เก็บเงินเป็น `numeric`/Decimal ห้ามใช้ float, ใช้ UUID เป็น primary key, เก็บเวลาพร้อม timezone, สกุลเงิน THB เท่านั้น
+- ห้ามลบหรือแก้ทับรายการการเงินที่อนุมัติ/Post แล้ว ให้ใช้การยกเลิกหรือกลับรายการ (reversal) แล้วสร้างรายการใหม่อ้างอิงรายการเดิม
+- ผู้ทำรายการ ผู้ตรวจสอบ และผู้อนุมัติของรายการเดียวกันต้องไม่ใช่คนเดียวกันทั้งหมด ทุกการเปลี่ยนแปลงต้องลง audit log
+- การโอนเงินระหว่างบัญชีเป็นรายการโอน ไม่ใช่รายรับ/รายจ่าย
+- โมดูลกลาง: db, auth, permissions, audit log, approval flow, accounting (journal) ถ้าต้องแตะ แผนต้องระบุไว้ก่อนลงมือ
+- การตรวจ: lint = `npm run lint`, build = `npm run build`, test = `npm test` (เทสที่ต้องใช้ฐานข้อมูลรันได้เมื่อผู้ใช้สั่งใช้ฐานข้อมูลเทสเท่านั้น) ห้ามอ้างว่าเทสผ่านถ้าไม่ได้รัน
+- ไฟล์ลับ: ห้ามอ่านค่าใน `.env*` ไปแสดง และห้าม commit

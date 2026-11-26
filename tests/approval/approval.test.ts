@@ -1,0 +1,277 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, describe, expect, it } from "vitest";
+import type { Tx } from "@/lib/db";
+import { approval } from "@/modules/approval";
+import type { Action, Path } from "@/modules/approval";
+import { list as listAudit } from "@/modules/audit";
+import type { Actor } from "@/modules/identity";
+import { settings } from "@/modules/settings";
+import type { LimitRow } from "@/modules/settings";
+import { disconnect, withRollback } from "../helpers/db";
+
+afterAll(async () => {
+  await disconnect();
+});
+
+const actor = (roles: Actor["roles"], approverTier?: number): Actor => ({
+  id: randomUUID(),
+  roles,
+  ...(approverTier === undefined ? {} : { approverTier }),
+});
+
+const ADMIN = actor(["system_admin"]);
+
+const LIMITS: LimitRow[] = [
+  { minAmount: "0.00", maxAmount: "5000.00", minTier: 0, requiredApprovals: 1 },
+  { minAmount: "5000.01", maxAmount: "20000.00", minTier: 1, requiredApprovals: 1 },
+  { minAmount: "20000.01", maxAmount: null, minTier: 2, requiredApprovals: 2 },
+];
+
+async function setLimits(tx: Tx, rows: LimitRow[] = LIMITS) {
+  await settings.replaceApprovalLimits(tx, ADMIN, rows, "ทดสอบ");
+}
+
+async function open(tx: Tx, path: Path, maker: Actor, amount = "10000.00") {
+  const recordId = randomUUID();
+  const { caseId } = await approval.open(tx, {
+    recordType: "expense",
+    recordId,
+    path,
+    amount,
+    makerId: maker.id,
+    at: new Date(),
+  });
+  return { caseId, recordId };
+}
+
+const act = (tx: Tx, caseId: string, action: Action, by: Actor, reason?: string) =>
+  approval.act(tx, { caseId, action, actor: by, reason });
+
+async function expectCode(promise: Promise<unknown>, code: string) {
+  await expect(promise).rejects.toMatchObject({ name: "ApprovalError", code });
+}
+
+describe("approval flow", () => {
+  it("path B reaches posted and writes one step per action", async () => {
+    await withRollback(async (tx) => {
+      await setLimits(tx);
+      const maker = actor(["maker"]);
+      const checker = actor(["checker"]);
+      const approver = actor(["approver"], 1);
+      const { caseId, recordId } = await open(tx, "B", maker);
+
+      expect(await approval.statusOf(tx, "expense", recordId)).toEqual({ caseId, status: "draft", round: 1, path: "B" });
+      expect(await act(tx, caseId, "submit", maker)).toEqual({ status: "pending_review", round: 1 });
+      expect(await act(tx, caseId, "review", checker)).toEqual({ status: "pending_approval", round: 1 });
+      expect(await act(tx, caseId, "approve", approver)).toEqual({ status: "approved", round: 1 });
+      expect(await act(tx, caseId, "post", maker)).toEqual({ status: "posted", round: 1 });
+
+      const steps = await tx.approvalStep.findMany({ where: { caseId } });
+      expect(steps.map((s) => s.action).sort()).toEqual(["approve", "post", "review", "submit"]);
+    });
+  });
+
+  it("path A is checked then posted without needing approval limits", async () => {
+    await withRollback(async (tx) => {
+      const maker = actor(["maker"]);
+      const checker = actor(["checker"]);
+      const { caseId } = await open(tx, "A", maker, "500.00");
+      await act(tx, caseId, "submit", maker);
+      expect(await act(tx, caseId, "review", checker)).toEqual({ status: "posted", round: 1 });
+      const stored = await tx.approvalCase.findUniqueOrThrow({ where: { id: caseId } });
+      expect(stored.requirement).toBeNull();
+    });
+  });
+
+  it("opening path B without limits fails with NO_LIMITS", async () => {
+    await withRollback(async (tx) => {
+      await setLimits(tx);
+      await expect(
+        approval.open(tx, {
+          recordType: "expense",
+          recordId: randomUUID(),
+          path: "B",
+          amount: "100.00",
+          makerId: randomUUID(),
+          at: new Date("2000-01-01T00:00:00Z"),
+        }),
+      ).rejects.toMatchObject({ name: "SettingsError", code: "NO_LIMITS" });
+    });
+  });
+
+  it("sendBack starts a new round and clears the approvals of the old round", async () => {
+    await withRollback(async (tx) => {
+      await setLimits(tx);
+      const maker = actor(["maker"]);
+      const checker = actor(["checker"]);
+      const first = actor(["approver"], 2);
+      const second = actor(["approver"], 2);
+      const { caseId } = await open(tx, "B", maker, "30000.00"); // ต้องอนุมัติ 2 คน ระดับ 2
+
+      await act(tx, caseId, "submit", maker);
+      await act(tx, caseId, "review", checker);
+      expect(await act(tx, caseId, "approve", first)).toEqual({ status: "pending_approval", round: 1 });
+      await expectCode(act(tx, caseId, "approve", first), "ALREADY_APPROVED");
+
+      expect(await act(tx, caseId, "sendBack", second, "ข้อมูลไม่ครบ")).toEqual({ status: "draft", round: 2 });
+
+      await act(tx, caseId, "submit", maker);
+      await act(tx, caseId, "review", checker);
+      // อนุมัติรอบใหม่ได้อีกครั้ง และยังไม่ครบ 2 คน
+      expect(await act(tx, caseId, "approve", first)).toEqual({ status: "pending_approval", round: 2 });
+      expect(await act(tx, caseId, "approve", second)).toEqual({ status: "approved", round: 2 });
+    });
+  });
+
+  it("the requirement recorded at open survives a later change of limits", async () => {
+    await withRollback(async (tx) => {
+      await setLimits(tx);
+      const maker = actor(["maker"]);
+      const checker = actor(["checker"]);
+      const tierOne = actor(["approver"], 1);
+      const { caseId } = await open(tx, "B", maker, "10000.00"); // ระดับ 1
+
+      await settings.replaceApprovalLimits(
+        tx,
+        ADMIN,
+        [{ minAmount: "0.00", maxAmount: null, minTier: 3, requiredApprovals: 3 }],
+        "เข้มงวดขึ้น",
+      );
+
+      await act(tx, caseId, "submit", maker);
+      await act(tx, caseId, "review", checker);
+      expect(await act(tx, caseId, "approve", tierOne)).toEqual({ status: "approved", round: 1 });
+    });
+  });
+
+  it("enforces segregation of duties and ownership", async () => {
+    await withRollback(async (tx) => {
+      await setLimits(tx);
+      const maker = actor(["maker", "checker"]);
+      const other = actor(["maker"]);
+      const { caseId } = await open(tx, "B", maker);
+
+      await expectCode(act(tx, caseId, "submit", other), "NOT_PERMITTED");
+      await act(tx, caseId, "submit", maker);
+      await expectCode(act(tx, caseId, "review", maker), "SAME_AS_MAKER");
+      await expectCode(act(tx, randomUUID(), "submit", maker), "CASE_NOT_FOUND");
+
+      // การกระทำที่ถูกปฏิเสธต้องไม่ทิ้งร่องรอยในขั้นตอน
+      const steps = await tx.approvalStep.findMany({ where: { caseId } });
+      expect(steps.map((s) => s.action)).toEqual(["submit"]);
+      expect((await tx.approvalCase.findUniqueOrThrow({ where: { id: caseId } })).status).toBe("pending_review");
+    });
+  });
+
+  it("opening the same record twice fails with ALREADY_OPEN", async () => {
+    await withRollback(async (tx) => {
+      const maker = actor(["maker"]);
+      const { recordId } = await open(tx, "A", maker, "100.00");
+      await expectCode(
+        approval.open(tx, { recordType: "expense", recordId, path: "A", amount: "100.00", makerId: maker.id, at: new Date() }),
+        "ALREADY_OPEN",
+      );
+    });
+  });
+
+  it("statusOf returns null for an unknown record", async () => {
+    await withRollback(async (tx) => {
+      expect(await approval.statusOf(tx, "expense", randomUUID())).toBeNull();
+    });
+  });
+
+  it("listByStatus returns cases waiting for review or approval", async () => {
+    await withRollback(async (tx) => {
+      await setLimits(tx);
+      const maker = actor(["maker"]);
+      const checker = actor(["checker"]);
+      const { caseId } = await open(tx, "B", maker);
+      await act(tx, caseId, "submit", maker);
+
+      const reviewing = await approval.listByStatus(tx, "pending_review");
+      expect(reviewing.find((row) => row.id === caseId)).toMatchObject({
+        recordType: "expense",
+        path: "B",
+        status: "pending_review",
+        makerId: maker.id,
+        amount: "10000.00",
+      });
+
+      await act(tx, caseId, "review", checker);
+      expect((await approval.listByStatus(tx, "pending_review")).some((row) => row.id === caseId)).toBe(false);
+      expect((await approval.listByStatus(tx, "pending_approval")).some((row) => row.id === caseId)).toBe(true);
+    });
+  });
+
+  it("writes an audit row for every action", async () => {
+    await withRollback(async (tx) => {
+      await setLimits(tx);
+      const maker = actor(["maker"]);
+      const checker = actor(["checker"]);
+      const approver = actor(["approver"], 1);
+      const { caseId } = await open(tx, "B", maker);
+      await act(tx, caseId, "submit", maker);
+      await act(tx, caseId, "review", checker);
+      await act(tx, caseId, "sendBack", approver, "ขอเอกสารเพิ่ม");
+
+      const rows = await listAudit(tx, { entityType: "approval_case", entityId: caseId });
+      expect(rows.map((row) => row.action)).toEqual(["open", "submit", "review", "sendBack"]);
+      expect(rows[3]).toMatchObject({ actorId: approver.id, reason: "ขอเอกสารเพิ่ม" });
+      expect(rows[3]?.before).toEqual({ status: "pending_approval", round: 1 });
+      expect(rows[3]?.after).toEqual({ status: "draft", round: 2 });
+    });
+  });
+});
+
+describe("database-level protection", () => {
+  async function postedCase(tx: Tx) {
+    const maker = actor(["maker"]);
+    const checker = actor(["checker"]);
+    const { caseId } = await open(tx, "A", maker, "100.00");
+    await act(tx, caseId, "submit", maker);
+    await act(tx, caseId, "review", checker);
+    return caseId;
+  }
+
+  it("approval_steps is append-only", async () => {
+    for (const statement of ["UPDATE approval_steps SET reason = 'tamper'", "DELETE FROM approval_steps"]) {
+      await expect(
+        withRollback(async (tx) => {
+          await postedCase(tx);
+          await tx.$executeRawUnsafe(statement);
+        }),
+        statement,
+      ).rejects.toThrow(/append-only/);
+    }
+    await expect(
+      withRollback(async (tx) => {
+        await tx.$executeRawUnsafe("TRUNCATE approval_steps");
+      }),
+    ).rejects.toThrow(/append-only/);
+  });
+
+  it("a finished case cannot be changed or deleted", async () => {
+    for (const statement of [
+      (id: string) => `UPDATE approval_cases SET status = 'draft' WHERE id = '${id}'`,
+      (id: string) => `DELETE FROM approval_cases WHERE id = '${id}'`,
+    ]) {
+      await expect(
+        withRollback(async (tx) => {
+          const caseId = await postedCase(tx);
+          await tx.$executeRawUnsafe(statement(caseId));
+        }),
+      ).rejects.toThrow(/final|cannot be deleted/);
+    }
+  });
+
+  it("rejects an unknown status, path or action", async () => {
+    await expect(
+      withRollback(async (tx) => {
+        await tx.$executeRawUnsafe(
+          `INSERT INTO approval_cases (id, record_type, record_id, path, status, round, maker_id, amount, created_at, updated_at)
+           VALUES (gen_random_uuid(), 'expense', 'x', 'C', 'draft', 1, gen_random_uuid(), 1, now(), now())`,
+        );
+      }),
+    ).rejects.toThrow();
+  });
+});

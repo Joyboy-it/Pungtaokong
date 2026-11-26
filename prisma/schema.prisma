@@ -239,3 +239,39 @@ model ApprovalLimit {
   @@index([versionId])
   @@map("approval_limits")
 }
+
+/// เคสการอนุมัติของรายการหนึ่งรายการ สถานะสิ้นสุด (posted/rejected/cancelled) แก้ไม่ได้ (trigger)
+model ApprovalCase {
+  id          String         @id @default(uuid()) @db.Uuid
+  recordType  String         @map("record_type")
+  recordId    String         @map("record_id")
+  path        String
+  status      String
+  round       Int            @default(1)
+  makerId     String         @map("maker_id") @db.Uuid
+  amount      Decimal        @db.Decimal(18, 2)
+  /// เงื่อนไขอนุมัติที่บันทึกไว้ตอนเปิดรายการ (เส้นทาง B)
+  requirement Json?
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  steps       ApprovalStep[]
+
+  @@unique([recordType, recordId])
+  @@index([status])
+  @@map("approval_cases")
+}
+
+/// ขั้นตอนที่เกิดขึ้นจริง เพิ่มได้อย่างเดียว (trigger)
+model ApprovalStep {
+  id      String       @id @default(uuid()) @db.Uuid
+  caseId  String       @map("case_id") @db.Uuid
+  case    ApprovalCase @relation(fields: [caseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  round   Int
+  action  String
+  actorId String       @map("actor_id") @db.Uuid
+  reason  String?
+  at      DateTime     @default(now()) @db.Timestamptz(6)
+
+  @@index([caseId, round])
+  @@map("approval_steps")
+}

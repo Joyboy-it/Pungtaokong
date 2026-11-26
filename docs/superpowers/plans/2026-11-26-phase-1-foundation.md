@@ -288,7 +288,8 @@ tests/{lib,audit,numbering,ledger,identity,settings,approval}/*.test.ts
   - `approval.act(tx, a: { caseId: string; action: Action; actor: Actor; reason?: string }): Promise<{ status: Status; round: number }>` — ลง `ApprovalStep` และ audit; โยน `ApprovalError`
   - `approval.statusOf(tx, recordType: string, recordId: string): Promise<{ caseId: string; status: Status; round: number; path: Path } | null>`
   - `approval.listByStatus(tx, status: 'pending_review' | 'pending_approval'): Promise<ApprovalCaseRow[]>`
-  - `class ApprovalError extends Error { code: ApprovalErrorCode }`
+  - `class ApprovalError extends Error { code: ApprovalErrorCode | 'ALREADY_OPEN' | 'CASE_NOT_FOUND' }`
+  - `open` สร้างเคสสถานะ `draft` รอบ 1; ร่างเป็นของ `makerId` ที่เปิดรายการ ผู้อื่น `submit` แทนไม่ได้ (`NOT_PERMITTED`); trigger ใน DB: `approval_steps` เพิ่มได้อย่างเดียว, เคสที่ `posted`/`rejected`/`cancelled` แก้ไม่ได้ และลบเคสไม่ได้
 
 กฎของ `decide`:
 - `submit`: จาก `draft` → `pending_review`; ต้อง `record.create`; ผู้ส่งเป็น maker ของรอบนั้น

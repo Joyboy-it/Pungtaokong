@@ -19,6 +19,10 @@ type EditableRow = LimitInput & { id: number };
 type FieldError = { id: number; field: LimitField; message: string };
 type Notice = { tone: "success" | "error"; text: string };
 
+/** รหัสของแถวใช้เป็น key และผูกข้อความผิดพลาดกับแถว (ไม่แสดงบนหน้าจอ) */
+let rowCounter = 0;
+const newRowId = () => rowCounter++;
+
 const BLANK: LimitInput = { maxAmount: "", minTier: "0", requiredApprovals: "1" };
 
 function fromRows(rows: LimitRow[]): LimitInput[] {
@@ -41,9 +45,7 @@ function describeRow(row: LimitRow): string {
 
 export function LimitsEditor({ initialRows }: { initialRows: LimitRow[] }) {
   const router = useRouter();
-  const nextId = useRef(0);
-  const newId = () => nextId.current++;
-  const [rows, setRows] = useState<EditableRow[]>(() => fromRows(initialRows).map((row) => ({ ...row, id: newId() })));
+  const [rows, setRows] = useState<EditableRow[]>(() => fromRows(initialRows).map((row) => ({ ...row, id: newRowId() })));
   const [error, setError] = useState<FieldError | null>(null);
   const [pendingRows, setPendingRows] = useState<LimitRow[] | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -69,7 +71,7 @@ export function LimitsEditor({ initialRows }: { initialRows: LimitRow[] }) {
     setRows((current) => {
       const last = current[current.length - 1];
       const tier = last && /^\d+$/.test(last.minTier.trim()) ? String(Number(last.minTier) + 1) : "1";
-      return [...current, { id: newId(), maxAmount: "", minTier: tier, requiredApprovals: "1" }];
+      return [...current, { id: newRowId(), maxAmount: "", minTier: tier, requiredApprovals: "1" }];
     });
     setError(null);
   }

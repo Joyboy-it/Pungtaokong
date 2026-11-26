@@ -4,7 +4,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { twoFactor } from "better-auth/plugins";
 import { prisma } from "@/lib/db";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
-import { authAuditHook } from "./auth-audit";
+import { authAuditPlugin } from "./auth-audit";
 
 const baseURL = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
 const appName = "Pungtaokong";
@@ -26,6 +26,6 @@ export const auth = betterAuth({
   advanced: {
     database: { generateId: () => crypto.randomUUID() },
   },
-  hooks: { after: authAuditHook },
-  plugins: [passkey({ rpID: new URL(baseURL).hostname, rpName: appName }), twoFactor({ issuer: appName })],
+  // authAuditPlugin ต้องอยู่ท้ายสุดเสมอ (ดูเหตุผลที่ auth-audit.ts)
+  plugins: [passkey({ rpID: new URL(baseURL).hostname, rpName: appName }), twoFactor({ issuer: appName }), authAuditPlugin],
 });

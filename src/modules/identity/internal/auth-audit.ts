@@ -1,3 +1,4 @@
+import type { BetterAuthPlugin } from "better-auth";
 import { createAuthMiddleware, isAPIError } from "better-auth/api";
 import { withTransaction } from "@/lib/db";
 import type { Tx } from "@/lib/db";
@@ -106,4 +107,14 @@ export async function handleAuthAudit(ctx: AuthHookContext): Promise<void> {
   }
 }
 
-export const authAuditHook = createAuthMiddleware(async (ctx) => handleAuthAudit(ctx));
+const authAuditHook = createAuthMiddleware(async (ctx) => handleAuthAudit(ctx));
+
+/**
+ * ต้องเป็น plugin ตัวสุดท้ายใน `plugins`: hooks.after ของผู้ใช้ทำงานก่อนของ plugin ทั้งหมด
+ * ขณะนั้นการเข้าสู่ระบบของบัญชีที่เปิด TOTP ยังมี `newSession` อยู่ (plugin two-factor เพิ่งจะลบทิ้งทีหลัง)
+ * ทำให้บันทึกผิดว่าเข้าสู่ระบบสำเร็จตั้งแต่ขั้นรหัสผ่าน
+ */
+export const authAuditPlugin = {
+  id: "audit-account-events",
+  hooks: { after: [{ matcher: () => true, handler: authAuditHook }] },
+} satisfies BetterAuthPlugin;

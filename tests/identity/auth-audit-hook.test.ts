@@ -14,6 +14,7 @@ import { prisma } from "@/lib/db";
 import { list as listAudit } from "@/modules/audit";
 import { handleAuthAudit } from "@/modules/identity/internal/auth-audit";
 import type { AuthHookContext } from "@/modules/identity/internal/auth-audit";
+import { auth } from "@/modules/identity/server";
 import { disconnect } from "../helpers/db";
 
 class RolledBack extends Error {}
@@ -59,6 +60,14 @@ function ctx(over: {
 beforeEach(() => {
   vi.restoreAllMocks();
   state.withTransaction.mockReset();
+});
+
+describe("auth wiring", () => {
+  it("runs the audit hook after every other plugin, so a pending two-factor challenge has already cleared newSession", () => {
+    const ids = (auth.options.plugins ?? []).map((p) => p.id);
+    expect(ids).toContain("two-factor");
+    expect(ids.at(-1)).toBe("audit-account-events");
+  });
 });
 
 describe("handleAuthAudit", () => {

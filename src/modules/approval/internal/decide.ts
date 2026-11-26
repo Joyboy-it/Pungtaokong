@@ -104,6 +104,8 @@ export function decide(input: DecideInput): DecideResult {
       let problem: ApprovalErrorCode | null;
       if (status === "pending_review") problem = checkReviewer(input);
       else if (status === "pending_approval" && path === "B") problem = checkApprover(input);
+      // รายการที่อนุมัติแล้วแต่ยังไม่จ่าย ปฏิเสธได้อย่างเดียว (ไม่ส่งกลับ) เช่น ผู้ขายยกเลิกการขาย
+      else if (status === "approved" && path === "B" && action === "reject") problem = checkApprover(input);
       else return fail("ILLEGAL_TRANSITION");
       if (problem) return fail(problem);
       if (!hasReason(input.reason)) return fail("REASON_REQUIRED");

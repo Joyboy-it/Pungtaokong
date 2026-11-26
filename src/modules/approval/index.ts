@@ -1,11 +1,11 @@
-import { act, listByStatus, open, statusOf } from "./internal/store";
+import { act, historyOf, listByStatus, open, statusOf, statusOfMany } from "./internal/store";
 
 export { decide } from "./internal/decide";
-export const approval = { open, act, statusOf, listByStatus };
+export const approval = { open, act, statusOf, statusOfMany, historyOf, listByStatus };
 
 export { ApprovalError } from "./internal/errors";
 export type { ApprovalStoreErrorCode } from "./internal/errors";
-export type { ApprovalCaseRow, OpenInput } from "./internal/store";
+export type { ApprovalCaseRow, CaseSummary, HistoryRow, OpenInput } from "./internal/store";
 export type {
   Action,
   ApprovalErrorCode,

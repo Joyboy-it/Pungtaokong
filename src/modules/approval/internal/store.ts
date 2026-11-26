@@ -13,8 +13,6 @@ export type OpenInput = {
   path: Path;
   amount: string;
   makerId: string;
-  /** เวลาที่ใช้เลือกเวอร์ชันวงเงินอนุมัติ (เส้นทาง B) */
-  at: Date;
 };
 
 export type ApprovalCaseRow = {
@@ -40,9 +38,6 @@ export async function open(tx: Tx, o: OpenInput): Promise<{ caseId: string }> {
     throw new ApprovalError("ALREADY_OPEN", `${o.recordType} ${o.recordId} already has an approval case`);
   }
 
-  // เส้นทาง B บันทึกเงื่อนไขอนุมัติ ณ ตอนเปิดรายการ เพื่อไม่ให้การแก้วงเงินภายหลังเปลี่ยนผลของรายการนี้
-  const requirement = o.path === "B" ? await settings.requirementFor(tx, amount, o.at) : null;
-
   const created = await tx.approvalCase.create({
     data: {
       recordType: o.recordType,
@@ -52,7 +47,6 @@ export async function open(tx: Tx, o: OpenInput): Promise<{ caseId: string }> {
       round: 1,
       makerId: o.makerId,
       amount,
-      requirement: requirement ?? undefined,
     },
     select: { id: true },
   });
@@ -62,7 +56,7 @@ export async function open(tx: Tx, o: OpenInput): Promise<{ caseId: string }> {
     entityType: "approval_case",
     entityId: created.id,
     action: "open",
-    after: { recordType: o.recordType, recordId: o.recordId, path: o.path, amount, requirement },
+    after: { recordType: o.recordType, recordId: o.recordId, path: o.path, amount },
   });
 
   return { caseId: created.id };
@@ -70,7 +64,14 @@ export async function open(tx: Tx, o: OpenInput): Promise<{ caseId: string }> {
 
 export async function act(
   tx: Tx,
-  a: { caseId: string; action: Action; actor: Actor; reason?: string },
+  a: {
+    caseId: string;
+    action: Action;
+    actor: Actor;
+    reason?: string;
+    /** ใช้เฉพาะ submit บนเส้นทาง B: ยอดและเวลาที่ใช้เลือกวงเงิน (ไม่ส่ง = ใช้ยอดของเคสและเวลาปัจจุบัน) */
+    snapshot?: { amount: string; at: Date };
+  },
 ): Promise<{ status: Status; round: number }> {
   // ล็อกแถวของเคสจนจบธุรกรรม เพื่อไม่ให้สองคำสั่งพร้อมกันผ่านการตรวจเดียวกัน (เช่น อนุมัติซ้ำ)
   await tx.$queryRaw`SELECT id FROM approval_cases WHERE id = ${a.caseId}::uuid FOR UPDATE`;
@@ -101,6 +102,14 @@ export async function act(
 
   const nextRound = a.action === "sendBack" ? current.round + 1 : current.round;
 
+  // เส้นทาง B ล็อกวงเงินทุกครั้งที่ส่งตรวจ (รวมส่งใหม่หลังถูกส่งกลับ) ก่อนเขียนขั้นตอนใดๆ
+  // ถ้ายังไม่ได้ตั้งวงเงินจะล้มโดยไม่ทิ้งร่องรอย
+  let locked: { amount: string; requirement: Requirement } | null = null;
+  if (a.action === "submit" && current.path === "B") {
+    const amount = toDb(parseMoney(a.snapshot?.amount ?? current.amount.toFixed(2)));
+    locked = { amount, requirement: await settings.requirementFor(tx, amount, a.snapshot?.at ?? new Date()) };
+  }
+
   await tx.approvalStep.create({
     data: {
       caseId: current.id,
@@ -112,7 +121,11 @@ export async function act(
   });
   await tx.approvalCase.update({
     where: { id: current.id },
-    data: { status: result.next, round: nextRound },
+    data: {
+      status: result.next,
+      round: nextRound,
+      ...(locked ? { amount: locked.amount, requirement: locked.requirement } : {}),
+    },
   });
   await record(tx, {
     actorId: a.actor.id,
@@ -120,7 +133,7 @@ export async function act(
     entityId: current.id,
     action: a.action,
     before: { status: current.status, round: current.round },
-    after: { status: result.next, round: nextRound },
+    after: { status: result.next, round: nextRound, ...(locked ? { requirement: locked.requirement } : {}) },
     reason: a.reason,
   });
 
@@ -139,11 +152,52 @@ export async function statusOf(
   return { caseId: row.id, status: row.status as Status, round: row.round, path: row.path as Path };
 }
 
+export type CaseSummary = { caseId: string; status: Status; round: number; path: Path; makerId: string };
+
+/** สถานะของหลายรายการในคำสั่งเดียว (คืนเฉพาะรายการที่มีเคส) */
+export async function statusOfMany(
+  tx: Tx,
+  recordType: string,
+  ids: string[],
+): Promise<Map<string, CaseSummary>> {
+  if (ids.length === 0) return new Map();
+  const rows = await tx.approvalCase.findMany({ where: { recordType, recordId: { in: ids } } });
+  return new Map(
+    rows.map((row) => [
+      row.recordId,
+      { caseId: row.id, status: row.status as Status, round: row.round, path: row.path as Path, makerId: row.makerId },
+    ]),
+  );
+}
+
+export type HistoryRow = { round: number; action: Action; actorId: string; reason: string | null; at: Date };
+
+/** ขั้นตอนที่เกิดขึ้นจริงทั้งหมดของรายการ เรียงตามเวลา */
+export async function historyOf(tx: Tx, recordType: string, recordId: string): Promise<HistoryRow[]> {
+  const found = await tx.approvalCase.findUnique({
+    where: { recordType_recordId: { recordType, recordId } },
+    select: { id: true },
+  });
+  if (!found) return [];
+  const steps = await tx.approvalStep.findMany({ where: { caseId: found.id }, orderBy: { at: "asc" } });
+  return steps.map((s) => ({
+    round: s.round,
+    action: s.action as Action,
+    actorId: s.actorId,
+    reason: s.reason,
+    at: s.at,
+  }));
+}
+
 export async function listByStatus(
   tx: Tx,
-  status: "pending_review" | "pending_approval",
+  status: Status | Status[],
+  f: { recordType?: string } = {},
 ): Promise<ApprovalCaseRow[]> {
-  const rows = await tx.approvalCase.findMany({ where: { status }, orderBy: { createdAt: "asc" } });
+  const rows = await tx.approvalCase.findMany({
+    where: { status: Array.isArray(status) ? { in: status } : status, recordType: f.recordType },
+    orderBy: { createdAt: "asc" },
+  });
   return rows.map((row) => ({
     id: row.id,
     recordType: row.recordType,

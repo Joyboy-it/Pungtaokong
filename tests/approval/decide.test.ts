@@ -230,6 +230,31 @@ describe("send back, reject and cancel", () => {
     expect(run({ ...base, reason: "ไม่อยู่ในงบ" })).toEqual({ ok: true, next: "rejected" });
   });
 
+  it("an approver may reject an approved record with a reason", () => {
+    const base = { status: "approved", action: "reject", actor: APPROVER_T1, roundSteps: reviewed } as const;
+    expect(run({ ...base })).toEqual({ ok: false, code: "REASON_REQUIRED" });
+    expect(run({ ...base, reason: "ผู้ขายยกเลิกการขาย" })).toEqual({ ok: true, next: "rejected" });
+  });
+
+  it("the reviewer of the round cannot reject the approved record", () => {
+    const reviewerAsApprover: Actor = { id: CHECKER.id, roles: ["checker", "approver"], approverTier: 1 };
+    expect(
+      run({ status: "approved", action: "reject", actor: reviewerAsApprover, roundSteps: reviewed, reason: "x" }),
+    ).toEqual({ ok: false, code: "SAME_AS_REVIEWER" });
+  });
+
+  it("a checker without approval rights cannot reject an approved record", () => {
+    expect(
+      run({ status: "approved", action: "reject", actor: CHECKER, roundSteps: reviewed, reason: "x" }),
+    ).toEqual({ ok: false, code: "NOT_PERMITTED" });
+  });
+
+  it("sendBack from approved is an illegal transition", () => {
+    expect(
+      run({ status: "approved", action: "sendBack", actor: APPROVER_T1, roundSteps: reviewed, reason: "x" }),
+    ).toEqual({ ok: false, code: "ILLEGAL_TRANSITION" });
+  });
+
   it("a checker cannot send back or reject their own record", () => {
     const maker: Actor = { id: MAKER.id, roles: ["maker", "checker"] };
     for (const action of ["sendBack", "reject"] as const) {

@@ -56,6 +56,7 @@ model JournalEntry {
   reversalRequests Reversal[]      @relation("ReversalOriginal")
   reversalPosted   Reversal?       @relation("ReversalPosted")
   openingBalance   OpeningBalance?
+  expense          Expense?
 
   @@map("journal_entries")
 }
@@ -215,16 +216,17 @@ model UserPreference {
 
 /// หมวดรายรับ/รายจ่าย (ลึกได้ 2 ระดับ) ผูกกับบัญชีในผังบัญชี ไม่มีการลบ มีแต่ปิดใช้งาน
 model Category {
-  id        String     @id @default(uuid()) @db.Uuid
-  kind      String
-  name      String
-  parentId  String?    @map("parent_id") @db.Uuid
-  parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  children  Category[] @relation("CategoryTree")
-  accountId String     @map("account_id") @db.Uuid
-  account   Account    @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  active    Boolean    @default(true)
-  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  id           String        @id @default(uuid()) @db.Uuid
+  kind         String
+  name         String
+  parentId     String?       @map("parent_id") @db.Uuid
+  parent       Category?     @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  children     Category[]    @relation("CategoryTree")
+  expenseLines ExpenseLine[]
+  accountId    String        @map("account_id") @db.Uuid
+  account      Account       @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  active       Boolean       @default(true)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@index([kind])
   @@index([parentId])
@@ -288,6 +290,7 @@ model FinancialAccount {
   createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   lines         JournalLine[]
   openings      OpeningBalance[]
+  expenses      Expense[]
 
   @@map("financial_accounts")
 }
@@ -302,6 +305,7 @@ model Purpose {
   lines        JournalLine[]
   commitments  PurposeCommitment[]
   openingLines OpeningBalanceLine[]
+  expenses     Expense[]
 
   @@map("purposes")
 }
@@ -397,6 +401,52 @@ model OpeningBalanceLine {
 
   @@index([openingBalanceId])
   @@map("opening_balance_lines")
+}
+
+/// รายจ่าย สถานะอยู่ที่ approval_cases (record_type = 'expense') ยอดรวมคำนวณจากบรรทัด ไม่เก็บซ้ำ
+/// แถวที่ Post (จ่ายแล้ว) และบรรทัดลูกแก้ไม่ได้ ทุกแถวลบไม่ได้ (trigger)
+model Expense {
+  id                 String            @id @default(uuid()) @db.Uuid
+  makerId            String            @map("maker_id") @db.Uuid
+  payee              String?
+  vendorRef          String?           @map("vendor_ref")
+  expenseDate        DateTime?         @map("expense_date") @db.Date
+  purposeId          String?           @map("purpose_id") @db.Uuid
+  purpose            Purpose?          @relation(fields: [purposeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  description        String?
+  backdatedReason    String?           @map("backdated_reason")
+  noEvidenceReason   String?           @map("no_evidence_reason")
+  duplicateAckReason String?           @map("duplicate_ack_reason")
+  paidOn             DateTime?         @map("paid_on") @db.Date
+  financialAccountId String?           @map("financial_account_id") @db.Uuid
+  financialAccount   FinancialAccount? @relation(fields: [financialAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  method             String?
+  chequeNo           String?           @map("cheque_no")
+  chequeDate         DateTime?         @map("cheque_date") @db.Date
+  docNumber          String?           @unique @map("doc_number")
+  journalEntryId     String?           @unique @map("journal_entry_id") @db.Uuid
+  journalEntry       JournalEntry?     @relation(fields: [journalEntryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  postedAt           DateTime?         @map("posted_at") @db.Timestamptz(6)
+  lines              ExpenseLine[]
+
+  @@index([makerId])
+  @@index([expenseDate])
+  @@map("expenses")
+}
+
+model ExpenseLine {
+  id          String   @id @default(uuid()) @db.Uuid
+  expenseId   String   @map("expense_id") @db.Uuid
+  expense     Expense  @relation(fields: [expenseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  categoryId  String   @map("category_id") @db.Uuid
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  description String
+  amount      Decimal  @db.Decimal(18, 2)
+  position    Int
+
+  @@index([expenseId])
+  @@map("expense_lines")
 }
 
 /// ขั้นตอนที่เกิดขึ้นจริง เพิ่มได้อย่างเดียว (trigger)

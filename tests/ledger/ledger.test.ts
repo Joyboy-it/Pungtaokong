@@ -4,13 +4,17 @@ import type { Tx } from "@/lib/db";
 import { toDb } from "@/lib/money";
 import { list as listAudit } from "@/modules/audit";
 import { LedgerError, ledger } from "@/modules/ledger";
+import { treasury } from "@/modules/treasury";
 import { disconnect, withRollback } from "../helpers/db";
+import { FINANCE, newCashAccount } from "../helpers/treasury";
 
 afterAll(async () => {
   await disconnect();
 });
 
 const ACTOR = randomUUID();
+
+const newPurpose = async (tx: Tx) => (await treasury.createPurpose(tx, FINANCE, { name: `ทดสอบ ${randomUUID().slice(0, 8)}` })).id;
 const DAY = "2026-11-26";
 
 /** สร้างผังบัญชีทดสอบในธุรกรรมที่จะถูกย้อนกลับ ใช้คีย์สุ่มเพื่อไม่ชนข้อมูลจริง */
@@ -117,8 +121,8 @@ describe("ledger.postEntry and balanceOf", () => {
   it("balanceOf filters by purpose (null = general), financial account and date", async () => {
     await withRollback(async (tx) => {
       const k = await chart(tx);
-      const purpose = randomUUID();
-      const bank = randomUUID();
+      const purpose = await newPurpose(tx);
+      const bank = await newCashAccount(tx, "bank");
       const entry = (occurredOn: string, line: { purposeId?: string; financialAccountId?: string }, amount: string) =>
         ledger.postEntry(
           tx,
@@ -150,7 +154,7 @@ describe("ledger.postEntry and balanceOf", () => {
 describe("ledger.reverseEntry", () => {
   async function postedEntry(tx: Tx) {
     const k = await chart(tx);
-    const purpose = randomUUID();
+    const purpose = await newPurpose(tx);
     const { entryId } = await post(tx, [
       { accountKey: k.cash, debit: "250.00", purposeId: purpose },
       { accountKey: k.revenue, credit: "250.00" },

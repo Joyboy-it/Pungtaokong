@@ -249,6 +249,15 @@ describe("ledger accounts", () => {
     });
   });
 
+  it("deactivating an account needs a reason", async () => {
+    await withRollback(async (tx) => {
+      const tag = randomUUID().slice(0, 8);
+      const key = `REASON_${tag}`;
+      await ledger.createAccount(tx, { key, code: `6${tag}`, name: "ทดสอบ", type: "asset" }, ACTOR);
+      await expectLedgerError(ledger.deactivateAccount(tx, key, ACTOR, "   "), "REASON_REQUIRED");
+    });
+  });
+
   it("findAccount returns the account by key and null when unknown", async () => {
     await withRollback(async (tx) => {
       const tag = randomUUID().slice(0, 8);
@@ -313,6 +322,24 @@ describe("database-level protection (ADR-0002)", () => {
         await rawEntry(tx, [{ debit: "5", credit: "5" }]);
       }),
     ).rejects.toThrow();
+  });
+
+  it("rejects adding lines to an entry posted in an earlier transaction", async () => {
+    await expect(
+      withRollback(async (tx) => {
+        const k = await chart(tx);
+        const entryId = randomUUID();
+        // entry ที่โพสต์ไปแล้วเมื่อวาน (จำลองธุรกรรมก่อนหน้า)
+        await tx.$executeRawUnsafe(
+          `INSERT INTO journal_entries (id, source_type, source_id, occurred_on, posted_at)
+           VALUES ('${entryId}', 'raw', 'raw', '${DAY}', now() - interval '1 day')`,
+        );
+        await tx.$executeRawUnsafe(
+          `INSERT INTO journal_lines (id, entry_id, account_id, debit, credit)
+           SELECT gen_random_uuid(), '${entryId}', id, 1, 0 FROM accounts WHERE key = '${k.cash}'`,
+        );
+      }),
+    ).rejects.toThrow(/immutable/);
   });
 
   it("rejects TRUNCATE on journal_lines", async () => {

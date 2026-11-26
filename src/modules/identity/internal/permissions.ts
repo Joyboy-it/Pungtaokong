@@ -47,7 +47,7 @@ export function can(actor: Actor, permission: Permission): boolean {
   return actor.roles.some((role) => PERMISSIONS_BY_ROLE[role].includes(permission));
 }
 
-/** ผู้อนุมัติและผู้ดูแลระบบต้องยืนยันตัวตนแบบเข้มแข็ง (passkey หรือ TOTP) */
+/** ผู้อนุมัติและผู้ดูแลระบบต้องเปิด TOTP (requireActor ตรวจเงื่อนไขนี้; passkey ใช้เข้าได้เพิ่มเติม แต่ไม่ทดแทน TOTP) */
 export function requiresTwoFactor(roles: readonly Role[]): boolean {
   return roles.includes("approver") || roles.includes("system_admin");
 }

@@ -225,7 +225,8 @@ tests/{lib,audit,numbering,ledger,identity,settings,approval}/*.test.ts
   - `identity.assignRoles(tx, by: Actor, userId: string, roles: { role: Role; approverTier?: number }[], reason: string): Promise<void>` — ต้องมี `users.manage`; ลง audit (ก่อน/หลัง); `approverTier` ต้องเป็นจำนวนเต็ม ≥ 1 เมื่อ role เป็น `approver`
   - `identity.resolveActor(tx, userId: string): Promise<Actor>`
   - `identity.requireActor(headers: Headers): Promise<Actor>` — โยน `IdentityError` code `UNAUTHENTICATED` หรือ `TWO_FACTOR_REQUIRED`
-  - `class IdentityError extends Error { code: 'UNAUTHENTICATED' | 'TWO_FACTOR_REQUIRED' | 'FORBIDDEN' | 'SELF_GRANT' | 'TIER_REQUIRED' | 'REASON_REQUIRED' | 'USER_NOT_FOUND' }`
+  - `class IdentityError extends Error { code: 'UNAUTHENTICATED' | 'TWO_FACTOR_REQUIRED' | 'FORBIDDEN' | 'SELF_GRANT' | 'TIER_REQUIRED' | 'REASON_REQUIRED' | 'DUPLICATE_ROLE' | 'USER_NOT_FOUND' }`
+- สมัครเองปิด (`disableSignUp`) ผู้ดูแลระบบสร้างบัญชีเท่านั้น (หน้าสร้างผู้ใช้อยู่ในแผนที่ 2); เทสสร้างผู้ใช้ตรงผ่านฐานข้อมูล
 - **ผลตรวจเอกสาร Better Auth (ผู้ใช้เลือกแนวทางแล้ว):** id เป็น UUID ได้ (`generateId`); passkey อยู่ในแพ็กเกจแยก `@better-auth/passkey`; session ไม่บันทึกวิธียืนยันตัวตน และ 2FA บังคับเฉพาะการเข้าด้วยรหัสผ่านของผู้ที่เปิด TOTP ดังนั้น `requireActor` บังคับให้ approver และ `system_admin` ต้องเปิด TOTP (`twoFactorEnabled`) เสมอ
 - `assignRoles` แทนที่บทบาททั้งชุด; `SELF_GRANT` เมื่อผู้ให้เพิ่มบทบาทอื่นนอกจาก `system_admin` แก่ตัวเอง; ตารางของ Better Auth ใช้ชื่อ `users`, `sessions`, `auth_accounts` (ไม่ชนกับผังบัญชี `accounts`), `verifications`, `passkeys`, `two_factors`
 - ส่วนที่ไม่แตะ Better Auth อยู่ที่ `@/modules/identity` ส่วนที่ต้องใช้ session (`auth`, `requireActor`) อยู่ที่ `@/modules/identity/server` เพื่อให้โมดูล pure (เช่น `approval/decide`) ไม่ดึงฐานข้อมูลเข้ามา

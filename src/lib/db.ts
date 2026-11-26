@@ -5,12 +5,11 @@ import { assertLocalTestDatabase, loadEnvFile } from "@/lib/env";
 loadEnvFile(".env.test");
 loadEnvFile(".env");
 
-const target = assertLocalTestDatabase(process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL);
 const connectionString = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
 if (!connectionString) {
   throw new Error("TEST_DATABASE_URL is missing");
 }
-void target;
+assertLocalTestDatabase(connectionString);
 
 const adapter = new PrismaPg(connectionString);
 

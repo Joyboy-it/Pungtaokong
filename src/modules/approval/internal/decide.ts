@@ -72,7 +72,7 @@ export function decide(input: DecideInput): DecideResult {
   switch (action) {
     case "submit": {
       if (status !== "draft") return fail("ILLEGAL_TRANSITION");
-      if (!can(actor, "record.create")) return fail("NOT_PERMITTED");
+      if (!can(actor, "record.create") || actor.id !== input.makerId) return fail("NOT_PERMITTED");
       return ok("pending_review");
     }
 

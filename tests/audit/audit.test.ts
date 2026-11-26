@@ -57,6 +57,18 @@ describe.skipIf(!databaseConfigured)("audit", () => {
     });
   });
 
+  it("list returns events written in one transaction in the order they happened", async () => {
+    await withRollback(async (tx) => {
+      const entityId = randomUUID();
+      const actions = ["a", "b", "c", "d", "e", "f"];
+      for (const action of actions) {
+        await record(tx, { entityType: "expense", entityId, action });
+      }
+      const rows = await list(tx, { entityType: "expense", entityId });
+      expect(rows.map((row) => row.action)).toEqual(actions);
+    });
+  });
+
   it("raw UPDATE on audit_logs fails with append-only", async () => {
     await expect(
       withRollback(async (tx) => {

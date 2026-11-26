@@ -20,7 +20,7 @@ model AuditLog {
   ip             String?
   userAgent      String?  @map("user_agent")
   approvalCaseId String?  @map("approval_case_id") @db.Uuid
-  at             DateTime @default(now()) @db.Timestamptz(6)
+  at             DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
 
   @@map("audit_logs")
 }
@@ -51,7 +51,7 @@ model JournalEntry {
   reverses   JournalEntry? @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   reversedBy JournalEntry? @relation("Reversal")
   createdBy  String?       @map("created_by") @db.Uuid
-  postedAt   DateTime      @default(now()) @map("posted_at") @db.Timestamptz(6)
+  postedAt   DateTime      @default(dbgenerated("CURRENT_TIMESTAMP")) @map("posted_at") @db.Timestamptz(6)
   lines      JournalLine[]
 
   @@map("journal_entries")

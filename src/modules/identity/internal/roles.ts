@@ -37,6 +37,9 @@ export async function assignRoles(
   if (reason.trim().length === 0) {
     throw new IdentityError("REASON_REQUIRED", "A reason is required to change roles");
   }
+  if (new Set(roles.map((r) => r.role)).size !== roles.length) {
+    throw new IdentityError("DUPLICATE_ROLE", "A role may be listed only once");
+  }
   for (const assignment of roles) {
     if (assignment.role === "approver") {
       const tier = assignment.approverTier;

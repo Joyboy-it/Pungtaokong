@@ -270,6 +270,14 @@ describe("permissions and terminal states", () => {
     },
   );
 
+  it("only the maker of the record may submit it", () => {
+    const otherMaker: Actor = { id: "maker-2", roles: ["maker"] };
+    expect(run({ status: "draft", action: "submit", actor: otherMaker })).toEqual({
+      ok: false,
+      code: "NOT_PERMITTED",
+    });
+  });
+
   it("an actor without the permission gets NOT_PERMITTED", () => {
     const cases: [Status, Action, Role][] = [
       ["draft", "submit", "checker"],

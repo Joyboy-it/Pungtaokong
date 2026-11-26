@@ -5,6 +5,7 @@ export type IdentityErrorCode =
   | "SELF_GRANT"
   | "TIER_REQUIRED"
   | "REASON_REQUIRED"
+  | "DUPLICATE_ROLE"
   | "USER_NOT_FOUND";
 
 export class IdentityError extends Error {

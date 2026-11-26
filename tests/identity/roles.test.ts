@@ -13,12 +13,22 @@ const PASSWORD = "test-password-12345";
 /** ผู้ใช้ทดสอบถูกสร้างผ่าน Better Auth (commit จริง) แล้วลบทิ้งใน afterAll */
 const createdUserIds: string[] = [];
 
+/** การสมัครเองปิดอยู่ (ผู้ดูแลระบบสร้างบัญชีเท่านั้น) จึงสร้างผู้ใช้ทดสอบตรงผ่านฐานข้อมูล */
 async function createUser(): Promise<string> {
-  const result = await auth.api.signUpEmail({
-    body: { name: "ทดสอบ", email: `${randomUUID()}${EMAIL_SUFFIX}`, password: PASSWORD },
+  const context = await auth.$context;
+  const user = await prisma.user.create({
+    data: { name: "ทดสอบ", email: `${randomUUID()}${EMAIL_SUFFIX}`, emailVerified: true },
   });
-  createdUserIds.push(result.user.id);
-  return result.user.id;
+  await prisma.authAccount.create({
+    data: {
+      userId: user.id,
+      accountId: user.id,
+      providerId: "credential",
+      password: await context.password.hash(PASSWORD),
+    },
+  });
+  createdUserIds.push(user.id);
+  return user.id;
 }
 
 afterAll(async () => {
@@ -124,6 +134,17 @@ describe("assignRoles", () => {
     }
   });
 
+  it("rejects the same role listed twice (DUPLICATE_ROLE)", async () => {
+    const adminId = await createUser();
+    const targetId = await createUser();
+    await withRollback(async (tx) => {
+      await expectCode(
+        assignRoles(tx, admin(adminId), targetId, [{ role: "maker" }, { role: "maker" }], "x"),
+        "DUPLICATE_ROLE",
+      );
+    });
+  });
+
   it("requires a reason", async () => {
     const adminId = await createUser();
     const targetId = await createUser();
@@ -157,6 +178,16 @@ describe("resolveActor", () => {
     await withRollback(async (tx) => {
       expect(await resolveActor(tx, userId)).toEqual({ id: userId, roles: [] });
     });
+  });
+});
+
+describe("sign-up", () => {
+  it("is closed to the public: accounts are created by an administrator", async () => {
+    const email = `${randomUUID()}${EMAIL_SUFFIX}`;
+    await expect(
+      auth.api.signUpEmail({ body: { name: "คนนอก", email, password: PASSWORD } }),
+    ).rejects.toThrow();
+    expect(await prisma.user.count({ where: { email } })).toBe(0);
   });
 });
 

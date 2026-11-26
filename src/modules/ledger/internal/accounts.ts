@@ -37,6 +37,9 @@ export async function deactivateAccount(
   actorId: string,
   reason: string,
 ): Promise<void> {
+  if (reason.trim().length === 0) {
+    throw new LedgerError("REASON_REQUIRED", "A reason is required to deactivate an account");
+  }
   const account = await tx.account.findUnique({ where: { key } });
   if (!account) {
     throw new LedgerError("ACCOUNT_NOT_FOUND", `Account ${key} not found`);

@@ -264,6 +264,60 @@ describe("database-level protection", () => {
     }
   });
 
+  it("the identity of a case never changes", async () => {
+    for (const set of ["record_id = 'other'", "record_type = 'other'", "path = 'B'", "maker_id = gen_random_uuid()"]) {
+      await expect(
+        withRollback(async (tx) => {
+          const { caseId } = await open(tx, "A", actor(["maker"]), "100.00");
+          await tx.$executeRawUnsafe(`UPDATE approval_cases SET ${set} WHERE id = '${caseId}'`);
+        }),
+        set,
+      ).rejects.toThrow(/identity/);
+    }
+  });
+
+  it("amount and requirement are locked once the case leaves draft", async () => {
+    await withRollback(async (tx) => {
+      // ยังเป็นร่างอยู่ แก้ยอดได้
+      const maker = actor(["maker"]);
+      const { caseId } = await open(tx, "A", maker, "100.00");
+      await tx.$executeRawUnsafe(`UPDATE approval_cases SET amount = 200 WHERE id = '${caseId}'`);
+      await act(tx, caseId, "submit", maker);
+    });
+    await expect(
+      withRollback(async (tx) => {
+        await setLimits(tx);
+        const maker = actor(["maker"]);
+        const { caseId } = await open(tx, "B", maker);
+        await act(tx, caseId, "submit", maker);
+        await tx.$executeRawUnsafe(`UPDATE approval_cases SET amount = 1 WHERE id = '${caseId}'`);
+      }),
+    ).rejects.toThrow(/locked/);
+    await expect(
+      withRollback(async (tx) => {
+        await setLimits(tx);
+        const maker = actor(["maker"]);
+        const { caseId } = await open(tx, "B", maker);
+        await act(tx, caseId, "submit", maker);
+        await tx.$executeRawUnsafe(`UPDATE approval_cases SET requirement = '{"minTier":0,"requiredApprovals":1}' WHERE id = '${caseId}'`);
+      }),
+    ).rejects.toThrow(/locked/);
+  });
+
+  it("an approved case can only move on to posted", async () => {
+    await expect(
+      withRollback(async (tx) => {
+        await setLimits(tx);
+        const maker = actor(["maker"]);
+        const { caseId } = await open(tx, "B", maker);
+        await act(tx, caseId, "submit", maker);
+        await act(tx, caseId, "review", actor(["checker"]));
+        await act(tx, caseId, "approve", actor(["approver"], 1));
+        await tx.$executeRawUnsafe(`UPDATE approval_cases SET status = 'draft' WHERE id = '${caseId}'`);
+      }),
+    ).rejects.toThrow(/approved/);
+  });
+
   it("rejects an unknown status, path or action", async () => {
     await expect(
       withRollback(async (tx) => {

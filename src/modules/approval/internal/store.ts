@@ -72,14 +72,12 @@ export async function act(
   tx: Tx,
   a: { caseId: string; action: Action; actor: Actor; reason?: string },
 ): Promise<{ status: Status; round: number }> {
+  // ล็อกแถวของเคสจนจบธุรกรรม เพื่อไม่ให้สองคำสั่งพร้อมกันผ่านการตรวจเดียวกัน (เช่น อนุมัติซ้ำ)
+  await tx.$queryRaw`SELECT id FROM approval_cases WHERE id = ${a.caseId}::uuid FOR UPDATE`;
+
   const current = await tx.approvalCase.findUnique({ where: { id: a.caseId } });
   if (!current) {
     throw new ApprovalError("CASE_NOT_FOUND", `Approval case ${a.caseId} not found`);
-  }
-
-  // ร่างเป็นของ maker ที่เปิดรายการ คนอื่นส่งแทนไม่ได้
-  if (a.action === "submit" && a.actor.id !== current.makerId) {
-    throw new ApprovalError("NOT_PERMITTED", "Only the maker of the record may submit it");
   }
 
   const roundSteps = await tx.approvalStep.findMany({

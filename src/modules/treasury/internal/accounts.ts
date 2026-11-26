@@ -5,6 +5,7 @@ import { can } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
 import { ledger } from "@/modules/ledger";
 import { TreasuryError } from "./errors";
+import { activeOpeningAsOf } from "./opening";
 
 export type FinancialAccountType = "cash" | "bank";
 
@@ -26,6 +27,8 @@ export type FinancialAccountInfo = {
   type: FinancialAccountType;
   active: boolean;
   ledgerKey: "CASH" | "BANK";
+  /** วันที่ของยอดยกมาที่ Post แล้วและยังไม่ถูกกลับรายการ (YYYY-MM-DD) ไม่มี = null */
+  openingAsOf: string | null;
 };
 
 const LEDGER_KEY: Record<FinancialAccountType, "CASH" | "BANK"> = { cash: "CASH", bank: "BANK" };
@@ -139,5 +142,12 @@ export async function getFinancialAccount(tx: Tx, id: string): Promise<Financial
   const row = await tx.financialAccount.findUnique({ where: { id } });
   if (!row) return null;
   const type = row.type as FinancialAccountType;
-  return { id: row.id, name: row.name, type, active: row.active, ledgerKey: LEDGER_KEY[type] };
+  return {
+    id: row.id,
+    name: row.name,
+    type,
+    active: row.active,
+    ledgerKey: LEDGER_KEY[type],
+    openingAsOf: await activeOpeningAsOf(tx, row.id),
+  };
 }

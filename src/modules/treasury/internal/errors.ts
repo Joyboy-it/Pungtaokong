@@ -7,7 +7,9 @@ export type TreasuryErrorCode =
   | "PURPOSE_INSUFFICIENT"
   | "ALREADY_COMMITTED"
   | "INVALID"
-  | "INACTIVE";
+  | "INACTIVE"
+  | "OPENING_EXISTS"
+  | "NOT_DRAFT";
 
 export class TreasuryError extends Error {
   constructor(

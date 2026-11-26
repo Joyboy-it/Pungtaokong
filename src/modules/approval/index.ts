@@ -1,6 +1,7 @@
 import { act, historyOf, listByStatus, open, statusOf, statusOfMany } from "./internal/store";
 
 export { decide } from "./internal/decide";
+export { canView } from "./internal/visibility";
 export const approval = { open, act, statusOf, statusOfMany, historyOf, listByStatus };
 
 export { ApprovalError } from "./internal/errors";

@@ -42,19 +42,20 @@ model Account {
 
 /// สมุดรายวัน ห้ามแก้หรือลบ (บังคับด้วย trigger) การแก้ไขทำโดยกลับรายการ
 model JournalEntry {
-  id               String        @id @default(uuid()) @db.Uuid
-  sourceType       String        @map("source_type")
-  sourceId         String        @map("source_id")
-  occurredOn       DateTime      @map("occurred_on") @db.Date
+  id               String          @id @default(uuid()) @db.Uuid
+  sourceType       String          @map("source_type")
+  sourceId         String          @map("source_id")
+  occurredOn       DateTime        @map("occurred_on") @db.Date
   memo             String?
-  reversesId       String?       @unique @map("reverses_id") @db.Uuid
-  reverses         JournalEntry? @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  reversedBy       JournalEntry? @relation("Reversal")
-  createdBy        String?       @map("created_by") @db.Uuid
-  postedAt         DateTime      @default(dbgenerated("CURRENT_TIMESTAMP")) @map("posted_at") @db.Timestamptz(6)
+  reversesId       String?         @unique @map("reverses_id") @db.Uuid
+  reverses         JournalEntry?   @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reversedBy       JournalEntry?   @relation("Reversal")
+  createdBy        String?         @map("created_by") @db.Uuid
+  postedAt         DateTime        @default(dbgenerated("CURRENT_TIMESTAMP")) @map("posted_at") @db.Timestamptz(6)
   lines            JournalLine[]
-  reversalRequests Reversal[]    @relation("ReversalOriginal")
-  reversalPosted   Reversal?     @relation("ReversalPosted")
+  reversalRequests Reversal[]      @relation("ReversalOriginal")
+  reversalPosted   Reversal?       @relation("ReversalPosted")
+  openingBalance   OpeningBalance?
 
   @@map("journal_entries")
 }
@@ -278,27 +279,29 @@ model ApprovalCase {
 
 /// บัญชีเงินจริงของมูลนิธิ (เงินสด/บัญชีธนาคาร) ไม่มีการลบ มีแต่ปิดใช้งาน ยอดคำนวณจากสมุดรายวัน
 model FinancialAccount {
-  id            String        @id @default(uuid()) @db.Uuid
+  id            String           @id @default(uuid()) @db.Uuid
   name          String
   type          String
-  bankName      String?       @map("bank_name")
-  accountNumber String?       @map("account_number")
-  active        Boolean       @default(true)
-  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  bankName      String?          @map("bank_name")
+  accountNumber String?          @map("account_number")
+  active        Boolean          @default(true)
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   lines         JournalLine[]
+  openings      OpeningBalance[]
 
   @@map("financial_accounts")
 }
 
 /// วัตถุประสงค์ของเงิน (เช่น เงินบริจาคเพื่อโครงการ) ไม่มีการลบ มีแต่ปิดใช้งาน ยอดติดลบไม่ได้
 model Purpose {
-  id          String              @id @default(uuid()) @db.Uuid
-  name        String
-  description String?
-  active      Boolean             @default(true)
-  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  lines       JournalLine[]
-  commitments PurposeCommitment[]
+  id           String               @id @default(uuid()) @db.Uuid
+  name         String
+  description  String?
+  active       Boolean              @default(true)
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  lines        JournalLine[]
+  commitments  PurposeCommitment[]
+  openingLines OpeningBalanceLine[]
 
   @@map("purposes")
 }
@@ -362,6 +365,38 @@ model Reversal {
   @@index([sourceType, sourceId])
   @@index([entryId])
   @@map("reversals")
+}
+
+/// ยอดยกมาของบัญชีเงินหนึ่งบัญชี สถานะอยู่ที่ approval_cases (record_type = 'opening_balance')
+/// แถวที่ Post แล้ว (posted_at ไม่ว่าง) และแถวลูกแก้ไม่ได้ ทุกแถวลบไม่ได้ (trigger)
+model OpeningBalance {
+  id                 String               @id @default(uuid()) @db.Uuid
+  financialAccountId String               @map("financial_account_id") @db.Uuid
+  financialAccount   FinancialAccount     @relation(fields: [financialAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  asOf               DateTime?            @map("as_of") @db.Date
+  makerId            String               @map("maker_id") @db.Uuid
+  docNumber          String?              @map("doc_number")
+  journalEntryId     String?              @unique @map("journal_entry_id") @db.Uuid
+  journalEntry       JournalEntry?        @relation(fields: [journalEntryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  postedAt           DateTime?            @map("posted_at") @db.Timestamptz(6)
+  lines              OpeningBalanceLine[]
+
+  @@index([financialAccountId])
+  @@map("opening_balances")
+}
+
+model OpeningBalanceLine {
+  id               String         @id @default(uuid()) @db.Uuid
+  openingBalanceId String         @map("opening_balance_id") @db.Uuid
+  openingBalance   OpeningBalance @relation(fields: [openingBalanceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// null = เงินทั่วไป (ไม่ระบุวัตถุประสงค์)
+  purposeId        String?        @map("purpose_id") @db.Uuid
+  purpose          Purpose?       @relation(fields: [purposeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  amount           Decimal        @db.Decimal(18, 2)
+
+  @@index([openingBalanceId])
+  @@map("opening_balance_lines")
 }
 
 /// ขั้นตอนที่เกิดขึ้นจริง เพิ่มได้อย่างเดียว (trigger)

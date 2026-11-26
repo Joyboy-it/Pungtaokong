@@ -184,6 +184,17 @@ export async function act(
       reason: row.reason,
       actorId: actor.id,
     });
+    // กลับรายการเงินเข้า (เช่น ยอดยกมา) ต้องไม่ทำให้วัตถุประสงค์ใดติดลบ
+    const purposeLines = await tx.journalLine.findMany({
+      where: { entryId: row.entryId, purposeId: { not: null } },
+      select: { purposeId: true },
+      distinct: ["purposeId"],
+    });
+    for (const line of purposeLines) {
+      if ((await ledger.balanceOf(tx, { purposeId: line.purposeId as string })).isNegative()) {
+        throw new ReversalError("PURPOSE_NEGATIVE", "Reversing this record would make a purpose balance negative");
+      }
+    }
     await tx.reversal.update({
       where: { id },
       data: { docNumber: issued.number, reversalEntryId: reversed.entryId, postedAt: at },

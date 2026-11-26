@@ -1,0 +1,16 @@
+.progress {
+  margin-bottom: var(--space-md);
+}
+
+.count {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--color-muted-foreground);
+}
+
+.label {
+  margin: 0;
+  font-size: var(--fs-h3);
+  font-weight: 600;
+}

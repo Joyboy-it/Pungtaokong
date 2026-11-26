@@ -41,16 +41,16 @@ model Account {
 
 /// สมุดรายวัน ห้ามแก้หรือลบ (บังคับด้วย trigger) การแก้ไขทำโดยกลับรายการ
 model JournalEntry {
-  id         String         @id @default(uuid()) @db.Uuid
-  sourceType String         @map("source_type")
-  sourceId   String         @map("source_id")
-  occurredOn DateTime       @map("occurred_on") @db.Date
+  id         String        @id @default(uuid()) @db.Uuid
+  sourceType String        @map("source_type")
+  sourceId   String        @map("source_id")
+  occurredOn DateTime      @map("occurred_on") @db.Date
   memo       String?
-  reversesId String?        @unique @map("reverses_id") @db.Uuid
-  reverses   JournalEntry?  @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  reversedBy JournalEntry?  @relation("Reversal")
-  createdBy  String?        @map("created_by") @db.Uuid
-  postedAt   DateTime       @default(now()) @map("posted_at") @db.Timestamptz(6)
+  reversesId String?       @unique @map("reverses_id") @db.Uuid
+  reverses   JournalEntry? @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reversedBy JournalEntry? @relation("Reversal")
+  createdBy  String?       @map("created_by") @db.Uuid
+  postedAt   DateTime      @default(now()) @map("posted_at") @db.Timestamptz(6)
   lines      JournalLine[]
 
   @@map("journal_entries")
@@ -82,4 +82,116 @@ model DocCounter {
 
   @@id([docType, year])
   @@map("doc_counters")
+}
+
+/// ผู้ใช้ระบบ (Better Auth) id เป็น UUID
+model User {
+  id               String        @id @default(uuid()) @db.Uuid
+  name             String
+  email            String        @unique
+  emailVerified    Boolean       @default(false) @map("email_verified")
+  image            String?
+  twoFactorEnabled Boolean?      @default(false) @map("two_factor_enabled")
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  sessions         Session[]
+  authAccounts     AuthAccount[]
+  passkeys         Passkey[]
+  twoFactors       TwoFactor[]
+  roles            UserRole[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// บัญชีล็อกอินของ Better Auth (ไม่ใช่ผังบัญชี ดู Account)
+model AuthAccount {
+  id                    String    @id @default(uuid()) @db.Uuid
+  userId                String    @map("user_id") @db.Uuid
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(6)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(6)
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("auth_accounts")
+}
+
+model Verification {
+  id         String   @id @default(uuid()) @db.Uuid
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
+model Passkey {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String?
+  publicKey    String    @map("public_key")
+  credentialID String    @unique @map("credential_id")
+  counter      Int
+  deviceType   String    @map("device_type")
+  backedUp     Boolean   @map("backed_up")
+  transports   String?
+  aaguid       String?
+  createdAt    DateTime? @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("passkeys")
+}
+
+model TwoFactor {
+  id                      String    @id @default(uuid()) @db.Uuid
+  userId                  String    @map("user_id") @db.Uuid
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  secret                  String
+  backupCodes             String    @map("backup_codes")
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int?      @default(0) @map("failed_verification_count")
+  lockedUntil             DateTime? @map("locked_until") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("two_factors")
+}
+
+/// บทบาทของผู้ใช้ (แก้ได้เฉพาะผ่าน identity.assignRoles ซึ่งลง audit)
+model UserRole {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  user         User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  role         String
+  approverTier Int?     @map("approver_tier")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([userId, role])
+  @@map("user_roles")
 }

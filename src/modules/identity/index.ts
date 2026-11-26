@@ -1,2 +1,8 @@
+// ส่วนที่ไม่ผูกกับ Better Auth (ใช้ในโมดูลอื่นและเทสแบบ pure ได้)
+// ส่วนที่ต้องใช้ session ดู `./server`
 export { can, requiresTwoFactor } from "./internal/permissions";
 export type { Actor, Permission, Role } from "./internal/permissions";
+export { assignRoles, resolveActor } from "./internal/roles";
+export type { RoleAssignment } from "./internal/roles";
+export { IdentityError } from "./internal/errors";
+export type { IdentityErrorCode } from "./internal/errors";

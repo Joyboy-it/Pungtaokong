@@ -5,6 +5,7 @@ import { LedgerError } from "@/modules/ledger";
 import { ReversalError } from "@/modules/reversals";
 import { SettingsError } from "@/modules/settings";
 import { TreasuryError } from "@/modules/treasury";
+import { FIELD_LABELS } from "./field-labels";
 
 const FORBIDDEN = "คุณไม่มีสิทธิ์ทำรายการนี้";
 const REASON_REQUIRED = "กรุณากรอกเหตุผล";
@@ -57,15 +58,7 @@ const DOCUMENT: Record<DocumentError["code"], string> = {
   ALREADY_REMOVED: "ไฟล์นี้ถูกถอดออกแล้ว",
 };
 
-/** ชื่อฟิลด์ที่ขาดในภาษาไทย (ใช้ใน INCOMPLETE) */
-export const FIELD_LABELS: Record<string, string> = {
-  payee: "ผู้รับเงิน",
-  expenseDate: "วันที่",
-  lines: "รายการ",
-  payment: "ข้อมูลการจ่าย",
-  method: "วิธีจ่าย",
-  chequeNo: "เลขที่เช็ค",
-};
+export { FIELD_LABELS };
 
 const EXPENSE: Record<Exclude<ExpenseError["code"], "INCOMPLETE">, string> = {
   FORBIDDEN,

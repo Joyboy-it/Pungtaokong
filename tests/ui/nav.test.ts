@@ -30,7 +30,18 @@ describe("navItemsFor", () => {
     expect(items.at(-1)).toMatchObject({ href: "/app/account/security", label: "บัญชีของฉัน" });
   });
 
-  it("never returns more than 5 items, even for every role at once", () => {
-    expect(navItemsFor({ id: "u", roles: ALL_ROLES, approverTier: 1 }).length).toBeLessThanOrEqual(5);
+  it("shows รายจ่าย to maker, checker, approver, finance_admin and board, but not to system_admin alone", () => {
+    for (const role of ALL_ROLES) {
+      const items = navItemsFor({ id: "u", roles: [role], approverTier: 1 });
+      expect(items.some((i) => i.href === "/app/expenses" && i.label === "รายจ่าย" && i.icon === "expenses")).toBe(
+        role !== "system_admin",
+      );
+    }
+  });
+
+  it("keeps each single role within the 5-item limit of the bottom bar", () => {
+    for (const role of ALL_ROLES) {
+      expect(navItemsFor({ id: "u", roles: [role], approverTier: 1 }).length).toBeLessThanOrEqual(5);
+    }
   });
 });

@@ -27,13 +27,13 @@ export function AppShell({ name, items, initialTextSize, children }: Props) {
       <nav aria-label="เมนูหลัก" className={styles.nav}>
         <NavLinks items={items} />
       </nav>
+      <main id="main" className={styles.main}>
+        {children}
+      </main>
       <div className={styles.tools}>
         <TextSizeControl size={textSize} onChange={setTextSize} />
         <SignOutButton />
       </div>
-      <main id="main" className={styles.main}>
-        {children}
-      </main>
       <IdleGuard />
     </div>
   );

@@ -101,7 +101,16 @@ export function CategoryForm({
       <form ref={formRef} onSubmit={submit} className={styles.form} noValidate>
         {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
         <SelectField label="ชนิด" options={KINDS.map((k) => ({ value: k.value, label: k.label }))} value={kind} onChange={(e) => setKind(e.target.value as CategoryKind)} />
-        <TextField label="ชื่อหมวดหมู่" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" error={nameError} />
+        <TextField
+          label="ชื่อหมวดหมู่"
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            setNameError(undefined);
+          }}
+          autoComplete="off"
+          error={nameError}
+        />
         <SelectField
           label="หมวดหลัก"
           helper="เลือกเมื่อต้องการให้เป็นหมวดย่อย ซ้อนได้สองระดับ"

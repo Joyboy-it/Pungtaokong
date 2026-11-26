@@ -105,6 +105,10 @@ describe("AccountForm", () => {
     expect(screen.getByLabelText("รหัสบัญชี").getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByLabelText("ชื่อบัญชี").getAttribute("aria-invalid")).toBe("true");
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("รหัสบัญชี")));
+    await user.type(screen.getByLabelText("รหัสบัญชี"), "1");
+    expect(screen.getByLabelText("รหัสบัญชี").getAttribute("aria-invalid")).toBeNull();
+    expect(screen.getByLabelText("ชื่อบัญชี").getAttribute("aria-invalid")).toBe("true");
+    await user.clear(screen.getByLabelText("รหัสบัญชี"));
 
     await user.type(screen.getByLabelText("รหัสบัญชี"), "bad code!");
     await user.type(screen.getByLabelText("ชื่อบัญชี"), "x");

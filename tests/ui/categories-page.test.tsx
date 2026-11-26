@@ -144,6 +144,9 @@ describe("CategoryForm", () => {
     expect(mocks.createCategoryAction).not.toHaveBeenCalled();
     expect(screen.getByLabelText("ชื่อหมวดหมู่").getAttribute("aria-invalid")).toBe("true");
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("ชื่อหมวดหมู่")));
+    await user.type(screen.getByLabelText("ชื่อหมวดหมู่"), "ก");
+    expect(screen.getByLabelText("ชื่อหมวดหมู่").getAttribute("aria-invalid")).toBeNull();
+    await user.clear(screen.getByLabelText("ชื่อหมวดหมู่"));
 
     await user.type(screen.getByLabelText("ชื่อหมวดหมู่"), "ค่าน้ำ");
     await user.selectOptions(screen.getByLabelText("หมวดหลัก"), "c1");

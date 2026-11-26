@@ -74,11 +74,23 @@ export function AccountForm() {
           label="รหัสบัญชี"
           helper="ตัวเลขหรือตัวอักษรอังกฤษ ห้ามซ้ำกับบัญชีอื่น เช่น 1010"
           value={code}
-          onChange={(e) => setCode(e.target.value)}
+          onChange={(e) => {
+            setCode(e.target.value);
+            setErrors((current) => ({ ...current, code: undefined }));
+          }}
           autoComplete="off"
           error={errors.code}
         />
-        <TextField label="ชื่อบัญชี" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" error={errors.name} />
+        <TextField
+          label="ชื่อบัญชี"
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            setErrors((current) => ({ ...current, name: undefined }));
+          }}
+          autoComplete="off"
+          error={errors.name}
+        />
         <SelectField
           label="ประเภทบัญชี"
           options={ACCOUNT_TYPES}

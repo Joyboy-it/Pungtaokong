@@ -1,0 +1,17 @@
+import { can } from "@/modules/identity";
+import type { Actor } from "@/modules/identity";
+
+/** ชื่อไอคอนเป็นข้อความ เพราะส่งจาก server ไป client ได้เฉพาะข้อมูลธรรมดา (NavLinks แปลงเป็นไอคอน) */
+export type NavIcon = "home" | "users" | "account";
+
+export type NavItem = { href: string; label: string; icon: NavIcon };
+
+/** เมนูของโมดูลถัดไปเพิ่มในแผนของโมดูลนั้น ไม่แสดงลิงก์ไปหน้าที่ยังไม่มี */
+export function navItemsFor(actor: Actor): NavItem[] {
+  const items: NavItem[] = [{ href: "/app", label: "ภาพรวม", icon: "home" }];
+  if (can(actor, "users.manage")) {
+    items.push({ href: "/app/settings/users", label: "ผู้ใช้และสิทธิ์", icon: "users" });
+  }
+  items.push({ href: "/app/account/security", label: "บัญชีของฉัน", icon: "account" });
+  return items;
+}

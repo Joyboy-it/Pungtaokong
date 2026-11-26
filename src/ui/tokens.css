@@ -17,12 +17,6 @@
 
   /* ขนาดตัวอักษรอ้างฐาน 20px (= 1.25rem เมื่อรากเป็น 16px) คูณด้วยตัวปรับขนาดที่ผู้ใช้เลือก */
   --text-scale: 1;
-  --fs-body: calc(1.25rem * var(--text-scale));
-  --fs-small: calc(1.125rem * var(--text-scale));
-  --fs-h3: calc(1.5625rem * var(--text-scale));
-  --fs-h2: calc(1.875rem * var(--text-scale));
-  --fs-h1: calc(2.1875rem * var(--text-scale));
-  --fs-money: calc(2.5rem * var(--text-scale));
   --line-height: 1.7;
 
   --control-height: 56px;
@@ -36,4 +30,27 @@
   --space-lg: 32px;
   --space-xl: 48px;
   --space-2xl: 64px;
+}
+
+/* ขนาดตัวอักษร: คำนวณใหม่ที่ทุกองค์ประกอบที่มี data-text-scale (ผู้ใช้เลือกปกติ/ใหญ่/ใหญ่มาก) */
+:root,
+[data-text-scale] {
+  --fs-body: calc(1.25rem * var(--text-scale));
+  --fs-small: calc(1.125rem * var(--text-scale));
+  --fs-h3: calc(1.5625rem * var(--text-scale));
+  --fs-h2: calc(1.875rem * var(--text-scale));
+  --fs-h1: calc(2.1875rem * var(--text-scale));
+  --fs-money: calc(2.5rem * var(--text-scale));
+}
+
+[data-text-scale="normal"] {
+  --text-scale: 1;
+}
+
+[data-text-scale="large"] {
+  --text-scale: 1.2;
+}
+
+[data-text-scale="xlarge"] {
+  --text-scale: 1.4;
 }

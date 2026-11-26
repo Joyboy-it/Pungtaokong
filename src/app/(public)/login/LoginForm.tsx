@@ -1,6 +1,6 @@
-"use client";
+﻿"use client";
 
-import { ArrowLeft, Eye, EyeOff, Fingerprint, LogIn, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Fingerprint, KeyRound, LogIn, ShieldCheck, Smartphone } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -8,6 +8,7 @@ import type { FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
 import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
+import { focusFirstInvalidSoon } from "@/ui/focus";
 import { TextField } from "@/ui/TextField";
 import { errorKind, loginMessage } from "./messages";
 import styles from "./LoginForm.module.css";
@@ -22,11 +23,13 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [code, setCode] = useState("");
+  const [useBackupCode, setUseBackupCode] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [codeError, setCodeError] = useState<string | undefined>();
   // กันกดซ้ำก่อนที่ React จะวาดปุ่มที่หยุดทำงานใหม่
   const busy = useRef(false);
+  const codeFormRef = useRef<HTMLFormElement>(null);
 
   /** รันคำสั่งทีละอย่าง ปุ่มค้างสถานะ "กำลังทำ" ต่อไปเมื่อสำเร็จ จนกว่าหน้าจะเปลี่ยน */
   async function run(kind: Exclude<Pending, null>, action: () => Promise<boolean>) {
@@ -44,6 +47,7 @@ export function LoginForm() {
       if (!navigating) {
         busy.current = false;
         setPending(null);
+        focusFirstInvalidSoon(codeFormRef.current);
       }
     }
   }
@@ -77,13 +81,22 @@ export function LoginForm() {
     });
   }
 
+  function switchCodeMode() {
+    setUseBackupCode((current) => !current);
+    setCode("");
+    setCodeError(undefined);
+  }
+
   function verifyCode(event: FormEvent) {
     event.preventDefault();
     return run("code", async () => {
-      const result = await authClient.twoFactor.verifyTotp({ code: code.trim() });
+      const trimmed = code.trim();
+      const result = useBackupCode
+        ? await authClient.twoFactor.verifyBackupCode({ code: trimmed })
+        : await authClient.twoFactor.verifyTotp({ code: trimmed });
       if (result.error) {
-        const kind = errorKind(result.error, "invalid_code");
-        if (kind === "invalid_code") {
+        const kind = errorKind(result.error, useBackupCode ? "invalid_backup_code" : "invalid_code");
+        if (kind === "invalid_code" || kind === "invalid_backup_code") {
           setCodeError(loginMessage(kind));
         } else {
           setMessage(loginMessage(kind));
@@ -97,22 +110,43 @@ export function LoginForm() {
 
   if (step === "code") {
     return (
-      <form onSubmit={verifyCode} className={styles.form} noValidate>
+      <form ref={codeFormRef} onSubmit={verifyCode} className={styles.form} noValidate>
         <h1>ยืนยันตัวตนอีกขั้น</h1>
         <p className={styles.account}>บัญชี: {email.trim()}</p>
         {message ? <Banner tone="error">{message}</Banner> : null}
-        <TextField
-          label="รหัส 6 หลักจากแอปยืนยันตัวตน"
-          helper="เปิดแอปยืนยันตัวตนบนโทรศัพท์ แล้วกรอกตัวเลข 6 หลักที่เห็น"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          autoComplete="one-time-code"
-          inputMode="numeric"
-          maxLength={6}
-          error={codeError}
-        />
+        {useBackupCode ? (
+          <TextField
+            key="backup"
+            label="รหัสสำรอง"
+            helper="กรอกรหัสสำรองหนึ่งรหัสที่จดไว้ตอนตั้งค่า (ใช้ได้รหัสละครั้งเดียว)"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            autoComplete="off"
+            error={codeError}
+          />
+        ) : (
+          <TextField
+            key="totp"
+            label="รหัส 6 หลักจากแอปยืนยันตัวตน"
+            helper="เปิดแอปยืนยันตัวตนบนโทรศัพท์ แล้วกรอกตัวเลข 6 หลักที่เห็น"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            autoComplete="one-time-code"
+            inputMode="numeric"
+            maxLength={6}
+            error={codeError}
+          />
+        )}
         <Button type="submit" icon={ShieldCheck} pending={pending === "code"}>
           ยืนยันรหัส
+        </Button>
+        <Button
+          variant="secondary"
+          icon={useBackupCode ? Smartphone : KeyRound}
+          onClick={switchCodeMode}
+          disabled={pending !== null}
+        >
+          {useBackupCode ? "ใช้รหัสจากแอปแทน" : "ใช้รหัสสำรองแทน (โทรศัพท์หาย)"}
         </Button>
       </form>
     );

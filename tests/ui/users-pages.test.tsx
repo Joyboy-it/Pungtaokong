@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -86,6 +86,7 @@ describe("NewUserForm", () => {
     await user.click(screen.getByRole("button", { name: "เพิ่มผู้ใช้" }));
     expect(mocks.createUserAction).not.toHaveBeenCalled();
     expect(screen.getByLabelText("รหัสผ่านเริ่มต้น").getAttribute("aria-invalid")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("ชื่อ-นามสกุล")));
 
     await user.type(screen.getByLabelText("ชื่อ-นามสกุล"), "สมศรี");
     await user.type(screen.getByLabelText("อีเมล"), "somsri@example.test");

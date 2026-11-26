@@ -5,10 +5,12 @@ import { approval } from "@/modules/approval";
 import { can } from "@/modules/identity";
 import { requireSession } from "@/modules/identity/server";
 import { Card } from "@/ui/Card";
+import { requirePageActor } from "../guard";
 import styles from "./home.module.css";
 
 export default async function HomePage() {
-  const { actor, name } = await requireSession(await headers());
+  const actor = await requirePageActor();
+  const { name } = await requireSession(await headers());
 
   const counts = await withTransaction(async (tx) => ({
     review: can(actor, "record.review") ? (await approval.listByStatus(tx, "pending_review")).length : null,

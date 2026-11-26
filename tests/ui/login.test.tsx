@@ -7,13 +7,14 @@ const mocks = vi.hoisted(() => ({
   signInEmail: vi.fn(),
   signInPasskey: vi.fn(),
   verifyTotp: vi.fn(),
+  verifyBackupCode: vi.fn(),
   push: vi.fn(),
 }));
 
 vi.mock("@/lib/auth-client", () => ({
   authClient: {
     signIn: { email: mocks.signInEmail, passkey: mocks.signInPasskey },
-    twoFactor: { verifyTotp: mocks.verifyTotp },
+    twoFactor: { verifyTotp: mocks.verifyTotp, verifyBackupCode: mocks.verifyBackupCode },
   },
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
@@ -95,6 +96,55 @@ describe("LoginForm", () => {
     expect(document.getElementById(errorId)?.textContent).toMatch(/รหัส 6 หลักไม่ถูกต้องหรือหมดอายุ/);
     expect(screen.getByText(/keep@b\.co/)).toBeTruthy();
     expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it("lets a user whose phone is lost sign in with a backup code instead", async () => {
+    const user = userEvent.setup();
+    mocks.signInEmail.mockResolvedValueOnce({ data: { twoFactorRedirect: true }, error: null });
+    mocks.verifyBackupCode.mockResolvedValueOnce({ data: {}, error: null });
+    render(<LoginForm />);
+    await fillAndSubmit(user);
+
+    await user.click(await screen.findByRole("button", { name: /ใช้รหัสสำรองแทน/ }));
+    const field = screen.getByLabelText("รหัสสำรอง") as HTMLInputElement;
+    expect(field.getAttribute("maxlength")).toBeNull();
+    await user.type(field, "abcde-12345");
+    await user.click(screen.getByRole("button", { name: "ยืนยันรหัส" }));
+
+    await waitFor(() => expect(mocks.verifyBackupCode).toHaveBeenCalledWith({ code: "abcde-12345" }));
+    expect(mocks.verifyTotp).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/app"));
+  });
+
+  it("a wrong backup code shows the backup-specific message and the user can go back to the app code", async () => {
+    const user = userEvent.setup();
+    mocks.signInEmail.mockResolvedValueOnce({ data: { twoFactorRedirect: true }, error: null });
+    mocks.verifyBackupCode.mockResolvedValueOnce({ data: null, error: { status: 401 } });
+    render(<LoginForm />);
+    await fillAndSubmit(user);
+    await user.click(await screen.findByRole("button", { name: /ใช้รหัสสำรองแทน/ }));
+    await user.type(screen.getByLabelText("รหัสสำรอง"), "wrong-code");
+    await user.click(screen.getByRole("button", { name: "ยืนยันรหัส" }));
+
+    const field = screen.getByLabelText("รหัสสำรอง");
+    await waitFor(() => expect(field.getAttribute("aria-invalid")).toBe("true"));
+    expect(document.body.textContent).toContain("รหัสสำรองไม่ถูกต้องหรือเคยใช้ไปแล้ว");
+
+    await user.click(screen.getByRole("button", { name: "ใช้รหัสจากแอปแทน" }));
+    expect(screen.getByLabelText("รหัส 6 หลักจากแอปยืนยันตัวตน")).toBeTruthy();
+  });
+
+  it("moves focus to the code field after a wrong code", async () => {
+    const user = userEvent.setup();
+    mocks.signInEmail.mockResolvedValueOnce({ data: { twoFactorRedirect: true }, error: null });
+    mocks.verifyTotp.mockResolvedValueOnce({ data: null, error: { status: 401 } });
+    render(<LoginForm />);
+    await fillAndSubmit(user);
+    await user.type(await screen.findByLabelText("รหัส 6 หลักจากแอปยืนยันตัวตน"), "000000");
+    await user.click(screen.getByRole("button", { name: "ยืนยันรหัส" }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByLabelText("รหัส 6 หลักจากแอปยืนยันตัวตน")),
+    );
   });
 
   it("shows the passkey message on failure and leaves the password option visible", async () => {

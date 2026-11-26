@@ -1,16 +1,16 @@
-"use client";
+﻿"use client";
 
 import { Eye, EyeOff, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
+import { focusFirstInvalidSoon } from "@/ui/focus";
 import { TextField } from "@/ui/TextField";
 import { createUserAction } from "../actions";
 import styles from "../users.module.css";
-
-const MIN_PASSWORD_LENGTH = 10;
 
 export function NewUserForm() {
   const router = useRouter();
@@ -22,6 +22,7 @@ export function NewUserForm() {
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -32,7 +33,10 @@ export function NewUserForm() {
     if (email.trim().length === 0) next.email = "กรุณากรอกอีเมล";
     if (password.length < MIN_PASSWORD_LENGTH) next.password = `รหัสผ่านต้องยาวอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร`;
     setErrors(next);
-    if (Object.keys(next).length > 0) return;
+    if (Object.keys(next).length > 0) {
+      focusFirstInvalidSoon(formRef.current);
+      return;
+    }
 
     busy.current = true;
     setPending(true);
@@ -57,7 +61,7 @@ export function NewUserForm() {
   }
 
   return (
-    <form onSubmit={submit} className={styles.form} noValidate>
+    <form ref={formRef} onSubmit={submit} className={styles.form} noValidate>
       <h1>เพิ่มผู้ใช้</h1>
       {message ? <Banner tone="error">{message}</Banner> : null}
       <TextField label="ชื่อ-นามสกุล" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" error={errors.name} />

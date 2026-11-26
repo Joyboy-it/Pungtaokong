@@ -1,3 +1,4 @@
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import type { IdentityErrorCode, Role } from "@/modules/identity";
 
 const ROLE_LABELS: Record<Role, string> = {
@@ -37,7 +38,7 @@ const ERROR_MESSAGES: Record<IdentityErrorCode, string> = {
   REASON_REQUIRED: "กรุณากรอกเหตุผล",
   DUPLICATE_ROLE: "เลือกบทบาทซ้ำกัน กรุณาตรวจสอบอีกครั้ง",
   USER_NOT_FOUND: "ไม่พบผู้ใช้นี้ในระบบ",
-  WEAK_PASSWORD: "รหัสผ่านสั้นเกินไป ต้องยาวอย่างน้อย 10 ตัวอักษร",
+  WEAK_PASSWORD: `รหัสผ่านสั้นเกินไป ต้องยาวอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร`,
   EMAIL_TAKEN: "อีเมลนี้ถูกใช้แล้ว กรุณาใช้อีเมลอื่น",
   INVALID_EMAIL: "รูปแบบอีเมลไม่ถูกต้อง กรุณาตรวจสอบเครื่องหมาย @ และชื่อโดเมน",
   ALREADY_BOOTSTRAPPED: "มีผู้ดูแลระบบอยู่แล้ว",

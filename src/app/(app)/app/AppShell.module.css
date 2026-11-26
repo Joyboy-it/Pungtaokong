@@ -2,7 +2,7 @@
   min-height: 100vh;
   font-size: var(--fs-body);
   /* จอแคบ: เว้นที่ให้แถบเมนูล่าง */
-  padding-bottom: calc(var(--control-height) + var(--space-xl));
+  padding-bottom: calc(72px + var(--space-xl));
 }
 
 .skip {
@@ -54,8 +54,9 @@
 
 .navList {
   display: flex;
+  gap: var(--space-sm);
   margin: 0;
-  padding: 0;
+  padding: 0 var(--space-sm);
   list-style: none;
 }
 
@@ -70,7 +71,8 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-height: var(--control-height);
+  /* แถบล่าง: สูงอย่างน้อย 72px (MASTER.md) */
+  min-height: 72px;
   padding: var(--space-xs);
   color: var(--color-primary);
   font-size: var(--fs-small);
@@ -112,11 +114,13 @@
 
   .navList {
     flex-direction: column;
-    gap: var(--space-xs);
+    gap: var(--space-sm);
     padding: var(--space-md);
   }
 
   .navLink {
+    /* แถบข้าง: สูงอย่างน้อย 64px (MASTER.md) */
+    min-height: 64px;
     flex-direction: row;
     justify-content: flex-start;
     gap: var(--space-sm);

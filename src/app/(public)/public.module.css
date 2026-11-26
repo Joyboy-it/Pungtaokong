@@ -7,6 +7,11 @@
   padding: var(--space-xl) var(--space-md);
 }
 
+/* หน้าเข้าสู่ระบบ: การ์ดใบเดียวกึ่งกลาง กว้างไม่เกิน 480px (MASTER.md) */
+.narrow {
+  max-width: 480px;
+}
+
 .lead {
   margin: 0;
 }

@@ -1,11 +1,22 @@
-import { headers } from "next/headers";
+﻿import { ArrowLeft } from "lucide-react";
 import { can } from "@/modules/identity";
-import { requireActor } from "@/modules/identity/server";
+import { LinkButton } from "@/ui/LinkButton";
+import { requirePageActor } from "../../../../guard";
 import { NoPermission } from "../NoPermission";
+import styles from "../users.module.css";
 import { NewUserForm } from "./NewUserForm";
 
 export default async function NewUserPage() {
-  const actor = await requireActor(await headers());
+  const actor = await requirePageActor();
   if (!can(actor, "users.manage")) return <NoPermission />;
-  return <NewUserForm />;
+  return (
+    <>
+      <div className={styles.toolbar}>
+        <LinkButton href="/app/settings/users" variant="secondary" icon={ArrowLeft}>
+          ย้อนกลับ
+        </LinkButton>
+      </div>
+      <NewUserForm />
+    </>
+  );
 }

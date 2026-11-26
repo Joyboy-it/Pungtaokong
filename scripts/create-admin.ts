@@ -5,10 +5,11 @@
 import { Writable } from "node:stream";
 import { createInterface } from "node:readline/promises";
 import { prisma, withTransaction } from "../src/lib/db";
+import { MIN_PASSWORD_LENGTH } from "../src/lib/password-policy";
 import { IdentityError, bootstrapAdmin } from "../src/modules/identity";
 
 const MESSAGES: Partial<Record<string, string>> = {
-  WEAK_PASSWORD: "รหัสผ่านสั้นเกินไป ต้องยาวอย่างน้อย 10 ตัวอักษร",
+  WEAK_PASSWORD: `รหัสผ่านสั้นเกินไป ต้องยาวอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร`,
   INVALID_EMAIL: "รูปแบบอีเมลไม่ถูกต้อง",
   EMAIL_TAKEN: "อีเมลนี้ถูกใช้แล้ว",
   ALREADY_BOOTSTRAPPED: "มีผู้ดูแลระบบอยู่แล้ว ให้สร้างบัญชีใหม่จากหน้าจัดการผู้ใช้",
@@ -28,7 +29,7 @@ async function main() {
     const name = (await rl.question("ชื่อ-นามสกุล: ")).trim();
     const email = (await rl.question("อีเมล: ")).trim();
     muted = true;
-    process.stdout.write("รหัสผ่าน (อย่างน้อย 10 ตัวอักษร, พิมพ์แล้วจะไม่แสดง): ");
+    process.stdout.write(`รหัสผ่าน (อย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร, พิมพ์แล้วจะไม่แสดง): `);
     const password = await rl.question("");
     process.stdout.write("\nพิมพ์รหัสผ่านอีกครั้ง: ");
     const again = await rl.question("");

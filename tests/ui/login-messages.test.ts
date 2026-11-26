@@ -27,7 +27,7 @@ describe("loginMessage", () => {
   });
 
   it("never mentions whether an email exists", () => {
-    for (const kind of ["invalid_credentials", "invalid_code", "locked", "passkey_failed", "network"] as const) {
+    for (const kind of ["invalid_credentials", "invalid_code", "invalid_backup_code", "locked", "passkey_failed", "network"] as const) {
       expect(loginMessage(kind)).not.toMatch(/ไม่พบ|ไม่มีอีเมล|ไม่มีบัญชี|ไม่มีผู้ใช้/);
     }
   });

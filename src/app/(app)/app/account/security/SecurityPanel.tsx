@@ -1,18 +1,18 @@
-"use client";
+﻿"use client";
 
 import { Copy, Eye, EyeOff, Fingerprint, KeyRound, ShieldCheck, ShieldOff, Smartphone } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { formatThaiDate } from "@/lib/time";
 import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
+import { focusFirstInvalidSoon } from "@/ui/focus";
 import { TextField } from "@/ui/TextField";
 import styles from "./SecurityPanel.module.css";
-
-const MIN_PASSWORD_LENGTH = 10;
 
 const MESSAGES = {
   wrongPassword: "รหัสผ่านไม่ถูกต้อง กรุณาลองอีกครั้ง",
@@ -73,6 +73,7 @@ function TotpCard({ enabled, onEnabled }: { enabled: boolean; onEnabled: () => v
   const [copyMessage, setCopyMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
   async function guarded(action: () => Promise<void>) {
     if (busy.current) return;
@@ -83,6 +84,7 @@ function TotpCard({ enabled, onEnabled }: { enabled: boolean; onEnabled: () => v
     } finally {
       busy.current = false;
       setPending(false);
+      focusFirstInvalidSoon(formRef.current);
     }
   }
 
@@ -165,7 +167,7 @@ function TotpCard({ enabled, onEnabled }: { enabled: boolean; onEnabled: () => v
       ) : null}
 
       {step === "password" ? (
-        <form onSubmit={startEnable} className={styles.form} noValidate>
+        <form ref={formRef} onSubmit={startEnable} className={styles.form} noValidate>
           <p>เพื่อความปลอดภัย กรุณากรอกรหัสผ่านปัจจุบันก่อนเริ่มตั้งค่า</p>
           <TextField
             label="รหัสผ่านปัจจุบัน"
@@ -182,7 +184,7 @@ function TotpCard({ enabled, onEnabled }: { enabled: boolean; onEnabled: () => v
       ) : null}
 
       {step === "scan" ? (
-        <form onSubmit={verify} className={styles.form} noValidate>
+        <form ref={formRef} onSubmit={verify} className={styles.form} noValidate>
           <p>
             เปิดแอปยืนยันตัวตน เช่น Google Authenticator หรือ Microsoft Authenticator แล้วสแกนภาพนี้
             หรือคัดลอกรหัสลับด้านล่างไปใส่ในแอปเอง
@@ -316,6 +318,7 @@ function PasswordCard() {
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -325,6 +328,7 @@ function PasswordCard() {
     setMessage(null);
     if (next.length < MIN_PASSWORD_LENGTH) {
       setNextError(MESSAGES.tooShort);
+      focusFirstInvalidSoon(formRef.current);
       return;
     }
     busy.current = true;
@@ -352,13 +356,14 @@ function PasswordCard() {
     } finally {
       busy.current = false;
       setPending(false);
+      focusFirstInvalidSoon(formRef.current);
     }
   }
 
   return (
     <Card>
       <h2>เปลี่ยนรหัสผ่าน</h2>
-      <form onSubmit={submit} className={styles.form} noValidate>
+      <form ref={formRef} onSubmit={submit} className={styles.form} noValidate>
         <TextField
           label="รหัสผ่านปัจจุบัน"
           type={show ? "text" : "password"}

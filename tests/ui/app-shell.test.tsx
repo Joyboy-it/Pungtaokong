@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -83,6 +83,22 @@ describe("AppShell", () => {
     await user.click(screen.getByRole("button", { name: "ออกจากระบบ" }));
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/login"));
     expect(mocks.signOut).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SignOutButton failure", () => {
+  it("stays on the page and says so when the sign-out request fails", async () => {
+    const user = userEvent.setup();
+    mocks.signOut.mockRejectedValueOnce(new Error("offline"));
+    render(
+      <AppShell name="x" items={ITEMS} initialTextSize="normal">
+        <p>เนื้อหา</p>
+      </AppShell>,
+    );
+    await user.click(screen.getByRole("button", { name: "ออกจากระบบ" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("ออกจากระบบไม่สำเร็จ");
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect((screen.getByRole("button", { name: "ออกจากระบบ" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
 

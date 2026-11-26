@@ -1,20 +1,19 @@
-"use client";
+﻿"use client";
 
 import { Eye, EyeOff, KeyRound, Save } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import type { Role } from "@/modules/identity";
 import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
+import { focusFirstInvalidSoon } from "@/ui/focus";
 import { TextField } from "@/ui/TextField";
 import { assignRolesAction, resetPasswordAction } from "../actions";
 import { ROLES, roleDescription, roleLabel } from "../labels";
 import styles from "../users.module.css";
-
-const MIN_PASSWORD_LENGTH = 10;
 
 export type EditableUser = {
   id: string;
@@ -32,7 +31,6 @@ export function RoleEditor({ user }: { user: EditableUser }) {
       <p>{user.email}</p>
       <RolesCard user={user} />
       <ResetPasswordCard user={user} />
-      <Link href="/app/settings/users">กลับไปรายชื่อผู้ใช้</Link>
     </>
   );
 }
@@ -46,6 +44,7 @@ function RolesCard({ user }: { user: EditableUser }) {
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const busy = useRef(false);
+  const cardRef = useRef<HTMLDivElement>(null);
 
   function toggle(role: Role) {
     setSelected((current) => {
@@ -64,6 +63,7 @@ function RolesCard({ user }: { user: EditableUser }) {
     setNotice(null);
     if (selected.has("approver") && !tierValid) {
       setTierError("ผู้อนุมัติต้องเลือกระดับเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป");
+      focusFirstInvalidSoon(cardRef.current);
       return;
     }
     setTierError(undefined);
@@ -99,6 +99,7 @@ function RolesCard({ user }: { user: EditableUser }) {
   return (
     <Card>
       <h2>บทบาท</h2>
+      <div ref={cardRef}>
       <fieldset className={styles.roleCards}>
         <legend>เลือกได้หลายบทบาท</legend>
         {ROLES.map((role) => (
@@ -128,6 +129,7 @@ function RolesCard({ user }: { user: EditableUser }) {
           </div>
         ))}
       </fieldset>
+      </div>
       {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
       <Button icon={Save} onClick={requestSave}>
         บันทึกบทบาท
@@ -169,11 +171,13 @@ function ResetPasswordCard({ user }: { user: EditableUser }) {
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const busy = useRef(false);
+  const formRef = useRef<HTMLDivElement>(null);
 
   function requestReset() {
     setNotice(null);
     if (password.length < MIN_PASSWORD_LENGTH) {
       setError(`รหัสผ่านใหม่ต้องยาวอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร`);
+      focusFirstInvalidSoon(formRef.current);
       return;
     }
     setError(undefined);
@@ -206,7 +210,7 @@ function ResetPasswordCard({ user }: { user: EditableUser }) {
     <Card>
       <h2>รหัสผ่าน</h2>
       <p>ใช้เมื่อผู้ใช้ลืมรหัสผ่าน ระบบไม่ส่งอีเมล กรุณาแจ้งรหัสผ่านใหม่ให้ผู้ใช้ด้วยตนเอง</p>
-      <div className={styles.form}>
+      <div ref={formRef} className={styles.form}>
         <TextField
           label="รหัสผ่านใหม่"
           helper={`อย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร`}

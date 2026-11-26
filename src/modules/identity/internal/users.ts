@@ -1,11 +1,10 @@
 import { hashPassword } from "better-auth/crypto";
 import type { Tx } from "@/lib/db";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { record } from "@/modules/audit";
 import { IdentityError } from "./errors";
 import { can } from "./permissions";
 import type { Actor, Role } from "./permissions";
-
-export const MIN_PASSWORD_LENGTH = 10;
 
 /** ล็อกร่วมของงานที่นับจำนวนผู้ดูแลระบบ (bootstrap และการถอดสิทธิ์) ไม่ให้ชนกันเมื่อทำพร้อมกัน */
 export async function lockAdminRoles(tx: Tx): Promise<void> {

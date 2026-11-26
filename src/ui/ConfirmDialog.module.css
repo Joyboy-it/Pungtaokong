@@ -28,7 +28,7 @@
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-md);
+  gap: 24px;
 }
 
 /* ปุ่มสองปุ่มกว้างเท่ากัน ห่างกันอย่างน้อย 24px กันกดผิด */

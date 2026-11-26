@@ -1,16 +1,15 @@
 import { ChevronRight, ShieldCheck, ShieldOff, UserPlus } from "lucide-react";
 import Link from "next/link";
-import { headers } from "next/headers";
 import { withTransaction } from "@/lib/db";
 import { can, listUsers } from "@/modules/identity";
-import { requireActor } from "@/modules/identity/server";
 import { LinkButton } from "@/ui/LinkButton";
+import { requirePageActor } from "../../../guard";
 import { NoPermission } from "./NoPermission";
 import { roleLabel } from "./labels";
 import styles from "./users.module.css";
 
 export default async function UsersPage() {
-  const actor = await requireActor(await headers());
+  const actor = await requirePageActor();
   if (!can(actor, "users.manage")) return <NoPermission />;
 
   const users = await withTransaction((tx) => listUsers(tx, actor));

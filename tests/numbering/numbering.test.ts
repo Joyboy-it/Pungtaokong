@@ -19,6 +19,15 @@ describe("numbering.next", () => {
     });
   });
 
+  it("issues bidder codes as BID-YYYY-NNNN separately from auction event numbers", async () => {
+    await withRollback(async (tx) => {
+      const bidder = await numbering.next(tx, "BID", atYear(2090));
+      const event = await numbering.next(tx, "AUC", atYear(2090));
+      expect(bidder).toEqual({ number: "BID-2090-0001", year: 2090, seq: 1 });
+      expect(event.number).toBe("AUC-2090-0001");
+    });
+  });
+
   it("increments per type and year independently", async () => {
     await withRollback(async (tx) => {
       const first = await numbering.next(tx, "EXP", atYear(2090));

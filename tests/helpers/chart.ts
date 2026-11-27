@@ -7,6 +7,10 @@ const SYSTEM_ACCOUNTS: { key: string; type: AccountType; name: string }[] = [
   { key: "CASH", type: "asset", name: "เงินสด" },
   { key: "BANK", type: "asset", name: "เงินฝากธนาคาร" },
   { key: "OPENING_BALANCE_EQUITY", type: "equity", name: "ยอดยกมา" },
+  { key: "CHEQUE_PENDING", type: "asset", name: "เช็ครอเรียกเก็บ" },
+  { key: "AUCTION_RECEIVABLE", type: "asset", name: "ลูกหนี้ประมูล" },
+  { key: "AUCTION_REVENUE", type: "revenue", name: "รายได้จากการประมูล" },
+  { key: "BAD_DEBT_EXPENSE", type: "expense", name: "หนี้สูญ" },
 ];
 
 /** ให้มีบัญชี CASH / BANK / OPENING_BALANCE_EQUITY ใน transaction ของเทส (สร้างให้ถ้ายังไม่มี และย้อนกลับพร้อมเทส) */

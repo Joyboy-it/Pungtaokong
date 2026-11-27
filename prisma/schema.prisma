@@ -42,21 +42,25 @@ model Account {
 
 /// สมุดรายวัน ห้ามแก้หรือลบ (บังคับด้วย trigger) การแก้ไขทำโดยกลับรายการ
 model JournalEntry {
-  id               String          @id @default(uuid()) @db.Uuid
-  sourceType       String          @map("source_type")
-  sourceId         String          @map("source_id")
-  occurredOn       DateTime        @map("occurred_on") @db.Date
+  id               String           @id @default(uuid()) @db.Uuid
+  sourceType       String           @map("source_type")
+  sourceId         String           @map("source_id")
+  occurredOn       DateTime         @map("occurred_on") @db.Date
   memo             String?
-  reversesId       String?         @unique @map("reverses_id") @db.Uuid
-  reverses         JournalEntry?   @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  reversedBy       JournalEntry?   @relation("Reversal")
-  createdBy        String?         @map("created_by") @db.Uuid
-  postedAt         DateTime        @default(dbgenerated("CURRENT_TIMESTAMP")) @map("posted_at") @db.Timestamptz(6)
+  reversesId       String?          @unique @map("reverses_id") @db.Uuid
+  reverses         JournalEntry?    @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reversedBy       JournalEntry?    @relation("Reversal")
+  createdBy        String?          @map("created_by") @db.Uuid
+  postedAt         DateTime         @default(dbgenerated("CURRENT_TIMESTAMP")) @map("posted_at") @db.Timestamptz(6)
   lines            JournalLine[]
-  reversalRequests Reversal[]      @relation("ReversalOriginal")
-  reversalPosted   Reversal?       @relation("ReversalPosted")
+  reversalRequests Reversal[]       @relation("ReversalOriginal")
+  reversalPosted   Reversal?        @relation("ReversalPosted")
   openingBalance   OpeningBalance?
   expense          Expense?
+  auctionSale      AuctionSale?
+  auctionPayment   AuctionPayment?
+  chequeClearing   ChequeClearing?
+  auctionWriteOff  AuctionWriteOff?
 
   @@map("journal_entries")
 }
@@ -263,16 +267,18 @@ model ApprovalCase {
 
 /// บัญชีเงินจริงของมูลนิธิ (เงินสด/บัญชีธนาคาร) ไม่มีการลบ มีแต่ปิดใช้งาน ยอดคำนวณจากสมุดรายวัน
 model FinancialAccount {
-  id            String           @id @default(uuid()) @db.Uuid
-  name          String
-  type          String
-  bankName      String?          @map("bank_name")
-  accountNumber String?          @map("account_number")
-  active        Boolean          @default(true)
-  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  lines         JournalLine[]
-  openings      OpeningBalance[]
-  expenses      Expense[]
+  id              String           @id @default(uuid()) @db.Uuid
+  name            String
+  type            String
+  bankName        String?          @map("bank_name")
+  accountNumber   String?          @map("account_number")
+  active          Boolean          @default(true)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  lines           JournalLine[]
+  openings        OpeningBalance[]
+  expenses        Expense[]
+  auctionPayments AuctionPayment[]
+  chequeClearings ChequeClearing[]
 
   @@map("financial_accounts")
 }
@@ -444,4 +450,175 @@ model ApprovalStep {
 
   @@index([caseId, round])
   @@map("approval_steps")
+}
+
+/// รอบประมูล ไม่ใช่รายการการเงิน เลขที่ AUC ออกตอนสร้าง ไม่มีการลบ
+model AuctionEvent {
+  id          String        @id @default(uuid()) @db.Uuid
+  docNumber   String        @unique @map("doc_number")
+  name        String
+  heldOn      DateTime      @map("held_on") @db.Date
+  place       String?
+  responsible String?
+  note        String?
+  createdBy   String        @map("created_by") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  sales       AuctionSale[]
+
+  @@map("auction_events")
+}
+
+/// ผู้ประมูล (ทะเบียนใช้ซ้ำข้ามรอบ) ไม่มีการลบ ข้อมูลส่วนบุคคลล้างได้ด้วย anonymized_at
+model Bidder {
+  id           String        @id @default(uuid()) @db.Uuid
+  code         String        @unique
+  kind         String
+  name         String
+  phone        String?
+  anonymizedAt DateTime?     @map("anonymized_at") @db.Timestamptz(6)
+  createdBy    String        @map("created_by") @db.Uuid
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  sales        AuctionSale[]
+
+  @@map("bidders")
+}
+
+/// ยอดขายประมูล (kind = sale) หรือยอดขายยกมา (kind = opening) สถานะอยู่ที่ approval_cases (record_type = 'auction_sale')
+/// แถวที่ Post แล้ว (posted_at ไม่ว่าง) และแถวลูกแก้ไม่ได้ ทุกแถวลบไม่ได้ (trigger)
+model AuctionSale {
+  id             String            @id @default(uuid()) @db.Uuid
+  kind           String            @default("sale")
+  eventId        String?           @map("event_id") @db.Uuid
+  event          AuctionEvent?     @relation(fields: [eventId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  bidderId       String            @map("bidder_id") @db.Uuid
+  bidder         Bidder            @relation(fields: [bidderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// วันยกมา (เฉพาะ kind = opening)
+  asOf           DateTime?         @map("as_of") @db.Date
+  /// ยอดยกมา (เฉพาะ kind = opening) ยอดขายปกติคำนวณจากรายการสินค้า
+  openingAmount  Decimal?          @map("opening_amount") @db.Decimal(18, 2)
+  dueOn          DateTime          @map("due_on") @db.Date
+  note           String?
+  makerId        String            @map("maker_id") @db.Uuid
+  docNumber      String?           @unique @map("doc_number")
+  journalEntryId String?           @unique @map("journal_entry_id") @db.Uuid
+  journalEntry   JournalEntry?     @relation(fields: [journalEntryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  postedAt       DateTime?         @map("posted_at") @db.Timestamptz(6)
+  items          AuctionSaleItem[]
+  payments       AuctionPayment[]
+  writeOffs      AuctionWriteOff[]
+  followUps      AuctionFollowUp[]
+
+  @@index([eventId])
+  @@index([bidderId])
+  @@index([makerId])
+  @@map("auction_sales")
+}
+
+model AuctionSaleItem {
+  id          String      @id @default(uuid()) @db.Uuid
+  saleId      String      @map("sale_id") @db.Uuid
+  sale        AuctionSale @relation(fields: [saleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  position    Int
+  description String
+  price       Decimal     @db.Decimal(18, 2)
+
+  @@index([saleId])
+  @@map("auction_sale_items")
+}
+
+/// การรับชำระ (เลขที่ RCT = เลขใบรับเงิน) สถานะอยู่ที่ approval_cases (record_type = 'auction_payment')
+/// ร่างยังกรอกไม่ครบได้ แถวที่ Post แล้วต้องครบและแก้ไม่ได้ ทุกแถวลบไม่ได้ (trigger)
+model AuctionPayment {
+  id                 String            @id @default(uuid()) @db.Uuid
+  saleId             String            @map("sale_id") @db.Uuid
+  sale               AuctionSale       @relation(fields: [saleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  amount             Decimal?          @db.Decimal(18, 2)
+  paidOn             DateTime?         @map("paid_on") @db.Date
+  method             String?
+  financialAccountId String?           @map("financial_account_id") @db.Uuid
+  financialAccount   FinancialAccount? @relation(fields: [financialAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  chequeNo           String?           @map("cheque_no")
+  chequeBank         String?           @map("cheque_bank")
+  chequeDate         DateTime?         @map("cheque_date") @db.Date
+  note               String?
+  makerId            String            @map("maker_id") @db.Uuid
+  docNumber          String?           @unique @map("doc_number")
+  journalEntryId     String?           @unique @map("journal_entry_id") @db.Uuid
+  journalEntry       JournalEntry?     @relation(fields: [journalEntryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  postedAt           DateTime?         @map("posted_at") @db.Timestamptz(6)
+
+  @@index([saleId])
+  @@index([makerId])
+  @@map("auction_payments")
+}
+
+/// เช็คที่รับไว้ สร้างตอน Post การรับชำระด้วยเช็ค แก้และลบไม่ได้ (สถานะอ่านจากการเรียกเก็บและการกลับรายการ)
+model Cheque {
+  id         String           @id @default(uuid()) @db.Uuid
+  sourceType String           @map("source_type")
+  sourceId   String           @map("source_id") @db.Uuid
+  chequeNo   String           @map("cheque_no")
+  bank       String
+  chequeDate DateTime         @map("cheque_date") @db.Date
+  amount     Decimal          @db.Decimal(18, 2)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  clearings  ChequeClearing[]
+
+  @@unique([sourceType, sourceId])
+  @@map("cheques")
+}
+
+/// การบันทึกว่าเช็คเรียกเก็บได้ สถานะอยู่ที่ approval_cases (record_type = 'cheque_clearing')
+model ChequeClearing {
+  id                 String           @id @default(uuid()) @db.Uuid
+  chequeId           String           @map("cheque_id") @db.Uuid
+  cheque             Cheque           @relation(fields: [chequeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  financialAccountId String           @map("financial_account_id") @db.Uuid
+  financialAccount   FinancialAccount @relation(fields: [financialAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  clearedOn          DateTime         @map("cleared_on") @db.Date
+  makerId            String           @map("maker_id") @db.Uuid
+  journalEntryId     String?          @unique @map("journal_entry_id") @db.Uuid
+  journalEntry       JournalEntry?    @relation(fields: [journalEntryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  postedAt           DateTime?        @map("posted_at") @db.Timestamptz(6)
+
+  @@index([chequeId])
+  @@index([makerId])
+  @@map("cheque_clearings")
+}
+
+/// หนี้สูญ (เลขที่ WOF) สถานะอยู่ที่ approval_cases (record_type = 'auction_write_off') ตัดบางส่วนหรือทั้งยอดค้างได้
+model AuctionWriteOff {
+  id             String        @id @default(uuid()) @db.Uuid
+  saleId         String        @map("sale_id") @db.Uuid
+  sale           AuctionSale   @relation(fields: [saleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  amount         Decimal       @db.Decimal(18, 2)
+  reason         String
+  makerId        String        @map("maker_id") @db.Uuid
+  docNumber      String?       @unique @map("doc_number")
+  journalEntryId String?       @unique @map("journal_entry_id") @db.Uuid
+  journalEntry   JournalEntry? @relation(fields: [journalEntryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  postedAt       DateTime?     @map("posted_at") @db.Timestamptz(6)
+
+  @@index([saleId])
+  @@index([makerId])
+  @@map("auction_write_offs")
+}
+
+/// บันทึกการติดตามลูกหนี้ เพิ่มได้อย่างเดียว ไม่ใช่รายการการเงิน (trigger)
+model AuctionFollowUp {
+  id         String      @id @default(uuid()) @db.Uuid
+  saleId     String      @map("sale_id") @db.Uuid
+  sale       AuctionSale @relation(fields: [saleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  note       String
+  promisedOn DateTime?   @map("promised_on") @db.Date
+  assignee   String?
+  createdBy  String      @map("created_by") @db.Uuid
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([saleId])
+  @@map("auction_follow_ups")
 }

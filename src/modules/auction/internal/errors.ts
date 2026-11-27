@@ -11,6 +11,7 @@ export type AuctionErrorCode =
   | "EVENT_LOCKED"
   | "NOT_DRAFT"
   | "NOT_POSTED"
+  | "NOT_OUTSTANDING"
   | "HAS_ACTIVE_CHILDREN"
   | "OVERPAYMENT"
   | "EXCEEDS_OUTSTANDING"

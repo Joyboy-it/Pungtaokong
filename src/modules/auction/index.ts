@@ -1,5 +1,7 @@
 import * as bidders from "./internal/bidders";
 import * as events from "./internal/events";
+import * as followUps from "./internal/follow-ups";
+import * as receivables from "./internal/receivables";
 import * as clearings from "./internal/clearings";
 import * as payments from "./internal/payments";
 import * as sales from "./internal/sales";
@@ -56,12 +58,25 @@ export const auction = {
     list: writeOffs.list,
     requestReversal: writeOffs.requestReversal,
   },
+  receivables: {
+    list: receivables.list,
+    byBidder: receivables.byBidder,
+  },
+  followUps: {
+    add: followUps.add,
+    list: followUps.list,
+  },
 };
 
 export { AuctionError } from "./internal/errors";
 export type { AuctionErrorCode } from "./internal/errors";
 export { ANONYMIZED_NAME } from "./internal/types";
+export { AGING_BUCKETS } from "./internal/types";
 export type {
+  AgingBucket,
+  FollowUpInput,
+  FollowUpRow,
+  ReceivableRow,
   BidderInput,
   BidderKind,
   BidderRow,

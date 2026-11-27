@@ -24,6 +24,15 @@ export async function draftSale(tx: Tx, w: AuctionWorld, amount = "50000.00", by
   return id;
 }
 
+/** ยอดขายที่ Post แล้วโดยกำหนดวันครบกำหนดเอง (ต้องไม่ก่อนวันประมูล) */
+export async function postedSaleDue(tx: Tx, w: AuctionWorld, amount: string, dueOn: string): Promise<string> {
+  const id = await draftSale(tx, w, amount);
+  await auction.sales.saveDraft(tx, w.maker, id, { dueOn });
+  await auction.sales.act(tx, w.maker, id, "submit");
+  await auction.sales.act(tx, checker(), id, "review");
+  return id;
+}
+
 /** ยอดขายที่ Post แล้ว (ร่าง → ส่งตรวจ → ตรวจ) คืน id */
 export async function postedSale(tx: Tx, w: AuctionWorld, amount = "50000.00"): Promise<string> {
   const id = await draftSale(tx, w, amount);

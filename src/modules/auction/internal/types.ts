@@ -124,6 +124,35 @@ export type PaymentDetail = PaymentRow & {
   reversal: { id: string; status: Status; reason: string; docNumber: string | null } | null;
 };
 
+export type AgingBucket = "not_due" | "d1_7" | "d8_15" | "d16_30" | "d31_60" | "over_60";
+export const AGING_BUCKETS: readonly AgingBucket[] = ["not_due", "d1_7", "d8_15", "d16_30", "d31_60", "over_60"];
+
+export type ReceivableRow = {
+  saleId: string;
+  kind: SaleKind;
+  docNumber: string | null;
+  bidderId: string;
+  bidderName: string;
+  eventName: string | null;
+  dueOn: string;
+  outstanding: string;
+  daysOverdue: number;
+  bucket: AgingBucket;
+  /** บันทึกการติดตามล่าสุด null = ยังไม่เคยติดตาม */
+  lastFollowUp: { promisedOn: string | null; assignee: string | null; createdAt: Date } | null;
+};
+
+export type FollowUpInput = { saleId: string; note: string; promisedOn?: string; assignee?: string };
+export type FollowUpRow = {
+  id: string;
+  note: string;
+  promisedOn: string | null;
+  assignee: string | null;
+  createdBy: string;
+  createdByName: string;
+  createdAt: Date;
+};
+
 export type WriteOffAction = "submit" | "review" | "approve" | "sendBack" | "reject" | "post";
 export type WriteOffInput = { saleId: string; amount: string; reason: string };
 

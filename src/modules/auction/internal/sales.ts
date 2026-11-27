@@ -203,6 +203,11 @@ async function submit(
   if (row.kind === "sale" && row.items.length === 0) {
     throw new AuctionError("INCOMPLETE", "Add at least one item before submitting", ["items"]);
   }
+  // วันประมูลของรอบอาจถูกแก้หลังตั้งวันครบกำหนดไว้แล้ว ตรวจซ้ำก่อนส่ง
+  const heldOn = row.kind === "sale" ? toDay(row.event?.heldOn ?? null) : null;
+  if (heldOn && (toDay(row.dueOn) as string) < heldOn) {
+    throw new AuctionError("DATE_ORDER", "The due date cannot be before the auction date", ["dueOn"]);
+  }
   const total = toDb(totalOf(row));
   const result = await approval.act(tx, {
     caseId: state.caseId,

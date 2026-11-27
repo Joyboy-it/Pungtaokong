@@ -64,6 +64,18 @@ describe("auction sales", () => {
       expect((await auction.sales.get(tx, w.maker, id)).dueOn).toBe(w.eventDate);
     }));
 
+  it("refuses to submit when the event date moved past the due date", () =>
+    rollbackTest(async (tx) => {
+      const w = await auctionWorld(tx);
+      const id = await draftSale(tx, w);
+      await auction.sales.saveDraft(tx, w.maker, id, { dueOn: w.eventDate });
+      await auction.events.update(tx, w.maker, w.eventId, { heldOn: daysAgo(1) });
+
+      await fails(auction.sales.act(tx, w.maker, id, "submit"), "DATE_ORDER");
+      await auction.sales.saveDraft(tx, w.maker, id, { dueOn: daysAgo(1) });
+      expect(await auction.sales.act(tx, w.maker, id, "submit")).toEqual({ status: "pending_review" });
+    }));
+
   it("needs at least one item to submit and validates prices", () =>
     rollbackTest(async (tx) => {
       const w = await auctionWorld(tx);

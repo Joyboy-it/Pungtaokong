@@ -1,3 +1,4 @@
+import Decimal from "decimal.js";
 import { withTransaction } from "@/lib/db";
 import { auction } from "@/modules/auction";
 import { can } from "@/modules/identity";
@@ -33,7 +34,7 @@ export default async function PayPage({ params }: { params: Promise<{ id: string
   const { sale, accounts } = data;
   const requestOpen = sale.reversal !== null && sale.reversal.status !== "rejected" && sale.reversal.status !== "cancelled";
 
-  if (sale.status !== "posted" || sale.reversed || requestOpen || Number(sale.outstanding) <= 0) {
+  if (sale.status !== "posted" || sale.reversed || requestOpen || new Decimal(sale.outstanding).lte(0)) {
     return (
       <>
         <BackLink href={backHref} />

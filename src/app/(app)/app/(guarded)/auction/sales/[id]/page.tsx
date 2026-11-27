@@ -1,3 +1,4 @@
+import Decimal from "decimal.js";
 import { HandCoins, Pencil, ReceiptText } from "lucide-react";
 import Link from "next/link";
 import { withTransaction } from "@/lib/db";
@@ -54,7 +55,7 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
   const reversed = detail.reversed;
   const requestPending = posted && !reversed && !reversalClosed;
   const open = posted && !reversed && !requestPending;
-  const hasDebt = Number(detail.outstanding) > 0;
+  const hasDebt = new Decimal(detail.outstanding).gt(0);
   const maker = can(actor, "record.create");
   const own = detail.makerId === actor.id;
   const title = `${detail.kind === "opening" ? "ยอดขายยกมา" : "ยอดขาย"} ${detail.bidderName}`;

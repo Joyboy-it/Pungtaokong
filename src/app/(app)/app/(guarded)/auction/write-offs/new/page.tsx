@@ -1,3 +1,4 @@
+import Decimal from "decimal.js";
 import { z } from "zod";
 import { withTransaction } from "@/lib/db";
 import { auction } from "@/modules/auction";
@@ -34,7 +35,7 @@ export default async function NewWriteOffPage({ searchParams }: { searchParams: 
   }
 
   const sale = await orNotFound(() => withTransaction((tx) => auction.sales.get(tx, actor, saleId.data)));
-  if (sale.status !== "posted" || sale.reversed || Number(sale.outstanding) <= 0) {
+  if (sale.status !== "posted" || sale.reversed || new Decimal(sale.outstanding).lte(0)) {
     return (
       <>
         <BackLink href={backHref} />

@@ -14,5 +14,8 @@ export default defineConfig({
       BETTER_AUTH_URL: "http://localhost:3000",
     },
     globalSetup: ["tests/helpers/global-setup.ts"],
+    // เทสฐานข้อมูลถือล็อกตัวนับเลขเอกสารจนจบแต่ละเทส เมื่อรันขนานกันหลายไฟล์ต้องรอคิว ค่าเริ่มต้น 5-10 วินาทีสั้นเกินไป
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, BookCheck, CheckCheck, CircleCheck, Undo2, XCircle } from "lucide-react";
+import { Ban, BookCheck, CheckCheck, CircleCheck, Undo2, UserX, XCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -30,6 +30,7 @@ const ICONS: Record<string, LucideIcon> = {
   cancel: Ban,
   post: BookCheck,
   reverse: Undo2,
+  anonymize: UserX,
 };
 
 type Props<K extends string> = {

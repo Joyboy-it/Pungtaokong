@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, CalendarPlus, Landmark, Users, WalletCards } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarPlus, History, Landmark, Users, WalletCards } from "lucide-react";
 import Link from "next/link";
 import { withTransaction } from "@/lib/db";
 import { auction } from "@/modules/auction";
@@ -74,6 +74,11 @@ export default async function AuctionHomePage({ searchParams }: { searchParams: 
         {can(actor, "record.create") ? (
           <LinkButton href="/app/auction/events/new" icon={CalendarPlus}>
             เพิ่มรอบประมูล
+          </LinkButton>
+        ) : null}
+        {can(actor, "record.create") ? (
+          <LinkButton href="/app/auction/sales/opening/new" icon={History} variant="secondary">
+            เพิ่มยอดขายยกมา
           </LinkButton>
         ) : null}
       </div>

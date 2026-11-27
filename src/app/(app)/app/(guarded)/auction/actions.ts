@@ -7,7 +7,7 @@ import { can } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
 import { INVALID_INPUT, runAction } from "../run-action";
 import type { ActionResult } from "../run-action";
-import { takesPart } from "./access";
+import { canSeeIncome, takesPart } from "./access";
 
 const id = z.string().uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -88,6 +88,20 @@ export async function anonymizeBidderAction(input: { id: string; reason: string 
   const parsed = z.object({ id, reason }).safeParse(input);
   if (!parsed.success) return INVALID_INPUT;
   return runAction((actor) => can(actor, "treasury.manage"), (tx, actor) => auction.bidders.anonymize(tx, actor, parsed.data.id, parsed.data.reason));
+}
+
+export type BidderChoice = { id: string; code: string; name: string; phone: string | null };
+
+/** ค้นหาผู้ประมูลสำหรับเลือกในฟอร์มยอดขาย (ไม่รวมผู้ที่ลบข้อมูลแล้ว เพราะขายให้ไม่ได้) */
+export async function searchBiddersAction(input: { q: string }): Promise<{ ok: true; rows: BidderChoice[] } | { ok: false; message: string }> {
+  const parsed = z.object({ q: text(100) }).safeParse(input);
+  if (!parsed.success) return INVALID_INPUT;
+  return runAction<{ rows: BidderChoice[] }>(canSeeIncome, async (tx, actor) => {
+    const { rows } = await auction.bidders.list(tx, actor, { q: parsed.data.q });
+    return {
+      rows: rows.filter((row) => !row.anonymized).map(({ id: bidderId, code, name, phone }) => ({ id: bidderId, code, name, phone })),
+    };
+  });
 }
 
 /* ───────── ยอดขาย ───────── */

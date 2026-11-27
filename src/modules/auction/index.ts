@@ -1,5 +1,6 @@
 import * as bidders from "./internal/bidders";
 import * as events from "./internal/events";
+import * as clearings from "./internal/clearings";
 import * as payments from "./internal/payments";
 import * as sales from "./internal/sales";
 
@@ -39,6 +40,13 @@ export const auction = {
     list: payments.list,
     requestReversal: payments.requestReversal,
   },
+  cheques: {
+    listPending: clearings.listPending,
+    createClearing: clearings.createClearing,
+    act: clearings.act,
+    getClearing: clearings.getClearing,
+    requestReversal: clearings.requestReversal,
+  },
 };
 
 export { AuctionError } from "./internal/errors";
@@ -48,6 +56,9 @@ export type {
   BidderInput,
   BidderKind,
   BidderRow,
+  ChequeRow,
+  ClearingAction,
+  ClearingDetail,
   EventDetail,
   EventInput,
   EventRow,

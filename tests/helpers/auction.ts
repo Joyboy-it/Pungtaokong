@@ -91,6 +91,27 @@ export async function paidPayment(tx: Tx, w: AuctionWorld, saleId: string, o: Ne
   return id;
 }
 
+/** ยอดขาย + รับเช็คที่ Post แล้ว คืน id ของยอดขาย รับชำระ และเช็ค */
+export async function receivedCheque(
+  tx: Tx,
+  w: AuctionWorld,
+  o: { amount?: string; paidOn?: string; chequeDate?: string } = {},
+): Promise<{ saleId: string; paymentId: string; chequeId: string }> {
+  const amount = o.amount ?? "5000.00";
+  const saleId = await postedSale(tx, w, amount);
+  const paymentId = await paidPayment(tx, w, saleId, { amount, method: "cheque", paidOn: o.paidOn, chequeDate: o.chequeDate });
+  const cheque = await tx.cheque.findFirstOrThrow({ where: { sourceType: "auction_payment", sourceId: paymentId } });
+  return { saleId, paymentId, chequeId: cheque.id };
+}
+
+/** เรียกเก็บเช็คเข้าบัญชีธนาคารของโลกทดสอบจนเสร็จ (ร่าง → ส่งตรวจ → ตรวจ) คืน id การเรียกเก็บ */
+export async function clearedCheque(tx: Tx, w: AuctionWorld, chequeId: string, clearedOn: string = today()): Promise<string> {
+  const { id } = await auction.cheques.createClearing(tx, w.maker, { chequeId, financialAccountId: w.bankAccountId, clearedOn });
+  await auction.cheques.act(tx, w.maker, id, "submit");
+  await auction.cheques.act(tx, checker(), id, "review");
+  return id;
+}
+
 /** บรรทัดสมุดรายวันของรายการหนึ่ง (รหัสบัญชี เดบิต เครดิต) เรียงตามรหัสบัญชี */
 export async function entryLines(tx: Tx, entryId: string): Promise<{ key: string; debit: string; credit: string }[]> {
   const lines = await tx.journalLine.findMany({ where: { entryId }, include: { account: { select: { key: true } } } });

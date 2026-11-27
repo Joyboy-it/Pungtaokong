@@ -124,6 +124,41 @@ export type PaymentDetail = PaymentRow & {
   reversal: { id: string; status: Status; reason: string; docNumber: string | null } | null;
 };
 
+export type ChequeRow = {
+  id: string;
+  chequeNo: string;
+  bank: string;
+  chequeDate: string;
+  amount: string;
+  paymentId: string;
+  paymentDocNumber: string | null;
+  saleId: string;
+  bidderName: string;
+};
+
+export type ClearingAction = "submit" | "review" | "sendBack" | "reject";
+
+export type ClearingDetail = {
+  id: string;
+  chequeId: string;
+  chequeNo: string;
+  bank: string;
+  amount: string;
+  paymentId: string;
+  financialAccountId: string;
+  clearedOn: string;
+  makerId: string;
+  makerName: string;
+  status: Status;
+  round: number;
+  journalEntryId: string | null;
+  createdAt: Date;
+  postedAt: Date | null;
+  history: { round: number; action: string; actorId: string; actorName: string; reason: string | null; at: Date }[];
+  reversed: boolean;
+  reversal: { id: string; status: Status; reason: string; docNumber: string | null } | null;
+};
+
 export type BidderKind = "person" | "company";
 export type BidderInput = { kind: BidderKind; name: string; phone?: string };
 

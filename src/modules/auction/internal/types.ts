@@ -1,4 +1,5 @@
 import type { Status } from "@/modules/approval";
+import type { DocumentRow } from "@/modules/documents";
 
 export const PAGE_SIZE = 10;
 
@@ -73,6 +74,52 @@ export type SaleDetail = SaleRow & {
   paid: string;
   writtenOff: string;
   outstanding: string;
+  reversed: boolean;
+  reversal: { id: string; status: Status; reason: string; docNumber: string | null } | null;
+};
+
+export const MAX_FILES = 10;
+
+export type PaymentMethod = "cash" | "transfer" | "cheque";
+export type PaymentAction = "submit" | "review" | "sendBack" | "reject";
+export type PaymentDraftPatch = {
+  amount?: string;
+  paidOn?: string;
+  method?: PaymentMethod;
+  financialAccountId?: string;
+  chequeNo?: string;
+  chequeBank?: string;
+  chequeDate?: string;
+  note?: string;
+};
+
+export type PaymentRow = {
+  id: string;
+  saleId: string;
+  saleDocNumber: string | null;
+  bidderName: string;
+  makerId: string;
+  makerName: string;
+  amount: string | null;
+  paidOn: string | null;
+  method: PaymentMethod | null;
+  status: Status;
+  round: number;
+  docNumber: string | null;
+  createdAt: Date;
+  postedAt: Date | null;
+};
+
+export type PaymentDetail = PaymentRow & {
+  financialAccountId: string | null;
+  chequeNo: string | null;
+  chequeBank: string | null;
+  chequeDate: string | null;
+  note: string | null;
+  files: DocumentRow[];
+  history: { round: number; action: string; actorId: string; actorName: string; reason: string | null; at: Date }[];
+  journalEntryId: string | null;
+  /** กลับรายการแล้ว (ไม่นับเป็นเงินรับอีกต่อไป) */
   reversed: boolean;
   reversal: { id: string; status: Status; reason: string; docNumber: string | null } | null;
 };

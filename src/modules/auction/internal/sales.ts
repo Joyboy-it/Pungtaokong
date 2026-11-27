@@ -30,10 +30,10 @@ const include = {
   bidder: { select: { code: true, name: true, anonymizedAt: true } },
 };
 
-async function loadSale(tx: Tx, id: string) {
+export async function loadSale(tx: Tx, id: string) {
   return tx.auctionSale.findUnique({ where: { id }, include });
 }
-type DbSale = NonNullable<Awaited<ReturnType<typeof loadSale>>>;
+export type DbSale = NonNullable<Awaited<ReturnType<typeof loadSale>>>;
 
 const dec = (value: { toString(): string }) => new Decimal(value.toString());
 
@@ -42,13 +42,13 @@ function totalOf(row: DbSale): Decimal {
 }
 
 /** วันที่ลงสมุดรายวัน: วันประมูล หรือวันยกมา */
-const occurredOnOf = (row: DbSale): string | null => toDay(row.kind === "opening" ? row.asOf : (row.event?.heldOn ?? null));
+export const occurredOnOf = (row: DbSale): string | null => toDay(row.kind === "opening" ? row.asOf : (row.event?.heldOn ?? null));
 
 const viewCheck = (actor: Actor, row: Pick<DbSale, "makerId">, state: Pick<CaseSummary, "status" | "round">) =>
   canView(actor, { makerId: row.makerId, status: state.status, round: state.round });
 
 /** โหลดรายการที่ผู้เรียกมีสิทธิ์เห็น ไม่งั้น NOT_FOUND (ไม่บอกว่ามีอยู่) */
-async function access(tx: Tx, actor: Actor, id: string): Promise<{ row: DbSale; state: CaseSummary }> {
+export async function access(tx: Tx, actor: Actor, id: string): Promise<{ row: DbSale; state: CaseSummary }> {
   const row = await loadSale(tx, id);
   const state = row ? (await approval.statusOfMany(tx, SALE, [id])).get(id) : undefined;
   if (!row || !state || !viewCheck(actor, row, state)) throw new AuctionError("NOT_FOUND", `Auction sale ${id} not found`);

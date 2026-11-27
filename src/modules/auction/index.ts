@@ -1,5 +1,6 @@
 import * as bidders from "./internal/bidders";
 import * as events from "./internal/events";
+import * as payments from "./internal/payments";
 import * as sales from "./internal/sales";
 
 export const auction = {
@@ -27,6 +28,17 @@ export const auction = {
     outstanding: sales.outstanding,
     requestReversal: sales.requestReversal,
   },
+  payments: {
+    createDraft: payments.createDraft,
+    saveDraft: payments.saveDraft,
+    attachProof: payments.attachProof,
+    removeProof: payments.removeProof,
+    openProof: payments.openProof,
+    act: payments.act,
+    get: payments.get,
+    list: payments.list,
+    requestReversal: payments.requestReversal,
+  },
 };
 
 export { AuctionError } from "./internal/errors";
@@ -41,6 +53,11 @@ export type {
   EventRow,
   EventSummary,
   OpeningSaleInput,
+  PaymentAction,
+  PaymentDetail,
+  PaymentDraftPatch,
+  PaymentMethod,
+  PaymentRow,
   SaleAction,
   SaleDetail,
   SaleDraftPatch,

@@ -11,7 +11,15 @@ export type AuctionErrorCode =
   | "EVENT_LOCKED"
   | "NOT_DRAFT"
   | "NOT_POSTED"
-  | "HAS_ACTIVE_CHILDREN";
+  | "HAS_ACTIVE_CHILDREN"
+  | "OVERPAYMENT"
+  | "PAYMENT_PROOF_REQUIRED"
+  | "ACCOUNT_INVALID"
+  | "PAID_BEFORE_OPENING"
+  | "CHEQUE_CLEARED"
+  | "SALE_REVERSED"
+  | "REVERSAL_PENDING"
+  | "FILE_LIMIT";
 
 export class AuctionError extends Error {
   constructor(

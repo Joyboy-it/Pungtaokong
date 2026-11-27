@@ -1,7 +1,8 @@
 import Decimal from "decimal.js";
 import type { Tx } from "@/lib/db";
 import { sumMoney } from "@/lib/money";
-import { PAYMENT, SALE, WRITE_OFF } from "./types";
+import { reversals } from "@/modules/reversals";
+import { CLEARING, PAYMENT, SALE, WRITE_OFF } from "./types";
 
 export type SaleFigures = {
   /** ยอดขายทั้งหมด (ยอดยกมา หรือผลรวมรายการสินค้า) */
@@ -17,6 +18,29 @@ export type SaleFigures = {
 };
 
 const dec = (value: { toString(): string }) => new Decimal(value.toString());
+
+/** สถานะการกลับรายการของรายการหนึ่ง: ยังไม่มี / มีคำขอที่ยังเปิดอยู่ / กลับรายการแล้ว */
+export async function reversalState(tx: Tx, sourceType: string, sourceId: string): Promise<"none" | "pending" | "reversed"> {
+  const rows = await reversals.list(tx, { sourceType, sourceId });
+  if (rows.some((r) => r.postedAt !== null)) return "reversed";
+  if (rows.some((r) => r.status !== "rejected" && r.status !== "cancelled")) return "pending";
+  return "none";
+}
+
+/** การเรียกเก็บเช็คที่ใช้งานอยู่ (Post แล้วและไม่ถูกกลับรายการ) คืนรหัสการเรียกเก็บ หรือ null */
+export async function activeClearingOf(tx: Tx, chequeId: string): Promise<string | null> {
+  const clearings = await tx.chequeClearing.findMany({
+    where: { chequeId, postedAt: { not: null } },
+    select: { id: true },
+  });
+  if (clearings.length === 0) return null;
+  const reversed = await tx.reversal.findMany({
+    where: { sourceType: CLEARING, sourceId: { in: clearings.map((c) => c.id) }, postedAt: { not: null } },
+    select: { sourceId: true },
+  });
+  const gone = new Set(reversed.map((r) => r.sourceId));
+  return clearings.find((c) => !gone.has(c.id))?.id ?? null;
+}
 
 /**
  * ตัวเลขของยอดขายแต่ละใบ: นับเฉพาะรับชำระและหนี้สูญที่ "ใช้งานอยู่" (Post แล้วและไม่ถูกกลับรายการ)

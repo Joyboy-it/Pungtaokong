@@ -2,7 +2,7 @@ import type { Tx } from "@/lib/db";
 import { auction } from "@/modules/auction";
 import type { Actor } from "@/modules/identity";
 import { reversals } from "@/modules/reversals";
-import { approver, checker, daysAgo, maker, reviewAndApprove, world } from "./expenses";
+import { approver, checker, daysAgo, maker, pdf, reviewAndApprove, today, world } from "./expenses";
 import type { World } from "./expenses";
 
 export type AuctionWorld = World & { maker: Actor; eventId: string; bidderId: string; eventDate: string };
@@ -47,6 +47,47 @@ export async function postedOpeningSale(
   await auction.sales.act(tx, w.maker, id, "submit");
   await reviewAndApprove((by, action) => auction.sales.act(tx, by, id, action));
   await auction.sales.act(tx, w.maker, id, "post");
+  return id;
+}
+
+export type NewPayment = {
+  amount?: string;
+  method?: "cash" | "transfer" | "cheque";
+  paidOn?: string;
+  financialAccountId?: string;
+  withProof?: boolean;
+  chequeNo?: string;
+  chequeBank?: string;
+  chequeDate?: string;
+};
+
+/** ร่างรับชำระที่กรอกครบ (ค่าเริ่มต้น: เงินสด 1,000 วันนี้ โอนแนบสลิปให้เอง) ยังไม่ส่งตรวจ */
+export async function draftPayment(tx: Tx, w: AuctionWorld, saleId: string, o: NewPayment = {}): Promise<string> {
+  const method = o.method ?? "cash";
+  const { id } = await auction.payments.createDraft(tx, w.maker, { saleId });
+  await auction.payments.saveDraft(tx, w.maker, id, {
+    amount: o.amount ?? "1000.00",
+    paidOn: o.paidOn ?? today(),
+    method,
+    ...(method === "cheque"
+      ? {
+          chequeNo: o.chequeNo ?? "0012345",
+          chequeBank: o.chequeBank ?? "ธนาคารทดสอบ",
+          chequeDate: o.chequeDate ?? o.paidOn ?? today(),
+        }
+      : { financialAccountId: o.financialAccountId ?? (method === "cash" ? w.financialAccountId : w.bankAccountId) }),
+  });
+  if (method === "transfer" && o.withProof !== false) {
+    await auction.payments.attachProof(tx, w.maker, id, { name: "สลิป.pdf", bytes: pdf() });
+  }
+  return id;
+}
+
+/** รับชำระที่ Post แล้ว (ร่าง → ส่งตรวจ → ตรวจ) คืน id */
+export async function paidPayment(tx: Tx, w: AuctionWorld, saleId: string, o: NewPayment = {}): Promise<string> {
+  const id = await draftPayment(tx, w, saleId, o);
+  await auction.payments.act(tx, w.maker, id, "submit");
+  await auction.payments.act(tx, checker(), id, "review");
   return id;
 }
 

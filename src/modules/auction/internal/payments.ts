@@ -12,7 +12,7 @@ import { numbering } from "@/modules/numbering";
 import { reversals } from "@/modules/reversals";
 import { treasury } from "@/modules/treasury";
 import { assertMaker, clean, pageOf } from "./access";
-import { activeClearingOf, figuresOf, reversalState } from "./balance";
+import { activeClearingOf, assertSaleOpen, figuresOf } from "./balance";
 import { parseDay, parsePastOrToday, toDate, toDay } from "./days";
 import { AuctionError } from "./errors";
 import { access as accessSale, loadSale, occurredOnOf } from "./sales";
@@ -74,13 +74,6 @@ export async function createDraft(tx: Tx, by: Actor, i: { saleId: string }): Pro
     approvalCaseId: caseId,
   });
   return created;
-}
-
-/** ยอดขายต้องไม่ถูกกลับรายการ และไม่มีคำขอกลับรายการที่ยังเปิดอยู่ */
-async function assertSaleOpen(tx: Tx, saleId: string): Promise<void> {
-  const state = await reversalState(tx, SALE, saleId);
-  if (state === "reversed") throw new AuctionError("SALE_REVERSED", "The sale has been reversed");
-  if (state === "pending") throw new AuctionError("REVERSAL_PENDING", "A reversal of the sale is awaiting approval");
 }
 
 export async function saveDraft(tx: Tx, by: Actor, id: string, p: PaymentDraftPatch): Promise<void> {

@@ -124,6 +124,32 @@ export type PaymentDetail = PaymentRow & {
   reversal: { id: string; status: Status; reason: string; docNumber: string | null } | null;
 };
 
+export type WriteOffAction = "submit" | "review" | "approve" | "sendBack" | "reject" | "post";
+export type WriteOffInput = { saleId: string; amount: string; reason: string };
+
+export type WriteOffRow = {
+  id: string;
+  saleId: string;
+  saleDocNumber: string | null;
+  bidderName: string;
+  amount: string;
+  reason: string;
+  makerId: string;
+  makerName: string;
+  status: Status;
+  round: number;
+  docNumber: string | null;
+  createdAt: Date;
+  postedAt: Date | null;
+};
+
+export type WriteOffDetail = WriteOffRow & {
+  history: { round: number; action: string; actorId: string; actorName: string; reason: string | null; at: Date }[];
+  journalEntryId: string | null;
+  reversed: boolean;
+  reversal: { id: string; status: Status; reason: string; docNumber: string | null } | null;
+};
+
 export type ChequeRow = {
   id: string;
   chequeNo: string;

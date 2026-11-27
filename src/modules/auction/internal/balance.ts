@@ -2,6 +2,7 @@ import Decimal from "decimal.js";
 import type { Tx } from "@/lib/db";
 import { sumMoney } from "@/lib/money";
 import { reversals } from "@/modules/reversals";
+import { AuctionError } from "./errors";
 import { CLEARING, PAYMENT, SALE, WRITE_OFF } from "./types";
 
 export type SaleFigures = {
@@ -25,6 +26,13 @@ export async function reversalState(tx: Tx, sourceType: string, sourceId: string
   if (rows.some((r) => r.postedAt !== null)) return "reversed";
   if (rows.some((r) => r.status !== "rejected" && r.status !== "cancelled")) return "pending";
   return "none";
+}
+
+/** ยอดขายต้องไม่ถูกกลับรายการ และไม่มีคำขอกลับรายการที่ยังเปิดอยู่ ก่อนรับชำระหรือตัดหนี้สูญ */
+export async function assertSaleOpen(tx: Tx, saleId: string): Promise<void> {
+  const state = await reversalState(tx, SALE, saleId);
+  if (state === "reversed") throw new AuctionError("SALE_REVERSED", "The sale has been reversed");
+  if (state === "pending") throw new AuctionError("REVERSAL_PENDING", "A reversal of the sale is awaiting approval");
 }
 
 /** การเรียกเก็บเช็คที่ใช้งานอยู่ (Post แล้วและไม่ถูกกลับรายการ) คืนรหัสการเรียกเก็บ หรือ null */

@@ -3,6 +3,7 @@ import * as events from "./internal/events";
 import * as clearings from "./internal/clearings";
 import * as payments from "./internal/payments";
 import * as sales from "./internal/sales";
+import * as writeOffs from "./internal/write-offs";
 
 export const auction = {
   events: {
@@ -47,6 +48,14 @@ export const auction = {
     getClearing: clearings.getClearing,
     requestReversal: clearings.requestReversal,
   },
+  writeOffs: {
+    createDraft: writeOffs.createDraft,
+    saveDraft: writeOffs.saveDraft,
+    act: writeOffs.act,
+    get: writeOffs.get,
+    list: writeOffs.list,
+    requestReversal: writeOffs.requestReversal,
+  },
 };
 
 export { AuctionError } from "./internal/errors";
@@ -75,4 +84,8 @@ export type {
   SaleItemInput,
   SaleKind,
   SaleRow,
+  WriteOffAction,
+  WriteOffDetail,
+  WriteOffInput,
+  WriteOffRow,
 } from "./internal/types";

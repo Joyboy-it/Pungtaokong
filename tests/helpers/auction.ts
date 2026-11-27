@@ -91,6 +91,21 @@ export async function paidPayment(tx: Tx, w: AuctionWorld, saleId: string, o: Ne
   return id;
 }
 
+/** ร่างหนี้สูญที่กรอกครบ ยังไม่ส่งตรวจ */
+export async function draftWriteOff(tx: Tx, w: AuctionWorld, saleId: string, amount: string, reason = "ติดตามไม่ได้"): Promise<string> {
+  const { id } = await auction.writeOffs.createDraft(tx, w.maker, { saleId, amount, reason });
+  return id;
+}
+
+/** หนี้สูญที่ Post แล้ว (เส้นทาง B: ส่งตรวจ → ตรวจ → อนุมัติ → Post) */
+export async function postedWriteOff(tx: Tx, w: AuctionWorld, saleId: string, amount: string, reason?: string): Promise<string> {
+  const id = await draftWriteOff(tx, w, saleId, amount, reason);
+  await auction.writeOffs.act(tx, w.maker, id, "submit");
+  await reviewAndApprove((by, action) => auction.writeOffs.act(tx, by, id, action));
+  await auction.writeOffs.act(tx, w.maker, id, "post");
+  return id;
+}
+
 /** ยอดขาย + รับเช็คที่ Post แล้ว คืน id ของยอดขาย รับชำระ และเช็ค */
 export async function receivedCheque(
   tx: Tx,

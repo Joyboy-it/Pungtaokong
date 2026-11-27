@@ -5,8 +5,13 @@ export type AuctionErrorCode =
   | "INCOMPLETE"
   | "DATE_INVALID"
   | "DATE_FUTURE"
+  | "DATE_ORDER"
+  | "AMOUNT_INVALID"
   | "REASON_REQUIRED"
-  | "EVENT_LOCKED";
+  | "EVENT_LOCKED"
+  | "NOT_DRAFT"
+  | "NOT_POSTED"
+  | "HAS_ACTIVE_CHILDREN";
 
 export class AuctionError extends Error {
   constructor(

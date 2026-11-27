@@ -1,4 +1,9 @@
+import type { Status } from "@/modules/approval";
+
 export const PAGE_SIZE = 10;
+
+/** ครบกำหนดชำระเริ่มต้น = วันประมูล + 14 วัน (ค่าคงที่ ไม่มีหน้าตั้งค่า) */
+export const DEFAULT_DUE_DAYS = 14;
 
 /** ชนิดรายการ = recordType ของ approval = sourceType ของ reversals */
 export const SALE = "auction_sale";
@@ -7,6 +12,7 @@ export const CLEARING = "cheque_clearing";
 export const WRITE_OFF = "auction_write_off";
 
 export const ANONYMIZED_NAME = "ผู้ประมูลที่ลบข้อมูลแล้ว";
+export const UNKNOWN_NAME = "ไม่ทราบชื่อ";
 
 export type EventInput = { name: string; heldOn: string; place?: string; responsible?: string; note?: string };
 
@@ -29,6 +35,46 @@ export type EventSummary = {
   writtenOffTotal: string;
   outstanding: string;
   saleCount: number;
+};
+
+export type SaleKind = "sale" | "opening";
+export type SaleAction = "submit" | "review" | "approve" | "sendBack" | "reject" | "post";
+export type SaleItemInput = { description: string; price: string };
+export type SaleDraftPatch = { items?: SaleItemInput[]; dueOn?: string; note?: string };
+export type OpeningSaleInput = { bidderId: string; amount: string; asOf: string; dueOn: string; note?: string };
+
+export type SaleRow = {
+  id: string;
+  kind: SaleKind;
+  docNumber: string | null;
+  makerId: string;
+  makerName: string;
+  eventId: string | null;
+  eventName: string | null;
+  bidderId: string;
+  bidderCode: string;
+  bidderName: string;
+  dueOn: string;
+  total: string;
+  status: Status;
+  round: number;
+  createdAt: Date;
+  postedAt: Date | null;
+};
+
+export type SaleDetail = SaleRow & {
+  asOf: string | null;
+  /** วันที่ลงสมุดรายวัน: วันประมูล (ยอดขายปกติ) หรือวันยกมา */
+  occurredOn: string | null;
+  note: string | null;
+  items: { id: string; description: string; price: string }[];
+  history: { round: number; action: string; actorId: string; actorName: string; reason: string | null; at: Date }[];
+  journalEntryId: string | null;
+  paid: string;
+  writtenOff: string;
+  outstanding: string;
+  reversed: boolean;
+  reversal: { id: string; status: Status; reason: string; docNumber: string | null } | null;
 };
 
 export type BidderKind = "person" | "company";

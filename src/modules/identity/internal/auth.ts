@@ -1,7 +1,5 @@
-import { passkey } from "@better-auth/passkey";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { twoFactor } from "better-auth/plugins";
 import { prisma } from "@/lib/db";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { authAuditPlugin } from "./auth-audit";
@@ -9,11 +7,7 @@ import { authAuditPlugin } from "./auth-audit";
 const baseURL = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
 const appName = "Pungtaokong";
 
-/**
- * วิธีเข้าสู่ระบบ: passkey เป็นวิธีหลัก รหัสผ่าน + TOTP เป็นทางสำรอง
- * Better Auth ไม่บันทึกวิธียืนยันตัวตนไว้ใน session จึงบังคับ 2FA ของ approver/system_admin
- * ด้วยการกำหนดให้ต้องเปิด TOTP (`twoFactorEnabled`) ดู requireActor
- */
+/** วิธีเข้าสู่ระบบ: อีเมลและรหัสผ่าน */
 export const auth = betterAuth({
   appName,
   baseURL,
@@ -26,6 +20,5 @@ export const auth = betterAuth({
   advanced: {
     database: { generateId: () => crypto.randomUUID() },
   },
-  // authAuditPlugin ต้องอยู่ท้ายสุดเสมอ (ดูเหตุผลที่ auth-audit.ts)
-  plugins: [passkey({ rpID: new URL(baseURL).hostname, rpName: appName }), twoFactor({ issuer: appName }), authAuditPlugin],
+  plugins: [authAuditPlugin],
 });

@@ -1,8 +1,19 @@
 .shell {
   min-height: 100vh;
   font-size: var(--fs-body);
-  /* จอแคบ: เว้นที่ให้แถบเมนูล่าง */
-  padding-bottom: calc(72px + var(--space-xl));
+  display: flex;
+  flex-direction: column;
+  background-color: var(--shell-paper);
+  background-image: linear-gradient(var(--shell-wash), var(--shell-wash)), url("/backgrounds/app-shell.jpg");
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  /* เว้นที่ให้แถบล่างแบบลอย: สูง 72px + ระยะห่าง 12px + ช่องว่าง */
+  padding-bottom: calc(72px + 12px + var(--space-md));
+}
+
+.entry {
+  padding-bottom: 0;
 }
 
 .skip {
@@ -20,43 +31,89 @@
   top: var(--space-sm);
 }
 
-.brand {
-  padding: var(--space-sm) var(--space-md) 0;
+/* แถบบนและแถบล่างใสกว่าการ์ด เพื่อให้เห็นพื้นกระดาษเบลอผ่านกระจก */
+.topbar,
+.nav {
+  border: 1px solid rgb(255 255 255 / 0.55);
+  background: rgb(255 252 247 / 0.42);
+  box-shadow: 0 8px 24px rgb(80 60 30 / 0.08);
+  -webkit-backdrop-filter: blur(24px) saturate(1.35);
+  backdrop-filter: blur(24px) saturate(1.35);
 }
 
-.userName {
-  margin: 0;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-.tools {
+/* แถบบนยาวเต็มความกว้างจอ ติดขอบบน */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
   display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  padding: var(--space-md);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+  padding: var(--space-xs) var(--space-md);
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+
+.product {
+  margin: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-foreground);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.mark {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+
+.topTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-xs) var(--space-md);
+  margin-left: auto;
+}
+
+.brand:focus-visible {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 2px;
 }
 
 .main {
+  flex: 1;
+  width: 100%;
   padding: var(--space-md);
-  max-width: 960px;
 }
 
+/* มือถือ: แถบล่างลอยห่างขอบ 12px มุมโค้ง */
 .nav {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
   z-index: 50;
-  background: var(--color-card);
-  border-top: 2px solid var(--color-divider);
+  padding: 4px;
+  border-radius: 28px;
+}
+
+.entry .nav {
+  display: none;
 }
 
 .navList {
   display: flex;
-  gap: var(--space-sm);
+  gap: var(--space-xs);
   margin: 0;
-  padding: 0 var(--space-sm);
+  padding: 0;
   list-style: none;
 }
 
@@ -65,83 +122,124 @@
   min-width: 0;
 }
 
+.groupLabel {
+  display: none;
+}
+
 .navLink {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  /* แถบล่าง: สูงอย่างน้อย 72px (MASTER.md) */
+  width: 100%;
   min-height: 72px;
   padding: var(--space-xs);
-  color: var(--color-primary);
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: var(--color-foreground);
+  font: inherit;
   font-size: var(--fs-small);
   font-weight: 600;
   text-align: center;
   text-decoration: none;
+  cursor: pointer;
+}
+
+/* สีไอคอนแต่ละเมนู ทุกสีมีคอนทราสต์ >= 3:1 บนกระจก (ตาราง MASTER.md) */
+.navLink svg {
+  color: var(--color-muted-foreground);
+}
+
+.navLink[data-icon="home"] svg,
+.navLink[data-icon="expenses"] svg {
+  color: var(--tile-blue-to);
+}
+
+.navLink[data-icon="treasury"] svg {
+  color: var(--tile-green-to);
+}
+
+.navLink[data-icon="queue"] svg {
+  color: var(--tile-amber-to);
+}
+
+.navLink[data-icon="users"] svg,
+.navLink[data-icon="settings"] svg {
+  color: var(--tile-violet-to);
+}
+
+.navLink[data-icon="account"] svg {
+  color: var(--tile-rose-to);
+}
+
+.navLink:hover {
+  background: #ede9fe;
+}
+
+.navLink:focus-visible {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 2px;
 }
 
 .navLink[aria-current="page"] {
-  background: var(--color-muted);
-  box-shadow: inset 0 4px 0 var(--color-accent);
+  background: var(--tile-blue-to);
+  color: #fff;
+}
+
+.navLink[aria-current="page"] svg {
+  color: #fff;
 }
 
 @media (min-width: 1024px) {
-  .shell {
-    display: grid;
-    grid-template-columns: 280px 1fr;
-    grid-template-rows: auto auto 1fr;
-    grid-template-areas:
-      "brand main"
-      "nav main"
-      "tools main";
-    padding-bottom: 0;
+  .shell,
+  .entry {
+    padding: 0 0 24px;
+    background-attachment: fixed;
   }
 
-  .brand {
-    grid-area: brand;
-    padding-top: var(--space-md);
-    background: var(--color-card);
-    border-right: 2px solid var(--color-divider);
+  .topbar {
+    padding: 8px 24px;
   }
 
+  /* บนคอมเข้างานจากการ์ดที่หน้าแรก แถบเมนูด้านข้างไม่แสดง แถบล่างยังอยู่บนมือถือ */
   .nav {
-    grid-area: nav;
-    position: static;
-    border-top: 0;
-    border-right: 2px solid var(--color-divider);
-  }
-
-  .navList {
-    flex-direction: column;
-    gap: var(--space-sm);
-    padding: var(--space-md);
-  }
-
-  .navLink {
-    /* แถบข้าง: สูงอย่างน้อย 64px (MASTER.md) */
-    min-height: 64px;
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: var(--space-sm);
-    padding: 0 var(--space-md);
-    font-size: var(--fs-body);
-    text-align: left;
-    border-radius: var(--radius-control);
-  }
-
-  .navLink[aria-current="page"] {
-    box-shadow: inset 4px 0 0 var(--color-accent);
-  }
-
-  .tools {
-    grid-area: tools;
-    background: var(--color-card);
-    border-right: 2px solid var(--color-divider);
+    display: none;
   }
 
   .main {
-    grid-area: main;
-    padding: var(--space-lg);
+    width: min(1080px, 100%);
+    margin: 0 auto;
+    padding: 24px;
+  }
+
+  .home .main {
+    width: min(1320px, 100%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .navLink {
+    transition: background-color 150ms ease;
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .topbar,
+  .nav {
+    background: #fff;
+  }
+}
+
+@media (forced-colors: active) {
+  .topbar,
+  .nav {
+    border: 1px solid CanvasText;
+  }
+
+  .navLink[aria-current="page"] {
+    text-decoration: underline;
+    font-weight: 700;
   }
 }

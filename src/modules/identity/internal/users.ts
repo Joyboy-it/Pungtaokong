@@ -18,7 +18,6 @@ export type UserSummary = {
   name: string;
   email: string;
   roles: { role: Role; approverTier: number | null }[];
-  twoFactorEnabled: boolean;
   createdAt: Date;
 };
 
@@ -105,7 +104,6 @@ export async function listUsers(tx: Tx, by: Actor): Promise<UserSummary[]> {
     name: user.name,
     email: user.email,
     roles: user.roles.map((r) => ({ role: r.role as Role, approverTier: r.approverTier })),
-    twoFactorEnabled: user.twoFactorEnabled === true,
     createdAt: user.createdAt,
   }));
 }

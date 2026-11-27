@@ -5,19 +5,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   signInEmail: vi.fn(),
-  signInPasskey: vi.fn(),
-  verifyTotp: vi.fn(),
-  verifyBackupCode: vi.fn(),
   push: vi.fn(),
 }));
 
 vi.mock("@/lib/auth-client", () => ({
   authClient: {
-    signIn: { email: mocks.signInEmail, passkey: mocks.signInPasskey },
-    twoFactor: { verifyTotp: mocks.verifyTotp, verifyBackupCode: mocks.verifyBackupCode },
+    signIn: { email: mocks.signInEmail },
   },
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push, refresh: vi.fn() }) }));
+vi.mock("@/app/(app)/app/actions", () => ({
+  setLanguageAction: vi.fn(async () => ({ ok: true })),
+}));
+vi.mock("@/i18n/actions", () => ({
+  syncLanguageCookieAction: vi.fn(async () => {}),
+  setPublicLanguageAction: vi.fn(async () => ({ ok: true })),
+}));
 
 import { LoginForm } from "@/app/(public)/login/LoginForm";
 
@@ -55,18 +58,6 @@ describe("LoginForm", () => {
     expect(wrongPassword).toContain("อีเมลหรือรหัสผ่านไม่ถูกต้อง กรุณาลองอีกครั้ง");
   });
 
-  it("shows a one-time-code numeric field when a TOTP challenge is returned", async () => {
-    const user = userEvent.setup();
-    mocks.signInEmail.mockResolvedValueOnce({ data: { twoFactorRedirect: true }, error: null });
-    render(<LoginForm />);
-    await fillAndSubmit(user);
-
-    const field = await screen.findByLabelText("รหัส 6 หลักจากแอปยืนยันตัวตน");
-    expect(field.getAttribute("autocomplete")).toBe("one-time-code");
-    expect(field.getAttribute("inputmode")).toBe("numeric");
-    expect(screen.getByRole("button", { name: "ยืนยันรหัส" })).toBeTruthy();
-  });
-
   it("disables the button while submitting and ignores a second click", async () => {
     const user = userEvent.setup();
     mocks.signInEmail.mockImplementation(never);
@@ -80,84 +71,11 @@ describe("LoginForm", () => {
     expect(mocks.signInEmail).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the typed email and shows the invalid code message under the field", async () => {
-    const user = userEvent.setup();
-    mocks.signInEmail.mockResolvedValueOnce({ data: { twoFactorRedirect: true }, error: null });
-    mocks.verifyTotp.mockResolvedValueOnce({ data: null, error: { status: 401, message: "Invalid code" } });
+  it("has no fingerprint or face sign-in", () => {
     render(<LoginForm />);
-    await fillAndSubmit(user, "keep@b.co");
-
-    await user.type(await screen.findByLabelText("รหัส 6 หลักจากแอปยืนยันตัวตน"), "123456");
-    await user.click(screen.getByRole("button", { name: "ยืนยันรหัส" }));
-
-    const field = screen.getByLabelText("รหัส 6 หลักจากแอปยืนยันตัวตน");
-    await waitFor(() => expect(field.getAttribute("aria-invalid")).toBe("true"));
-    const errorId = field.getAttribute("aria-describedby")?.split(" ")[0] ?? "";
-    expect(document.getElementById(errorId)?.textContent).toMatch(/รหัส 6 หลักไม่ถูกต้องหรือหมดอายุ/);
-    expect(screen.getByText(/keep@b\.co/)).toBeTruthy();
-    expect(mocks.push).not.toHaveBeenCalled();
-  });
-
-  it("lets a user whose phone is lost sign in with a backup code instead", async () => {
-    const user = userEvent.setup();
-    mocks.signInEmail.mockResolvedValueOnce({ data: { twoFactorRedirect: true }, error: null });
-    mocks.verifyBackupCode.mockResolvedValueOnce({ data: {}, error: null });
-    render(<LoginForm />);
-    await fillAndSubmit(user);
-
-    await user.click(await screen.findByRole("button", { name: /ใช้รหัสสำรองแทน/ }));
-    const field = screen.getByLabelText("รหัสสำรอง") as HTMLInputElement;
-    expect(field.getAttribute("maxlength")).toBeNull();
-    await user.type(field, "abcde-12345");
-    await user.click(screen.getByRole("button", { name: "ยืนยันรหัส" }));
-
-    await waitFor(() => expect(mocks.verifyBackupCode).toHaveBeenCalledWith({ code: "abcde-12345" }));
-    expect(mocks.verifyTotp).not.toHaveBeenCalled();
-    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/app"));
-  });
-
-  it("a wrong backup code shows the backup-specific message and the user can go back to the app code", async () => {
-    const user = userEvent.setup();
-    mocks.signInEmail.mockResolvedValueOnce({ data: { twoFactorRedirect: true }, error: null });
-    mocks.verifyBackupCode.mockResolvedValueOnce({ data: null, error: { status: 401 } });
-    render(<LoginForm />);
-    await fillAndSubmit(user);
-    await user.click(await screen.findByRole("button", { name: /ใช้รหัสสำรองแทน/ }));
-    await user.type(screen.getByLabelText("รหัสสำรอง"), "wrong-code");
-    await user.click(screen.getByRole("button", { name: "ยืนยันรหัส" }));
-
-    const field = screen.getByLabelText("รหัสสำรอง");
-    await waitFor(() => expect(field.getAttribute("aria-invalid")).toBe("true"));
-    expect(document.body.textContent).toContain("รหัสสำรองไม่ถูกต้องหรือเคยใช้ไปแล้ว");
-
-    await user.click(screen.getByRole("button", { name: "ใช้รหัสจากแอปแทน" }));
-    expect(screen.getByLabelText("รหัส 6 หลักจากแอปยืนยันตัวตน")).toBeTruthy();
-  });
-
-  it("moves focus to the code field after a wrong code", async () => {
-    const user = userEvent.setup();
-    mocks.signInEmail.mockResolvedValueOnce({ data: { twoFactorRedirect: true }, error: null });
-    mocks.verifyTotp.mockResolvedValueOnce({ data: null, error: { status: 401 } });
-    render(<LoginForm />);
-    await fillAndSubmit(user);
-    await user.type(await screen.findByLabelText("รหัส 6 หลักจากแอปยืนยันตัวตน"), "000000");
-    await user.click(screen.getByRole("button", { name: "ยืนยันรหัส" }));
-    await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByLabelText("รหัส 6 หลักจากแอปยืนยันตัวตน")),
-    );
-  });
-
-  it("shows the passkey message on failure and leaves the password option visible", async () => {
-    const user = userEvent.setup();
-    mocks.signInPasskey.mockResolvedValueOnce({ data: null, error: { status: 400, code: "AUTH_CANCELLED" } });
-    render(<LoginForm />);
-    await user.click(screen.getByRole("button", { name: "เข้าสู่ระบบด้วยลายนิ้วมือหรือใบหน้า" }));
-
-    expect((await screen.findByRole("alert")).textContent).toContain("เข้าสู่ระบบด้วยลายนิ้วมือหรือใบหน้าไม่สำเร็จ");
+    expect(screen.queryByRole("button", { name: /ลายนิ้วมือหรือใบหน้า/ })).toBeNull();
     expect(screen.getByLabelText("อีเมล")).toBeTruthy();
     expect(screen.getByLabelText("รหัสผ่าน")).toBeTruthy();
-    const passkeyButton = screen.getByRole("button", { name: "เข้าสู่ระบบด้วยลายนิ้วมือหรือใบหน้า" });
-    expect((passkeyButton as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("the show password button toggles the input type and has a text label", async () => {

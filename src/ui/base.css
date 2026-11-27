@@ -6,6 +6,14 @@
 @import "@fontsource/noto-sans-thai/latin-600.css";
 @import "@fontsource/noto-sans-thai/thai-700.css";
 @import "@fontsource/noto-sans-thai/latin-700.css";
+@import "@fontsource/noto-sans-tc/chinese-traditional-400.css";
+@import "@fontsource/noto-sans-tc/latin-400.css";
+@import "@fontsource/noto-sans-tc/chinese-traditional-500.css";
+@import "@fontsource/noto-sans-tc/latin-500.css";
+@import "@fontsource/noto-sans-tc/chinese-traditional-600.css";
+@import "@fontsource/noto-sans-tc/latin-600.css";
+@import "@fontsource/noto-sans-tc/chinese-traditional-700.css";
+@import "@fontsource/noto-sans-tc/latin-700.css";
 
 *,
 *::before,
@@ -20,6 +28,10 @@ body {
   font-family: "Noto Sans Thai", system-ui, sans-serif;
   font-size: var(--fs-body);
   line-height: var(--line-height);
+}
+
+html[lang="zh-Hant"] body {
+  font-family: "Noto Sans TC", "Noto Sans Thai", system-ui, sans-serif;
 }
 
 h1,

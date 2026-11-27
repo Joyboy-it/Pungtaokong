@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { can, requiresTwoFactor } from "@/modules/identity";
+import { can } from "@/modules/identity";
 import type { Actor, Permission, Role } from "@/modules/identity";
 
 const ALL_PERMISSIONS: Permission[] = [
@@ -67,17 +67,3 @@ describe("can", () => {
   });
 });
 
-describe("requiresTwoFactor", () => {
-  it("is true for approver and system_admin", () => {
-    expect(requiresTwoFactor(["approver"])).toBe(true);
-    expect(requiresTwoFactor(["system_admin"])).toBe(true);
-    expect(requiresTwoFactor(["maker", "approver"])).toBe(true);
-  });
-
-  it("is false for the other roles", () => {
-    for (const role of ["maker", "checker", "board", "finance_admin"] as Role[]) {
-      expect(requiresTwoFactor([role])).toBe(false);
-    }
-    expect(requiresTwoFactor([])).toBe(false);
-  });
-});

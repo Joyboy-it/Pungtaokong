@@ -247,20 +247,16 @@ describe("requireActor", () => {
     expect(actor).toEqual({ id: userId, roles: ["maker"] });
   });
 
-  it("requires 2FA for approver and system_admin (TWO_FACTOR_REQUIRED)", async () => {
+  it("returns the actor for an approver and a system admin without a second factor", async () => {
     const approverId = await createUser();
     await giveRoles(approverId, [{ role: "approver", approverTier: 1 }]);
-    const approverHeaders = await signIn(approverId);
-    await expectCode(requireActor(approverHeaders), "TWO_FACTOR_REQUIRED");
+    const approver = await requireActor(await signIn(approverId));
+    expect(approver).toEqual({ id: approverId, roles: ["approver"], approverTier: 1 });
 
     const adminId = await createUser();
     await giveRoles(adminId, [{ role: "system_admin" }]);
-    await expectCode(requireActor(await signIn(adminId)), "TWO_FACTOR_REQUIRED");
-
-    // เปิด TOTP แล้ว (หลังเข้าสู่ระบบ เพื่อให้มี session) จึงผ่าน
-    await prisma.user.update({ where: { id: approverId }, data: { twoFactorEnabled: true } });
-    const actor = await requireActor(approverHeaders);
-    expect(actor).toEqual({ id: approverId, roles: ["approver"], approverTier: 1 });
+    const admin = await requireActor(await signIn(adminId));
+    expect(admin).toEqual({ id: adminId, roles: ["system_admin"] });
   });
 });
 
@@ -269,7 +265,7 @@ describe("requireSession", () => {
     await expectCode(requireSession(new Headers()), "UNAUTHENTICATED");
   });
 
-  it("returns the actor and twoFactorEnabled for an approver without TOTP while requireActor still refuses", async () => {
+  it("returns the actor for an approver and requireActor accepts the same session", async () => {
     const approverId = await createUser();
     await prisma.userRole.create({ data: { userId: approverId, role: "approver", approverTier: 1 } });
     const user = await prisma.user.findUniqueOrThrow({ where: { id: approverId } });
@@ -289,8 +285,7 @@ describe("requireSession", () => {
       actor: { id: approverId, roles: ["approver"], approverTier: 1 },
       name: user.name,
       email: user.email,
-      twoFactorEnabled: false,
     });
-    await expectCode(requireActor(cookies), "TWO_FACTOR_REQUIRED");
+    expect(await requireActor(cookies)).toEqual(session.actor);
   });
 });

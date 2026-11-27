@@ -9,9 +9,11 @@ type Props = InputHTMLAttributes<HTMLInputElement> & {
   helper?: string;
   /** ข้อความผิดพลาดที่บอกวิธีแก้ ภาษาไทยทั่วไป */
   error?: string;
+  /** บนคอมซ่อนป้ายและคำอธิบายเมื่อมีหัวคอลัมน์แล้ว ป้ายยังอยู่ให้อุปกรณ์อ่านจอ */
+  compact?: boolean;
 };
 
-export function TextField({ label, helper, error, id, ...rest }: Props) {
+export function TextField({ label, helper, error, id, compact = false, ...rest }: Props) {
   const generated = useId();
   const inputId = id ?? generated;
   const helperId = `${inputId}-helper`;
@@ -19,7 +21,7 @@ export function TextField({ label, helper, error, id, ...rest }: Props) {
   const describedBy = [error ? errorId : null, helper ? helperId : null].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className={styles.field}>
+    <div className={[styles.field, compact ? styles.compact : null].filter(Boolean).join(" ")}>
       <label htmlFor={inputId} className={styles.label}>
         {label}
       </label>

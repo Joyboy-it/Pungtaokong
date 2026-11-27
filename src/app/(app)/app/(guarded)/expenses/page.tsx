@@ -76,6 +76,13 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         </p>
       ) : (
         <div className={styles.list}>
+          <div className={styles.tableHead} aria-hidden="true">
+            <span>วันที่</span>
+            <span>ผู้รับเงิน</span>
+            <span>ยอด</span>
+            <span>สถานะ</span>
+            <span />
+          </div>
           {rows.map((row) => {
             const own = row.makerId === actor.id;
             const editing = row.status === "draft" && own;

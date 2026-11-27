@@ -55,13 +55,6 @@
   font-weight: 600;
 }
 
-.totp {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  font-size: var(--fs-small);
-}
-
 .roleCards {
   display: flex;
   flex-direction: column;

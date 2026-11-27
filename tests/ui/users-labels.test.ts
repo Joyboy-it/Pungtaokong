@@ -5,7 +5,6 @@ import type { IdentityErrorCode, Role } from "@/modules/identity";
 // ถ้ามี code หรือ role ใหม่ในโมดูล identity ที่ยังไม่อยู่ในรายการนี้ คอมไพเลอร์จะแจ้งตรงนี้
 const ERROR_CODES = {
   UNAUTHENTICATED: true,
-  TWO_FACTOR_REQUIRED: true,
   FORBIDDEN: true,
   SELF_GRANT: true,
   TIER_REQUIRED: true,
@@ -18,6 +17,7 @@ const ERROR_CODES = {
   ALREADY_BOOTSTRAPPED: true,
   LAST_ADMIN: true,
   INVALID_TEXT_SIZE: true,
+  INVALID_LANGUAGE: true,
 } satisfies Record<IdentityErrorCode, true>;
 
 const ROLE_KEYS = {

@@ -103,7 +103,6 @@ model User {
   updatedAt        DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   sessions         Session[]
   authAccounts     AuthAccount[]
-  passkeys         Passkey[]
   twoFactors       TwoFactor[]
   roles            UserRole[]
   preference       UserPreference?
@@ -159,24 +158,6 @@ model Verification {
   @@map("verifications")
 }
 
-model Passkey {
-  id           String    @id @default(uuid()) @db.Uuid
-  userId       String    @map("user_id") @db.Uuid
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name         String?
-  publicKey    String    @map("public_key")
-  credentialID String    @unique @map("credential_id")
-  counter      Int
-  deviceType   String    @map("device_type")
-  backedUp     Boolean   @map("backed_up")
-  transports   String?
-  aaguid       String?
-  createdAt    DateTime? @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  @@index([userId])
-  @@map("passkeys")
-}
-
 model TwoFactor {
   id                      String    @id @default(uuid()) @db.Uuid
   userId                  String    @map("user_id") @db.Uuid
@@ -209,6 +190,7 @@ model UserPreference {
   userId    String   @id @map("user_id") @db.Uuid
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   textSize  String   @default("normal") @map("text_size")
+  language  String   @default("th") @map("language")
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("user_preferences")

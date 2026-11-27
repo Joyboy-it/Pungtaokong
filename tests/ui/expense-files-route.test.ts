@@ -68,11 +68,6 @@ describe("POST /app/expenses/[id]/files", () => {
     expect(state.withTransaction).not.toHaveBeenCalled();
   });
 
-  it("an actor who still owes 2FA is 403", async () => {
-    state.requireActor.mockRejectedValue(new IdentityError("TWO_FACTOR_REQUIRED", "2FA required"));
-    expect((await POST(upload(ID, { name: "a.pdf", bytes: pdf() }), ctx(ID))).status).toBe(403);
-  });
-
   it("a role that can neither draft nor post is 403 before the body is read", async () => {
     state.requireActor.mockResolvedValue(checker());
     const request = upload(ID, { name: "a.pdf", bytes: pdf() });

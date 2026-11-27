@@ -1,6 +1,5 @@
 export type IdentityErrorCode =
   | "UNAUTHENTICATED"
-  | "TWO_FACTOR_REQUIRED"
   | "FORBIDDEN"
   | "SELF_GRANT"
   | "TIER_REQUIRED"
@@ -12,7 +11,8 @@ export type IdentityErrorCode =
   | "INVALID_EMAIL"
   | "ALREADY_BOOTSTRAPPED"
   | "LAST_ADMIN"
-  | "INVALID_TEXT_SIZE";
+  | "INVALID_TEXT_SIZE"
+  | "INVALID_LANGUAGE";
 
 export class IdentityError extends Error {
   constructor(

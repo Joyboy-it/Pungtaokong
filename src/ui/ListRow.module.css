@@ -76,3 +76,40 @@
     width: 100%;
   }
 }
+
+@media (min-width: 1024px) {
+  .row {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr) 9rem auto 28px;
+    align-items: center;
+    min-height: 40px;
+    border-radius: 0;
+    border-inline: 0;
+    border-top: 0;
+  }
+
+  .main {
+    display: contents;
+  }
+
+  .subtitle {
+    grid-column: 1;
+  }
+
+  .title {
+    grid-column: 2;
+  }
+
+  .amount {
+    grid-column: 3;
+  }
+
+  .meta {
+    grid-column: 4;
+    margin-top: 0;
+  }
+
+  .chevron {
+    grid-column: 5;
+  }
+}

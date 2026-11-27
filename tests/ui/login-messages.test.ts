@@ -8,7 +8,7 @@ describe("errorKind", () => {
 
   it("maps a missing status or a server error to network", () => {
     expect(errorKind({}, "invalid_credentials")).toBe("network");
-    expect(errorKind(null, "invalid_code")).toBe("network");
+    expect(errorKind(null, "invalid_credentials")).toBe("network");
     expect(errorKind({ status: 0 }, "invalid_credentials")).toBe("network");
     expect(errorKind({ status: 500 }, "invalid_credentials")).toBe("network");
   });
@@ -17,7 +17,7 @@ describe("errorKind", () => {
     for (const status of [400, 401, 403, 404, 422]) {
       expect(errorKind({ status }, "invalid_credentials")).toBe("invalid_credentials");
     }
-    expect(errorKind({ status: 401 }, "invalid_code")).toBe("invalid_code");
+    expect(errorKind({ status: 401 }, "invalid_credentials")).toBe("invalid_credentials");
   });
 });
 
@@ -27,7 +27,7 @@ describe("loginMessage", () => {
   });
 
   it("never mentions whether an email exists", () => {
-    for (const kind of ["invalid_credentials", "invalid_code", "invalid_backup_code", "locked", "passkey_failed", "network"] as const) {
+    for (const kind of ["invalid_credentials", "locked", "network"] as const) {
       expect(loginMessage(kind)).not.toMatch(/ไม่พบ|ไม่มีอีเมล|ไม่มีบัญชี|ไม่มีผู้ใช้/);
     }
   });

@@ -2,21 +2,23 @@
 
 import { Type } from "lucide-react";
 import { useRef, useState } from "react";
+import { translate, type MessageKey } from "@/i18n";
+import { useLanguage } from "@/i18n/context";
 import type { TextSize } from "@/modules/identity";
 import { Banner } from "@/ui/Banner";
-import { Button } from "@/ui/Button";
 import { setTextSizeAction } from "./actions";
 import styles from "./TextSizeControl.module.css";
 
-const OPTIONS: { size: TextSize; label: string }[] = [
-  { size: "normal", label: "ปกติ" },
-  { size: "large", label: "ใหญ่" },
-  { size: "xlarge", label: "ใหญ่มาก" },
+const OPTIONS: { size: TextSize; label: MessageKey }[] = [
+  { size: "normal", label: "textSize.normal" },
+  { size: "large", label: "textSize.large" },
+  { size: "xlarge", label: "textSize.xlarge" },
 ];
 
-/** ปุ่มเลือกขนาดตัวอักษร เปลี่ยนทันทีบนหน้าจอ แล้วบันทึกไว้กับบัญชี */
+/** แถบเลือกขนาดตัวอักษรแถวเดียว เปลี่ยนทันทีบนหน้าจอ แล้วบันทึกไว้กับบัญชี */
 export function TextSizeControl({ size, onChange }: { size: TextSize; onChange: (size: TextSize) => void }) {
   const [error, setError] = useState<string | null>(null);
+  const language = useLanguage();
   const busy = useRef(false);
 
   async function choose(next: TextSize) {
@@ -33,7 +35,7 @@ export function TextSizeControl({ size, onChange }: { size: TextSize; onChange: 
       }
     } catch {
       onChange(previous);
-      setError("บันทึกขนาดตัวอักษรไม่สำเร็จ กรุณาลองอีกครั้ง");
+      setError(translate(language, "textSize.saveFailed"));
     } finally {
       busy.current = false;
     }
@@ -41,21 +43,24 @@ export function TextSizeControl({ size, onChange }: { size: TextSize; onChange: 
 
   return (
     <div role="group" aria-labelledby="text-size-label" className={styles.group}>
-      <p id="text-size-label" className={styles.label}>
-        ขนาดตัวอักษร
-      </p>
-      <div className={styles.options}>
-        {OPTIONS.map((option) => (
-          <Button
-            key={option.size}
-            icon={Type}
-            variant={option.size === size ? "primary" : "secondary"}
-            aria-pressed={option.size === size}
-            onClick={() => choose(option.size)}
-          >
-            {option.label}
-          </Button>
-        ))}
+      <div className={styles.bar}>
+        <span id="text-size-label" className={styles.label}>
+          <Type size={20} strokeWidth={2} aria-hidden="true" />
+          {translate(language, "textSize.label")}
+        </span>
+        <div className={styles.options}>
+          {OPTIONS.map((option) => (
+            <button
+              key={option.size}
+              type="button"
+              className={styles.option}
+              aria-pressed={option.size === size}
+              onClick={() => choose(option.size)}
+            >
+              {translate(language, option.label)}
+            </button>
+          ))}
+        </div>
       </div>
       {error ? <Banner tone="error">{error}</Banner> : null}
     </div>

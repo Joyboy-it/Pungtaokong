@@ -1,4 +1,4 @@
-import { ChevronRight, ShieldCheck, ShieldOff, UserPlus } from "lucide-react";
+import { ChevronRight, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { withTransaction } from "@/lib/db";
 import { can, listUsers } from "@/modules/identity";
@@ -40,14 +40,6 @@ export default async function UsersPage() {
                       </span>
                     ))
                   )}
-                </span>
-                <span className={styles.totp}>
-                  {user.twoFactorEnabled ? (
-                    <ShieldCheck size={24} aria-hidden="true" />
-                  ) : (
-                    <ShieldOff size={24} aria-hidden="true" />
-                  )}
-                  {user.twoFactorEnabled ? "เปิดการยืนยันตัวตนสองชั้นแล้ว" : "ยังไม่เปิดการยืนยันตัวตนสองชั้น"}
                 </span>
               </span>
               <ChevronRight size={28} aria-hidden="true" />

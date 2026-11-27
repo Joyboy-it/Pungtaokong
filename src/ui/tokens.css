@@ -15,11 +15,12 @@
   --color-warning: #92400e;
   --color-ring: #1e293b;
 
-  /* ขนาดตัวอักษรอ้างฐาน 20px (= 1.25rem เมื่อรากเป็น 16px) คูณด้วยตัวปรับขนาดที่ผู้ใช้เลือก */
+  /* ปกติ = 18px บนมือถือ คูณด้วยตัวปรับขนาดที่ผู้ใช้เลือก คอมปรับใน media query ด้านล่าง */
   --text-scale: 1;
   --line-height: 1.7;
 
-  --control-height: 56px;
+  --control-height: 48px;
+  --button-height: 56px;
   --tap-min: 48px;
   --radius-control: 12px;
   --radius-card: 16px;
@@ -30,17 +31,59 @@
   --space-lg: 32px;
   --space-xl: 48px;
   --space-2xl: 64px;
+
+  /* กระจกบนพื้นกระดาษอ่อน (ใช้ในโครงหลังบ้าน) ความชัดคำนวณแล้วใน MASTER.md */
+  --shell-wash: rgb(255 252 247 / 0.35);
+  --shell-paper: #f3efe6;
+  --glass-bg: rgb(255 255 255 / 0.85);
+  --glass-border: rgb(255 255 255 / 0.7);
+  --glass-blur: 16px;
+  --glass-shadow: 0 8px 32px rgb(76 29 149 / 0.12);
+  --radius-glass: 24px;
+
+  /* ไทล์สี: ปลายอ่อน / ปลายเข้ม ไอคอนขาวบนทั้งสองปลายผ่าน 3:1 */
+  --tile-blue-from: #3b82f6;
+  --tile-blue-to: #1d4ed8;
+  --tile-green-from: #16a34a;
+  --tile-green-to: #166534;
+  --tile-amber-from: #d97706;
+  --tile-amber-to: #92400e;
+  --tile-violet-from: #8b5cf6;
+  --tile-violet-to: #6d28d9;
+  --tile-rose-from: #e11d48;
+  --tile-rose-to: #9f1239;
 }
 
 /* ขนาดตัวอักษร: คำนวณใหม่ที่ทุกองค์ประกอบที่มี data-text-scale (ผู้ใช้เลือกปกติ/ใหญ่/ใหญ่มาก) */
 :root,
 [data-text-scale] {
-  --fs-body: calc(1.25rem * var(--text-scale));
-  --fs-small: calc(1.125rem * var(--text-scale));
-  --fs-h3: calc(1.5625rem * var(--text-scale));
-  --fs-h2: calc(1.875rem * var(--text-scale));
-  --fs-h1: calc(2.1875rem * var(--text-scale));
-  --fs-money: calc(2.5rem * var(--text-scale));
+  --fs-body: calc(1.125rem * var(--text-scale));
+  --fs-small: calc(1rem * var(--text-scale));
+  --fs-h3: calc(1.25rem * var(--text-scale));
+  --fs-h2: calc(1.5rem * var(--text-scale));
+  --fs-h1: calc(1.75rem * var(--text-scale));
+  --fs-money: calc(2rem * var(--text-scale));
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --control-height: 40px;
+    --button-height: 40px;
+    --radius-control: 8px;
+    --radius-card: 12px;
+    --space-md: 16px;
+    --space-lg: 24px;
+  }
+
+  :root,
+  [data-text-scale] {
+    --fs-body: calc(1rem * var(--text-scale));
+    --fs-small: calc(1rem * var(--text-scale));
+    --fs-h3: calc(1.125rem * var(--text-scale));
+    --fs-h2: calc(1.375rem * var(--text-scale));
+    --fs-h1: calc(1.625rem * var(--text-scale));
+    --fs-money: calc(1.75rem * var(--text-scale));
+  }
 }
 
 [data-text-scale="normal"] {

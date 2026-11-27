@@ -43,16 +43,13 @@ function ctx(over: {
   newSession?: ReturnType<typeof sessionOf> | null;
   session?: ReturnType<typeof sessionOf> | null;
   returned?: unknown;
-  cookie?: string;
 }): AuthHookContext {
   return {
     path: over.path,
-    headers: new Headers(over.cookie ? { cookie: over.cookie } : {}),
     context: {
       returned: over.returned ?? { status: true },
       newSession: over.newSession ?? null,
       session: over.session ?? null,
-      createAuthCookie: (name: string) => ({ name: `better-auth.${name}` }),
     },
   };
 }
@@ -63,10 +60,11 @@ beforeEach(() => {
 });
 
 describe("auth wiring", () => {
-  it("runs the audit hook after every other plugin, so a pending two-factor challenge has already cleared newSession", () => {
+  it("registers the audit plugin and does not register two-factor", () => {
     const ids = (auth.options.plugins ?? []).map((p) => p.id);
-    expect(ids).toContain("two-factor");
-    expect(ids.at(-1)).toBe("audit-account-events");
+    expect(ids).toContain("audit-account-events");
+    expect(ids).not.toContain("two-factor");
+    expect(ids).not.toContain("passkey");
   });
 });
 
@@ -79,18 +77,6 @@ describe("handleAuthAudit", () => {
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ action: "sign_in", actorId: USER, ip: "203.0.113.9", userAgent: "hook-agent" });
       expect(rows[0].after).toEqual({ method: "password" });
-    });
-  });
-
-  it("tells totp sign-in from totp setup by the two-factor challenge cookie", async () => {
-    await withRollback(async (tx) => {
-      state.withTransaction.mockImplementation(async (fn: (t: Tx) => unknown) => fn(tx));
-      await handleAuthAudit(
-        ctx({ path: "/two-factor/verify-totp", newSession: sessionOf(USER), cookie: "a=1; better-auth.two_factor=abc; b=2" }),
-      );
-      await handleAuthAudit(ctx({ path: "/two-factor/verify-totp", newSession: sessionOf(USER), cookie: "better-auth.session_token=xyz" }));
-      const rows = await listAudit(tx, { entityType: "user", entityId: USER });
-      expect(rows.map((r) => r.action).sort()).toEqual(["sign_in", "two_factor_enable"]);
     });
   });
 

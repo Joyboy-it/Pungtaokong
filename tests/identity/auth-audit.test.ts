@@ -14,7 +14,6 @@ const USER = randomUUID();
 function info(over: Partial<AuthRequestInfo> & { path: string }): AuthRequestInfo {
   return {
     userId: USER,
-    pendingTwoFactor: false,
     succeeded: true,
     newSession: false,
     ip: "203.0.113.7",
@@ -25,20 +24,7 @@ function info(over: Partial<AuthRequestInfo> & { path: string }): AuthRequestInf
 
 const CASES: { name: string; input: AuthRequestInfo; action: string; after?: unknown }[] = [
   { name: "password sign-in", input: info({ path: "/sign-in/email", newSession: true }), action: "sign_in", after: { method: "password" } },
-  { name: "passkey sign-in", input: info({ path: "/passkey/verify-authentication", newSession: true }), action: "sign_in", after: { method: "passkey" } },
-  {
-    name: "totp sign-in",
-    input: info({ path: "/two-factor/verify-totp", pendingTwoFactor: true, newSession: true }),
-    action: "sign_in",
-    after: { method: "totp" },
-  },
-  { name: "totp setup confirmed", input: info({ path: "/two-factor/verify-totp", newSession: true }), action: "two_factor_enable" },
-  { name: "backup code sign-in", input: info({ path: "/two-factor/verify-backup-code", pendingTwoFactor: true, newSession: true }), action: "sign_in", after: { method: "backup_code" } },
   { name: "password change", input: info({ path: "/change-password" }), action: "change_password" },
-  { name: "totp disabled", input: info({ path: "/two-factor/disable" }), action: "two_factor_disable" },
-  { name: "backup codes regenerated", input: info({ path: "/two-factor/generate-backup-codes" }), action: "backup_codes_regenerate" },
-  { name: "passkey added", input: info({ path: "/passkey/verify-registration" }), action: "passkey_add" },
-  { name: "passkey removed", input: info({ path: "/passkey/delete-passkey" }), action: "passkey_remove" },
 ];
 
 describe("describeAuthEvent", () => {
@@ -56,12 +42,8 @@ describe("describeAuthEvent", () => {
     });
   }
 
-  it("ignores password sign-in that is still waiting for the second factor", () => {
+  it("ignores a password sign-in that did not create a session", () => {
     expect(describeAuthEvent(info({ path: "/sign-in/email", newSession: false }))).toBeNull();
-  });
-
-  it("ignores a repeated totp verification that created no session", () => {
-    expect(describeAuthEvent(info({ path: "/two-factor/verify-totp", newSession: false }))).toBeNull();
   });
 
   it("ignores failed requests on every known path", () => {
@@ -77,7 +59,7 @@ describe("describeAuthEvent", () => {
   });
 
   it("ignores paths that are not audited", () => {
-    for (const path of ["/sign-out", "/get-session", "/passkey/list-user-passkeys", "/two-factor/enable"]) {
+    for (const path of ["/sign-out", "/get-session"]) {
       expect(describeAuthEvent(info({ path, newSession: true }))).toBeNull();
     }
   });

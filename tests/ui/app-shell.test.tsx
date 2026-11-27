@@ -1,5 +1,5 @@
 ﻿// @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,25 +8,32 @@ const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   push: vi.fn(),
   setTextSizeAction: vi.fn(),
+  setLanguageAction: vi.fn(),
+  refresh: vi.fn(),
 }));
 
 vi.mock("@/lib/auth-client", () => ({
   authClient: { signOut: mocks.signOut, getSession: mocks.getSession },
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mocks.push }),
+  useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
   usePathname: () => "/app",
 }));
-vi.mock("@/app/(app)/app/actions", () => ({ setTextSizeAction: mocks.setTextSizeAction }));
+vi.mock("@/app/(app)/app/actions", () => ({
+  setTextSizeAction: mocks.setTextSizeAction,
+  setLanguageAction: mocks.setLanguageAction,
+}));
+vi.mock("@/i18n/actions", () => ({ setPublicLanguageAction: vi.fn(async () => ({ ok: true })) }));
 
+import { translate } from "@/i18n";
 import { AppShell } from "@/app/(app)/app/AppShell";
 import { IdleGuard } from "@/app/(app)/app/IdleGuard";
 import { TextSizeControl } from "@/app/(app)/app/TextSizeControl";
 
 const ITEMS = [
-  { href: "/app", label: "ภาพรวม", icon: "home" as const },
-  { href: "/app/settings/users", label: "ผู้ใช้และสิทธิ์", icon: "users" as const },
-  { href: "/app/account/security", label: "บัญชีของฉัน", icon: "account" as const },
+  { href: "/app", labelKey: "nav.home" as const, icon: "home" as const },
+  { href: "/app/settings/users", labelKey: "nav.users" as const, icon: "users" as const },
+  { href: "/app/account/security", labelKey: "nav.account" as const, icon: "account" as const },
 ];
 
 beforeEach(() => {
@@ -34,30 +41,113 @@ beforeEach(() => {
   mocks.signOut.mockResolvedValue({});
   mocks.getSession.mockResolvedValue({});
   mocks.setTextSizeAction.mockResolvedValue({ ok: true });
+  mocks.setLanguageAction.mockResolvedValue({ ok: true });
 });
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
 
+async function openUserMenu(user: ReturnType<typeof userEvent.setup>) {
+  const toggle = screen.getByRole("button", { name: /^เมนูผู้ใช้/ });
+  await user.click(toggle);
+  return toggle;
+}
+
 describe("AppShell", () => {
-  it("renders every nav item with a text label, marks the current page and has a labelled sign-out button", () => {
+  it("renders every nav item with a text label and marks the current page", async () => {
+    const user = userEvent.setup();
     render(
       <AppShell name="สมชาย ใจดี" items={ITEMS} initialTextSize="normal">
         <p>เนื้อหา</p>
       </AppShell>,
     );
+    await openUserMenu(user);
     const nav = screen.getByRole("navigation", { name: "เมนูหลัก" });
     for (const item of ITEMS) {
-      const link = screen.getByRole("link", { name: item.label });
+      const link = screen.getByRole("link", { name: translate("th", item.labelKey) });
       expect(link.getAttribute("href")).toBe(item.href);
-      expect(nav.contains(link)).toBe(true);
     }
+    expect(nav.contains(screen.getByRole("link", { name: "ภาพรวม" }))).toBe(true);
     expect(screen.getByRole("link", { name: "ภาพรวม" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: "บัญชีของฉัน" }).getAttribute("aria-current")).toBeNull();
-    expect(screen.getByRole("button", { name: "ออกจากระบบ" })).toBeTruthy();
-    expect(screen.getByText("สมชาย ใจดี")).toBeTruthy();
     expect(screen.getByRole("main").textContent).toContain("เนื้อหา");
+  });
+
+  it("tags every side-menu link with its icon name so each icon can have its own color", () => {
+    render(
+      <AppShell name="x" items={ITEMS} initialTextSize="normal">
+        <p>เนื้อหา</p>
+      </AppShell>,
+    );
+    const nav = screen.getByRole("navigation", { name: "เมนูหลัก" });
+    for (const link of within(nav).getAllByRole("link")) {
+      expect(link.getAttribute("data-icon")).toBeTruthy();
+    }
+  });
+
+  it("keeps settings, my account and sign-out in a user menu in the top bar, not in the side menu", async () => {
+    const user = userEvent.setup();
+    const items = [...ITEMS, { href: "/app/settings", labelKey: "nav.settings" as const, icon: "settings" as const }];
+    render(
+      <AppShell name="สมชาย ใจดี" items={items} initialTextSize="normal">
+        <p>เนื้อหา</p>
+      </AppShell>,
+    );
+    const top = screen.getByRole("banner");
+    const nav = screen.getByRole("navigation", { name: "เมนูหลัก" });
+    const toggle = screen.getByRole("button", { name: "เมนูผู้ใช้ สมชาย ใจดี" });
+    expect(top.contains(toggle)).toBe(true);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("link", { name: "ตั้งค่า" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "ออกจากระบบ" })).toBeNull();
+
+    await user.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    for (const label of ["ตั้งค่า", "บัญชีของฉัน"]) {
+      const link = screen.getByRole("link", { name: label });
+      expect(top.contains(link)).toBe(true);
+      expect(nav.contains(link)).toBe(false);
+    }
+    expect(top.contains(screen.getByRole("button", { name: "ออกจากระบบ" }))).toBe(true);
+    expect(within(nav).queryByRole("button")).toBeNull();
+  });
+
+  it("closes the user menu with Escape (focus returns to the toggle), on an outside click, and after choosing a link", async () => {
+    const user = userEvent.setup();
+    render(
+      <AppShell name="สมชาย ใจดี" items={ITEMS} initialTextSize="normal">
+        <p>เนื้อหา</p>
+      </AppShell>,
+    );
+    const toggle = await openUserMenu(user);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("button", { name: "ออกจากระบบ" })).toBeNull();
+    expect(document.activeElement).toBe(toggle);
+
+    await user.click(toggle);
+    expect(screen.getByRole("button", { name: "ออกจากระบบ" })).toBeTruthy();
+    await user.click(screen.getByRole("main"));
+    expect(screen.queryByRole("button", { name: "ออกจากระบบ" })).toBeNull();
+
+    await user.click(toggle);
+    await user.click(screen.getByRole("link", { name: "บัญชีของฉัน" }));
+    expect(screen.queryByRole("button", { name: "ออกจากระบบ" })).toBeNull();
+  });
+
+  it("switches the display language from the user menu and leaves the menu open", async () => {
+    const user = userEvent.setup();
+    render(
+      <AppShell name="สมชาย ใจดี" items={ITEMS} initialTextSize="normal">
+        <p>เนื้อหา</p>
+      </AppShell>,
+    );
+    await openUserMenu(user);
+    expect(screen.getByRole("button", { name: "ไทย" }).getAttribute("aria-pressed")).toBe("true");
+    await user.click(screen.getByRole("button", { name: "English" }));
+    expect(mocks.setLanguageAction).toHaveBeenCalledWith("en");
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Overview" })).toBeTruthy();
   });
 
   it("applies the chosen text size to the whole shell at once", async () => {
@@ -69,6 +159,9 @@ describe("AppShell", () => {
     );
     const shell = container.firstElementChild as HTMLElement;
     expect(shell.getAttribute("data-text-scale")).toBe("normal");
+    expect(screen.queryByRole("button", { name: "ใหญ่มาก" })).toBeNull();
+    await openUserMenu(user);
+    expect(screen.getByRole("banner").contains(screen.getByRole("group", { name: "ขนาดตัวอักษร" }))).toBe(true);
     await user.click(screen.getByRole("button", { name: "ใหญ่มาก" }));
     expect(shell.getAttribute("data-text-scale")).toBe("xlarge");
   });
@@ -80,6 +173,7 @@ describe("AppShell", () => {
         <p>เนื้อหา</p>
       </AppShell>,
     );
+    await openUserMenu(user);
     await user.click(screen.getByRole("button", { name: "ออกจากระบบ" }));
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/login"));
     expect(mocks.signOut).toHaveBeenCalledTimes(1);
@@ -95,6 +189,7 @@ describe("SignOutButton failure", () => {
         <p>เนื้อหา</p>
       </AppShell>,
     );
+    await openUserMenu(user);
     await user.click(screen.getByRole("button", { name: "ออกจากระบบ" }));
     expect((await screen.findByRole("alert")).textContent).toContain("ออกจากระบบไม่สำเร็จ");
     expect(mocks.push).not.toHaveBeenCalled();

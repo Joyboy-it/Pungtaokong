@@ -30,12 +30,6 @@ describe("guarded layout", () => {
     expect(mocks.redirect).toHaveBeenCalledWith("/login");
   });
 
-  it("redirects to the security page when two-factor is required", async () => {
-    mocks.requireActor.mockRejectedValueOnce(new IdentityError("TWO_FACTOR_REQUIRED", "x"));
-    await expect(GuardedLayout({ children: null })).rejects.toThrow("NEXT_REDIRECT");
-    expect(mocks.redirect).toHaveBeenCalledWith("/app/account/security?reason=2fa");
-  });
-
   it("does not hide unexpected errors", async () => {
     mocks.requireActor.mockRejectedValueOnce(new Error("database down"));
     await expect(GuardedLayout({ children: null })).rejects.toThrow("database down");

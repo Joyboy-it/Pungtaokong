@@ -3,14 +3,17 @@
 import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { translate } from "@/i18n";
+import { useLanguage } from "@/i18n/context";
 import { authClient } from "@/lib/auth-client";
-import { Banner } from "@/ui/Banner";
-import { Button } from "@/ui/Button";
+import styles from "./UserMenu.module.css";
 
+/** รายการ "ออกจากระบบ" สีแดงท้ายเมนูผู้ใช้ */
 export function SignOutButton() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const language = useLanguage();
 
   async function signOut() {
     if (pending) return;
@@ -29,10 +32,15 @@ export function SignOutButton() {
 
   return (
     <>
-      {failed ? <Banner tone="error">ออกจากระบบไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง</Banner> : null}
-      <Button variant="secondary" icon={LogOut} pending={pending} onClick={signOut}>
-        ออกจากระบบ
-      </Button>
+      {failed ? (
+        <p role="alert" className={styles.error}>
+          {translate(language, "shell.signOutFailed")}
+        </p>
+      ) : null}
+      <button type="button" className={`${styles.item} ${styles.danger}`} disabled={pending} aria-busy={pending} onClick={signOut}>
+        <LogOut size={20} strokeWidth={2} aria-hidden="true" />
+        <span>{translate(language, "shell.signOut")}</span>
+      </button>
     </>
   );
 }

@@ -31,7 +31,6 @@ export function roleDescription(role: Role): string {
 
 const ERROR_MESSAGES: Record<IdentityErrorCode, string> = {
   UNAUTHENTICATED: "กรุณาเข้าสู่ระบบอีกครั้ง",
-  TWO_FACTOR_REQUIRED: "บทบาทนี้ต้องเปิดการยืนยันตัวตนสองชั้นก่อนใช้งาน",
   FORBIDDEN: "คุณไม่มีสิทธิ์ทำรายการนี้",
   SELF_GRANT: "ผู้ดูแลระบบให้บทบาทอื่นแก่ตัวเองไม่ได้ เพื่อไม่ให้คนเดียวทำและอนุมัติรายการเดียวกันได้",
   TIER_REQUIRED: "ผู้อนุมัติต้องเลือกระดับตั้งแต่ 1 ขึ้นไป",
@@ -44,6 +43,7 @@ const ERROR_MESSAGES: Record<IdentityErrorCode, string> = {
   ALREADY_BOOTSTRAPPED: "มีผู้ดูแลระบบอยู่แล้ว",
   LAST_ADMIN: "ต้องมีผู้ดูแลระบบอย่างน้อยหนึ่งคนเสมอ ไม่สามารถถอดสิทธิ์คนสุดท้ายได้",
   INVALID_TEXT_SIZE: "ขนาดตัวอักษรที่เลือกไม่ถูกต้อง กรุณาเลือกใหม่",
+  INVALID_LANGUAGE: "ภาษาที่เลือกไม่ถูกต้อง กรุณาเลือกใหม่",
 };
 
 export function identityErrorMessage(code: IdentityErrorCode): string {

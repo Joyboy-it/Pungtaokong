@@ -56,11 +56,11 @@ describe("users list page", () => {
     expect(mocks.listUsers).not.toHaveBeenCalled();
   });
 
-  it("a system_admin sees rows with role badges and two-factor status", async () => {
+  it("a system_admin sees rows with role badges", async () => {
     mocks.requireActor.mockResolvedValue({ id: "a", roles: ["system_admin"] });
     mocks.listUsers.mockResolvedValue([
-      { ...USER, roles: [{ role: "approver", approverTier: 2 }], twoFactorEnabled: true, createdAt: new Date() },
-      { id: "2", name: "สมหญิง", email: "somying@example.test", roles: [], twoFactorEnabled: false, createdAt: new Date() },
+      { ...USER, roles: [{ role: "approver", approverTier: 2 }], createdAt: new Date() },
+      { id: "2", name: "สมหญิง", email: "somying@example.test", roles: [], createdAt: new Date() },
     ]);
     render(await UsersPage());
 
@@ -68,7 +68,7 @@ describe("users list page", () => {
     const row = screen.getByRole("link", { name: /สมชาย ใจดี/ });
     expect(row.getAttribute("href")).toBe(`/app/settings/users/${USER.id}`);
     expect(row.textContent).toContain("ผู้อนุมัติ ระดับ 2");
-    expect(row.textContent).toContain("เปิดการยืนยันตัวตนสองชั้นแล้ว");
+    expect(row.textContent).not.toContain("ยืนยันตัวตนสองชั้น");
     expect(screen.getByRole("link", { name: /สมหญิง/ }).textContent).toContain("ยังไม่มีบทบาท");
   });
 

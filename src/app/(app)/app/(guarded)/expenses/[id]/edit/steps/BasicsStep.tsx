@@ -11,6 +11,7 @@ export function BasicsStep({ form, errors, update }: StepProps) {
   return (
     <>
       <TextField
+        id="expense-payee"
         label="ผู้รับเงิน"
         helper="ชื่อร้านหรือบุคคลที่เราจ่ายเงินให้"
         value={form.payee}
@@ -26,6 +27,7 @@ export function BasicsStep({ form, errors, update }: StepProps) {
         autoComplete="off"
       />
       <DateField
+        id="expense-date"
         label="วันที่ของรายจ่าย"
         helper="วันที่ที่จ่ายหรือวันที่ในใบเสร็จ ไม่เลือกวันในอนาคต"
         value={form.expenseDate}
@@ -34,6 +36,7 @@ export function BasicsStep({ form, errors, update }: StepProps) {
       />
       {backdated ? (
         <TextField
+          id="expense-backdated"
           label="เหตุผลที่บันทึกย้อนหลัง"
           helper={`วันที่ห่างจากวันนี้เกิน ${BACKDATE_LIMIT_DAYS} วัน กรุณาบอกว่าทำไมจึงบันทึกช้า`}
           value={form.backdatedReason}

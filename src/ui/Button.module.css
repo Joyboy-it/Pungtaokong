@@ -3,7 +3,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-xs);
-  min-height: var(--control-height);
+  min-height: var(--button-height, var(--control-height));
   padding: 0 var(--space-md);
   border: 2px solid transparent;
   border-radius: var(--radius-control);

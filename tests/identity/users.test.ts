@@ -90,16 +90,15 @@ describe("createUser", () => {
 });
 
 describe("listUsers", () => {
-  it("returns roles and twoFactorEnabled, and requires users.manage", async () => {
+  it("returns roles and requires users.manage", async () => {
     await withRollback(async (tx) => {
       const { userId } = await createUser(tx, ADMIN, { name: "กขค", email: newEmail(), password: PASSWORD });
       await tx.userRole.create({ data: { userId, role: "approver", approverTier: 2 } });
       await tx.userRole.create({ data: { userId, role: "maker" } });
-      await tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
 
       const users = await listUsers(tx, ADMIN);
       const found = users.find((u) => u.id === userId);
-      expect(found).toMatchObject({ name: "กขค", twoFactorEnabled: true });
+      expect(found).toMatchObject({ name: "กขค" });
       expect(found?.roles).toEqual([
         { role: "approver", approverTier: 2 },
         { role: "maker", approverTier: null },

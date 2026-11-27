@@ -27,10 +27,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   try {
     actor = await requireActor(request.headers);
   } catch (error) {
-    if (error instanceof IdentityError) {
-      return error.code === "UNAUTHENTICATED"
-        ? fail(401, "กรุณาเข้าสู่ระบบอีกครั้ง")
-        : fail(403, "คุณไม่มีสิทธิ์แนบไฟล์ กรุณายืนยันตัวตนสองชั้นหรือติดต่อผู้ดูแลระบบ");
+    if (error instanceof IdentityError && error.code === "UNAUTHENTICATED") {
+      return fail(401, "กรุณาเข้าสู่ระบบอีกครั้ง");
     }
     throw error;
   }

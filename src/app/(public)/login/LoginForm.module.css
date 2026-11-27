@@ -10,17 +10,6 @@
   gap: var(--space-md);
 }
 
-.or {
-  margin: 0;
-  text-align: center;
-  color: var(--color-muted-foreground);
-}
-
-.account {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
 .back {
   display: inline-flex;
   align-items: center;

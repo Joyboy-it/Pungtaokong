@@ -9,10 +9,10 @@ describe("navItemsFor", () => {
     for (const role of ALL_ROLES) {
       const items = navItemsFor({ id: "u", roles: [role], approverTier: 1 });
       const hasSettings = role === "system_admin" || role === "finance_admin";
-      expect(items.some((i) => i.href === "/app/settings" && i.label === "ตั้งค่า" && i.icon === "settings")).toBe(
+      expect(items.some((i) => i.href === "/app/settings" && i.labelKey === "nav.settings" && i.icon === "settings")).toBe(
         hasSettings,
       );
-      expect(items.some((i) => i.label === "ผู้ใช้และสิทธิ์")).toBe(false);
+      expect(items.some((i) => i.labelKey === "nav.users")).toBe(false);
     }
   });
 
@@ -20,20 +20,20 @@ describe("navItemsFor", () => {
     for (const role of ALL_ROLES) {
       const items = navItemsFor({ id: "u", roles: [role], approverTier: 1 });
       const shown = role === "finance_admin" || role === "maker" || role === "board" || role === "checker" || role === "approver";
-      expect(items.some((i) => i.href === "/app/treasury" && i.label === "เงิน" && i.icon === "treasury")).toBe(shown);
+      expect(items.some((i) => i.href === "/app/treasury" && i.labelKey === "nav.treasury" && i.icon === "treasury")).toBe(shown);
     }
   });
 
   it("always includes the overview and the account page, first and last", () => {
     const items = navItemsFor({ id: "u", roles: [] });
-    expect(items[0]).toMatchObject({ href: "/app", label: "ภาพรวม" });
-    expect(items.at(-1)).toMatchObject({ href: "/app/account/security", label: "บัญชีของฉัน" });
+    expect(items[0]).toMatchObject({ href: "/app", labelKey: "nav.home" });
+    expect(items.at(-1)).toMatchObject({ href: "/app/account/security", labelKey: "nav.account" });
   });
 
   it("shows รายจ่าย to maker, checker, approver, finance_admin and board, but not to system_admin alone", () => {
     for (const role of ALL_ROLES) {
       const items = navItemsFor({ id: "u", roles: [role], approverTier: 1 });
-      expect(items.some((i) => i.href === "/app/expenses" && i.label === "รายจ่าย" && i.icon === "expenses")).toBe(
+      expect(items.some((i) => i.href === "/app/expenses" && i.labelKey === "nav.expenses" && i.icon === "expenses")).toBe(
         role !== "system_admin",
       );
     }
@@ -42,7 +42,7 @@ describe("navItemsFor", () => {
   it("shows คิวงาน only to roles that review or approve", () => {
     for (const role of ALL_ROLES) {
       const items = navItemsFor({ id: "u", roles: [role], approverTier: 1 });
-      expect(items.some((i) => i.href === "/app/queue" && i.label === "คิวงาน" && i.icon === "queue")).toBe(
+      expect(items.some((i) => i.href === "/app/queue" && i.labelKey === "nav.queue" && i.icon === "queue")).toBe(
         role === "checker" || role === "approver",
       );
     }

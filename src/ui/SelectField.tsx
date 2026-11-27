@@ -10,10 +10,12 @@ type Props = SelectHTMLAttributes<HTMLSelectElement> & {
   helper?: string;
   /** ข้อความผิดพลาดที่บอกวิธีแก้ ภาษาไทยทั่วไป */
   error?: string;
+  /** บนคอมซ่อนป้ายเมื่อมีหัวคอลัมน์แล้ว ป้ายยังอยู่ให้อุปกรณ์อ่านจอ */
+  compact?: boolean;
 };
 
 /** ช่องเลือกจากรายการ หน้าตาและขนาดเดียวกับ TextField (ใช้สไตล์ร่วมกัน) */
-export function SelectField({ label, options, helper, error, id, ...rest }: Props) {
+export function SelectField({ label, options, helper, error, id, compact = false, ...rest }: Props) {
   const generated = useId();
   const selectId = id ?? generated;
   const helperId = `${selectId}-helper`;
@@ -21,7 +23,7 @@ export function SelectField({ label, options, helper, error, id, ...rest }: Prop
   const describedBy = [error ? errorId : null, helper ? helperId : null].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className={styles.field}>
+    <div className={[styles.field, compact ? styles.compact : null].filter(Boolean).join(" ")}>
       <label htmlFor={selectId} className={styles.label}>
         {label}
       </label>

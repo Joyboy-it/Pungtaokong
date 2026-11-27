@@ -67,18 +67,25 @@ export function EvidenceStep({ form, errors, update, expenseId, files, kind, onK
 
       {files.length === 0 ? (
         <>
-          {errors.noEvidence ? <Banner tone="error">{errors.noEvidence}</Banner> : null}
-          <label className={styles.check}>
+          <label className={styles.check} htmlFor="expense-no-evidence">
             <input
+              id="expense-no-evidence"
               type="checkbox"
               checked={form.noEvidence}
               aria-invalid={errors.noEvidence ? true : undefined}
+              aria-describedby={errors.noEvidence ? "expense-no-evidence-error" : undefined}
               onChange={(e) => update({ noEvidence: e.target.checked })}
             />
             <span>ไม่มีหลักฐาน</span>
           </label>
+          {errors.noEvidence ? (
+            <p id="expense-no-evidence-error" className={styles.fieldError}>
+              {errors.noEvidence}
+            </p>
+          ) : null}
           {form.noEvidence ? (
             <TextField
+              id="expense-no-evidence-reason"
               label="เหตุผลที่ไม่มีหลักฐาน"
               helper="เช่น ร้านค้าไม่ออกใบเสร็จ"
               value={form.noEvidenceReason}

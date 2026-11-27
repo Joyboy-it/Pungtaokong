@@ -10,7 +10,7 @@
 | DB | PostgreSQL | เครื่องนี้มี 18.1; ตอน production ยังไม่ตัดสิน |
 | ORM / migration | **Prisma** | migration เป็นไฟล์ SQL ที่ `prisma/migrations/` (ลำดับตามชื่อ timestamp) trigger/constraint เขียนมือใน SQL ด้วย `--create-only` |
 | เงิน | `numeric(18,2)` ↔ `Prisma.Decimal` | ห้ามแปลงเป็น `number` ในทุกชั้น |
-| Auth | **Better Auth** (passkey เป็นวิธีหลัก, อีเมล+รหัสผ่าน, TOTP เป็นทางสำรอง) | เหมาะกับผู้สูงอายุ ตาม `MASTER.md`; ตรวจเวอร์ชัน/ API ตอนวางแผน |
+| Auth | **Better Auth** (อีเมล+รหัสผ่าน) | ตาม `MASTER.md`; ตรวจเวอร์ชัน/ API ตอนวางแผน |
 | ไฟล์แนบ | ดิสก์ในเครื่อง (path จาก env) ผ่านโมดูล `documents` | adapter เดียว จึงไม่สร้าง port (ดูข้อ 3) |
 | เทส | Vitest + **PostgreSQL จริง** ฐานเทสแยก | ไม่รันกับฐานข้อมูลใดจนกว่าผู้ใช้สั่ง |
 | เวลา | `timestamptz` สำหรับเหตุการณ์; `date` (เขตเวลา Asia/Bangkok) สำหรับวันที่ทางธุรกิจ | ปีเลขที่เอกสารและอายุหนี้คำนวณตามเวลาไทย |

@@ -11,13 +11,14 @@ type Props<T extends string> = {
   options: { value: T; label: string; hint?: string }[];
   onChange: (value: T) => void;
   error?: string;
+  id?: string;
 };
 
 /** ตัวเลือกเป็นปุ่มใหญ่ (ใช้แทนรายการเลือกเมื่อมีไม่เกิน 6 ตัวเลือก) เป็น radio จริง ใช้คีย์บอร์ดและโปรแกรมอ่านจอได้ */
-export function RadioCards<T extends string>({ name, legend, value, options, onChange, error }: Props<T>) {
+export function RadioCards<T extends string>({ name, legend, value, options, onChange, error, id }: Props<T>) {
   const errorId = useId();
   return (
-    <fieldset className={styles.group} aria-describedby={error ? errorId : undefined}>
+    <fieldset id={id} tabIndex={id ? -1 : undefined} className={styles.group} aria-describedby={error ? errorId : undefined}>
       <legend className={styles.legend}>{legend}</legend>
       {options.map((option) => (
         <label key={option.value} className={`${styles.card} ${value === option.value ? styles.checked : ""}`}>

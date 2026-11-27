@@ -99,6 +99,16 @@ describe("home", () => {
     expect(text).toContain("งานค้าง 5 รายการ");
   });
 
+  it("shows the income tile to people who work with auction records and hides it from system_admin", async () => {
+    for (const roles of [["maker"], ["checker"], ["approver"], ["finance_admin"], ["board"]] as const) {
+      const text = await renderFor({ id: "u", roles: [...roles], approverTier: 1 });
+      expect(text, roles.join()).toContain("รายรับ");
+      cleanup();
+    }
+    const admin = await renderFor({ id: "u", roles: ["system_admin"] });
+    expect(admin).not.toContain("รายรับ");
+  });
+
   it("hides the quick-tasks heading when the user has no module", async () => {
     const text = await renderFor({ id: "u", roles: [] });
     expect(text).not.toContain("งานที่ใช้บ่อย");

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { domainErrorMessage } from "@/app/(app)/app/(guarded)/domain-messages";
 import { ApprovalError } from "@/modules/approval";
+import { AuctionError } from "@/modules/auction";
+import type { AuctionErrorCode } from "@/modules/auction";
 import { DocumentError } from "@/modules/documents";
 import { ExpenseError } from "@/modules/expenses";
 import { LedgerError } from "@/modules/ledger";
@@ -30,6 +32,41 @@ describe("domainErrorMessage", () => {
     for (const error of samples) {
       expect(domainErrorMessage(error)).toMatch(/[\u0E00-\u0E7F]/);
     }
+  });
+
+  it("covers every auction code with a Thai sentence and names missing fields", () => {
+    const codes: AuctionErrorCode[] = [
+      "FORBIDDEN",
+      "NOT_FOUND",
+      "INVALID",
+      "DATE_INVALID",
+      "DATE_FUTURE",
+      "DATE_ORDER",
+      "AMOUNT_INVALID",
+      "REASON_REQUIRED",
+      "EVENT_LOCKED",
+      "NOT_DRAFT",
+      "NOT_POSTED",
+      "NOT_OUTSTANDING",
+      "HAS_ACTIVE_CHILDREN",
+      "OVERPAYMENT",
+      "EXCEEDS_OUTSTANDING",
+      "PAYMENT_PROOF_REQUIRED",
+      "ACCOUNT_INVALID",
+      "PAID_BEFORE_OPENING",
+      "CHEQUE_CLEARED",
+      "ALREADY_CLEARED",
+      "CLEARED_BEFORE_OPENING",
+      "SALE_REVERSED",
+      "REVERSAL_PENDING",
+      "FILE_LIMIT",
+    ];
+    for (const code of codes) {
+      expect(domainErrorMessage(new AuctionError(code, "x")), code).toMatch(/[\u0E00-\u0E7F]/);
+    }
+    expect(domainErrorMessage(new AuctionError("INCOMPLETE", "x", ["items", "chequeBank"]))).toBe(
+      "กรอกข้อมูลให้ครบก่อน ยังขาด: รายการสินค้า, ธนาคารของเช็ค",
+    );
   });
 
   it("returns null for unknown errors so the caller never shows raw text", () => {

@@ -12,6 +12,7 @@ import { ListRow } from "@/ui/ListRow";
 import { StatusBadge } from "@/ui/StatusBadge";
 import { requirePageActor } from "../../guard";
 import { money, thaiDateTime } from "../format";
+import { auctionTypeLabel, describeAuctionRecord, isAuctionRecord } from "../auction/describe";
 import { actedInRound } from "../steps";
 import styles from "./queue.module.css";
 
@@ -19,6 +20,8 @@ type Item = {
   key: string;
   href: string;
   title: string;
+  /** ยอดที่แสดง ว่าง = ใช้ยอดของเคสอนุมัติ (ยอดขายและรับชำระเก็บยอดจริงไว้ที่รายการ ไม่ใช่ที่เคส) */
+  amount?: string | null;
   typeLabel: string;
   row: ApprovalCaseRow;
   /** เวลาของขั้นล่าสุดในรอบนี้ (ส่งตรวจ หรืออนุมัติครั้งก่อน) ใช้เรียง "เก่าสุดก่อน" */
@@ -37,7 +40,8 @@ async function sourceOf(
   type: string,
   id: string,
   accountNames: Map<string, string>,
-): Promise<{ href: string; title: string } | null> {
+): Promise<{ href: string; title: string; amount?: string | null } | null> {
+  if (isAuctionRecord(type)) return describeAuctionRecord(tx, actor, type, id);
   try {
     if (type === EXPENSE) {
       const detail = await expenses.get(tx, actor, id);
@@ -59,7 +63,10 @@ async function load(tx: Tx, actor: Actor, status: Status): Promise<Item[]> {
   const accounts = await treasury.listFinancialAccounts(tx, actor);
   const accountNames = new Map(accounts.map((a) => [a.id, a.name]));
   const cases = (await approval.listByStatus(tx, status)).filter(
-    (row) => [EXPENSE, OPENING, REVERSAL].includes(row.recordType) && row.makerId !== actor.id && canView(actor, row),
+    (row) =>
+      (isAuctionRecord(row.recordType) || [EXPENSE, OPENING, REVERSAL].includes(row.recordType)) &&
+      row.makerId !== actor.id &&
+      canView(actor, row),
   );
   const names = await displayNames(tx, cases.map((row) => row.makerId));
   const items: Item[] = [];
@@ -68,8 +75,12 @@ async function load(tx: Tx, actor: Actor, status: Status): Promise<Item[]> {
     // ผู้ตรวจของรอบนี้อนุมัติไม่ได้ และผู้ที่อนุมัติไปแล้วอนุมัติซ้ำไม่ได้ (approval ปฏิเสธอยู่แล้ว จึงไม่แสดงในคิว)
     if (status === "pending_approval" && actedInRound(steps, row.round, actor.id, "review", "approve")) continue;
     const since = steps.filter((s) => s.round === row.round).reduce<Date>((latest, s) => (s.at > latest ? s.at : latest), row.createdAt);
-    let found: { href: string; title: string } | null = null;
-    let typeLabel = row.recordType === EXPENSE ? "รายจ่าย" : "ยอดยกมา";
+    let found: { href: string; title: string; amount?: string | null } | null = null;
+    let typeLabel = isAuctionRecord(row.recordType)
+      ? auctionTypeLabel(row.recordType)
+      : row.recordType === EXPENSE
+        ? "รายจ่าย"
+        : "ยอดยกมา";
     if (row.recordType === REVERSAL) {
       typeLabel = "ยกเลิกรายการ";
       const reversal = await reversals.get(tx, row.recordId);
@@ -97,7 +108,7 @@ function Section({ heading, empty, items }: { heading: string; empty: string; it
               href={item.href}
               title={item.title}
               subtitle={`${item.typeLabel} · โดย ${item.makerName} · รอมาตั้งแต่ ${thaiDateTime(item.since)}`}
-              amount={money(item.row.amount)}
+              amount={money(item.amount ?? item.row.amount)}
               badge={<StatusBadge status={item.row.status} round={item.row.round} />}
             />
           ))}

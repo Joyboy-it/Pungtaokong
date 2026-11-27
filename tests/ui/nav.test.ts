@@ -48,9 +48,26 @@ describe("navItemsFor", () => {
     }
   });
 
+  it("shows รายรับ to every role except system_admin alone", () => {
+    for (const role of ALL_ROLES) {
+      const items = navItemsFor({ id: "u", roles: [role], approverTier: 1 });
+      expect(items.some((i) => i.href === "/app/auction" && i.labelKey === "nav.income" && i.icon === "income")).toBe(
+        role !== "system_admin",
+      );
+    }
+  });
+
+  /** แถบล่างมือถือแสดงเมนูหลักเท่านั้น ตั้งค่ากับบัญชีของฉันอยู่ในเมนูผู้ใช้ข้างชื่อ */
+  const barItems = (roles: Role[]) =>
+    navItemsFor({ id: "u", roles, approverTier: 1 }).filter((i) => i.icon !== "settings" && i.icon !== "account");
+
   it("keeps each single role within the 5-item limit of the bottom bar", () => {
     for (const role of ALL_ROLES) {
-      expect(navItemsFor({ id: "u", roles: [role], approverTier: 1 }).length).toBeLessThanOrEqual(5);
+      expect(barItems([role]).length).toBeLessThanOrEqual(5);
     }
+  });
+
+  it("keeps someone who holds every business role within the 5-item limit too", () => {
+    expect(barItems(["maker", "checker", "approver", "finance_admin", "board"]).length).toBeLessThanOrEqual(5);
   });
 });

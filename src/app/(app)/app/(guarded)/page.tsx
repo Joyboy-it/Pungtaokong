@@ -1,4 +1,4 @@
-import { ChevronRight, Landmark, ListChecks, Receipt, Settings } from "lucide-react";
+import { ChevronRight, HandCoins, Landmark, ListChecks, Receipt, Settings } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -14,7 +14,7 @@ import styles from "./home.module.css";
 
 const EXPENSE_VIEW = ["record.create", "record.review", "record.approve", "record.post", "report.view", "audit.view"] as const;
 
-type Tone = "blue" | "green" | "amber" | "violet";
+type Tone = "blue" | "green" | "amber" | "violet" | "rose";
 
 const MODULES: { href: string; title: MessageKey; text: MessageKey; icon: LucideIcon; tone: Tone; show: (actor: Parameters<typeof can>[0]) => boolean }[] = [
   {
@@ -23,6 +23,14 @@ const MODULES: { href: string; title: MessageKey; text: MessageKey; icon: Lucide
     text: "home.module.expenses",
     icon: Receipt,
     tone: "blue",
+    show: (actor) => EXPENSE_VIEW.some((permission) => can(actor, permission)),
+  },
+  {
+    href: "/app/auction",
+    title: "nav.income",
+    text: "home.module.income",
+    icon: HandCoins,
+    tone: "rose",
     show: (actor) => EXPENSE_VIEW.some((permission) => can(actor, permission)),
   },
   {

@@ -125,6 +125,11 @@
   --tile-to: var(--tile-violet-to);
 }
 
+.moduleIcon[data-tone="rose"] {
+  --tile-from: var(--tile-rose-from);
+  --tile-to: var(--tile-rose-to);
+}
+
 .moduleText {
   display: grid;
   flex: 1;

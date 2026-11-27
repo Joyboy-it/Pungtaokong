@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleUser, House, Landmark, ListChecks, Receipt, Settings, Users } from "lucide-react";
+import { CircleUser, HandCoins, House, Landmark, ListChecks, Receipt, Settings, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -16,6 +16,7 @@ export const ICONS: Record<NavIcon, LucideIcon> = {
   account: CircleUser,
   treasury: Landmark,
   expenses: Receipt,
+  income: HandCoins,
   queue: ListChecks,
 };
 
@@ -40,7 +41,7 @@ const GROUP_LABEL: Record<string, string> = { money: "การเงิน", wo
 
 function groupOf(href: string): "home" | "money" | "work" | "system" {
   if (href === "/app") return "home";
-  if (href === "/app/expenses" || href === "/app/treasury") return "money";
+  if (href === "/app/expenses" || href === "/app/treasury" || href === "/app/auction") return "money";
   if (href === "/app/queue") return "work";
   return "system";
 }

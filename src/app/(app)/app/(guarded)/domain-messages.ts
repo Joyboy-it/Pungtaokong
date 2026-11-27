@@ -1,4 +1,6 @@
 import { ApprovalError } from "@/modules/approval";
+import { AuctionError } from "@/modules/auction";
+import type { AuctionErrorCode } from "@/modules/auction";
 import { DocumentError } from "@/modules/documents";
 import { ExpenseError } from "@/modules/expenses";
 import { LedgerError } from "@/modules/ledger";
@@ -80,6 +82,33 @@ const EXPENSE: Record<Exclude<ExpenseError["code"], "INCOMPLETE">, string> = {
   NOT_POSTED: "ยกเลิกรายการได้เฉพาะรายการที่จ่ายแล้ว",
 };
 
+const AUCTION: Record<Exclude<AuctionErrorCode, "INCOMPLETE">, string> = {
+  FORBIDDEN,
+  NOT_FOUND,
+  INVALID,
+  DATE_INVALID: "วันที่ไม่ถูกต้อง กรุณาเลือกวันที่ใหม่",
+  DATE_FUTURE: "วันที่ต้องไม่เป็นวันในอนาคต",
+  DATE_ORDER: "ลำดับวันที่ไม่ถูกต้อง เช่น วันครบกำหนดก่อนวันที่ประมูล วันที่รับเงินก่อนวันที่ขาย หรือวันนัดชำระเป็นวันที่ผ่านมาแล้ว",
+  AMOUNT_INVALID: "กรอกยอดเป็นตัวเลขที่มากกว่า 0 ทศนิยมไม่เกิน 2 ตำแหน่ง เช่น 1,500.00",
+  REASON_REQUIRED,
+  EVENT_LOCKED: "รอบประมูลนี้มียอดขายที่บันทึกบัญชีแล้ว จึงแก้วันที่ไม่ได้",
+  NOT_DRAFT: "แก้ไขได้เฉพาะรายการที่ยังเป็นร่าง",
+  NOT_POSTED: "ทำรายการนี้ได้เฉพาะรายการที่บันทึกบัญชีแล้ว",
+  NOT_OUTSTANDING: "ยอดขายนี้ไม่มียอดค้างแล้ว",
+  HAS_ACTIVE_CHILDREN: "ยกเลิกยอดขายไม่ได้ เพราะมีการรับชำระหรือตัดหนี้ที่ยังไม่ถูกยกเลิก กรุณายกเลิกรายการเหล่านั้นก่อน",
+  OVERPAYMENT: "ยอดที่รับเกินยอดค้างของผู้ประมูล ระบบไม่รับเงินล่วงหน้า กรุณาลดยอดให้ไม่เกินยอดค้าง",
+  EXCEEDS_OUTSTANDING: "ยอดที่ตัดเกินยอดค้างของรายการนี้ กรุณาลดยอดให้ไม่เกินยอดค้าง",
+  PAYMENT_PROOF_REQUIRED: "การโอนและเช็คต้องแนบหลักฐานการรับเงินก่อนส่งตรวจสอบ",
+  ACCOUNT_INVALID: "บัญชีเงินที่เลือกใช้ไม่ได้ กรุณาเลือกบัญชีอื่น",
+  PAID_BEFORE_OPENING: "วันที่รับเงินต้องไม่ก่อนวันที่ยกยอดของบัญชีเงินนี้ หรือบัญชีนี้ยังไม่ได้บันทึกยอดยกมา",
+  CHEQUE_CLEARED: "เช็คใบนี้เรียกเก็บเงินเข้าบัญชีแล้ว ยกเลิกการรับชำระไม่ได้จนกว่าจะยกเลิกการเรียกเก็บก่อน",
+  ALREADY_CLEARED: "เช็คใบนี้มีรายการเรียกเก็บอยู่แล้ว",
+  CLEARED_BEFORE_OPENING: "วันที่เรียกเก็บต้องไม่ก่อนวันที่ยกยอดของบัญชีธนาคารนี้",
+  SALE_REVERSED: "ยอดขายนี้ถูกยกเลิกแล้ว ทำรายการต่อไม่ได้",
+  REVERSAL_PENDING: "มีคำขอยกเลิกยอดขายนี้ค้างอยู่ ทำรายการต่อไม่ได้จนกว่าคำขอจะเสร็จ",
+  FILE_LIMIT: "แนบไฟล์ได้ไม่เกิน 10 ไฟล์ต่อรายการ",
+};
+
 /**
  * แปลงข้อผิดพลาดของโมดูลเป็นข้อความไทยที่บอกวิธีแก้ คืน null ถ้าไม่รู้จัก (ผู้เรียกใช้ข้อความกลาง ไม่แสดงข้อความดิบ)
  */
@@ -90,6 +119,11 @@ export function domainErrorMessage(error: unknown): string | null {
   if (error instanceof DocumentError) return DOCUMENT[error.code];
   if (error instanceof ExpenseError) {
     if (error.code !== "INCOMPLETE") return EXPENSE[error.code];
+    const names = (error.fields ?? []).map((field) => FIELD_LABELS[field] ?? field);
+    return names.length > 0 ? `กรอกข้อมูลให้ครบก่อน ยังขาด: ${names.join(", ")}` : "กรอกข้อมูลให้ครบก่อน";
+  }
+  if (error instanceof AuctionError) {
+    if (error.code !== "INCOMPLETE") return AUCTION[error.code];
     const names = (error.fields ?? []).map((field) => FIELD_LABELS[field] ?? field);
     return names.length > 0 ? `กรอกข้อมูลให้ครบก่อน ยังขาด: ${names.join(", ")}` : "กรอกข้อมูลให้ครบก่อน";
   }

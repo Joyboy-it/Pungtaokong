@@ -4,41 +4,6 @@
   gap: var(--space-md);
 }
 
-/* พื้นผิวกระจกที่ใช้ซ้ำในหน้านี้ */
-.hero {
-  padding: var(--space-md);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-glass);
-  background: var(--glass-bg);
-  box-shadow: var(--glass-shadow);
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  backdrop-filter: blur(var(--glass-blur));
-}
-
-.hero {
-  display: grid;
-  gap: var(--space-md);
-}
-
-.heroTop {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-md);
-}
-
-.hero h1 {
-  margin: 0;
-  color: var(--color-foreground);
-}
-
-.welcome {
-  margin: 4px 0 0;
-  max-width: 44rem;
-  color: var(--color-muted-foreground);
-}
-
 .note {
   margin: 0;
   color: var(--color-muted-foreground);
@@ -64,10 +29,10 @@
   height: 100%;
   min-height: 168px;
   padding: 16px;
-  border: 1px solid var(--glass-border);
+  border: 1px solid rgb(255 255 255 / 0.65);
   border-radius: var(--radius-glass);
-  background: var(--glass-bg);
-  box-shadow: var(--glass-shadow);
+  background: rgb(255 255 255 / 0.55);
+  box-shadow: 0 4px 16px rgb(15 23 42 / 0.05);
   color: var(--color-foreground);
   text-decoration: none;
   -webkit-backdrop-filter: blur(var(--glass-blur));
@@ -75,7 +40,7 @@
 }
 
 .card:hover {
-  background: #fff;
+  background: rgb(255 255 255 / 0.78);
 }
 
 .card:focus-visible {
@@ -101,33 +66,33 @@
   height: 48px;
   flex: none;
   border-radius: 14px;
-  color: #fff;
-  background: linear-gradient(135deg, var(--tile-from), var(--tile-to));
+  color: var(--tile-ink);
+  background: var(--tile-wash);
 }
 
 .moduleIcon[data-tone="blue"] {
-  --tile-from: var(--tile-blue-from);
-  --tile-to: var(--tile-blue-to);
+  --tile-wash: #dbeafe;
+  --tile-ink: var(--tile-blue-to);
 }
 
 .moduleIcon[data-tone="green"] {
-  --tile-from: var(--tile-green-from);
-  --tile-to: var(--tile-green-to);
+  --tile-wash: #dcfce7;
+  --tile-ink: var(--tile-green-to);
 }
 
 .moduleIcon[data-tone="amber"] {
-  --tile-from: var(--tile-amber-from);
-  --tile-to: var(--tile-amber-to);
+  --tile-wash: #fef3c7;
+  --tile-ink: var(--tile-amber-to);
 }
 
 .moduleIcon[data-tone="violet"] {
-  --tile-from: var(--tile-violet-from);
-  --tile-to: var(--tile-violet-to);
+  --tile-wash: #ede9fe;
+  --tile-ink: var(--tile-violet-to);
 }
 
 .moduleIcon[data-tone="rose"] {
-  --tile-from: var(--tile-rose-from);
-  --tile-to: var(--tile-rose-to);
+  --tile-wash: #ffe4e6;
+  --tile-ink: var(--tile-rose-to);
 }
 
 .moduleText {
@@ -171,8 +136,24 @@
 
 @media (min-width: 640px) {
   .menu {
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+@media (min-width: 1024px) {
+  .menu {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.soon {
+  cursor: default;
+}
+
+.soon:hover,
+.soon:focus-visible {
+  transform: none;
+  background: rgb(255 255 255 / 0.55);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -184,17 +165,20 @@
   .card:focus-visible {
     transform: translateY(-2px);
   }
+
+  .card.soon:hover,
+  .card.soon:focus-visible {
+    transform: none;
+  }
 }
 
 @supports not (backdrop-filter: blur(1px)) {
-  .hero,
   .card {
     background: #fff;
   }
 }
 
 @media (forced-colors: active) {
-  .hero,
   .card {
     border: 1px solid CanvasText;
   }

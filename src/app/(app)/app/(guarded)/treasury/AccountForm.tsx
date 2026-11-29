@@ -1,12 +1,11 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
 import { focusFirstInvalidSoon } from "@/ui/focus";
 import { RadioCards } from "@/ui/RadioCards";
 import { TextField } from "@/ui/TextField";
@@ -26,8 +25,15 @@ export function AccountForm() {
   const [errors, setErrors] = useState<Errors>({});
   const [notice, setNotice] = useState<Notice | null>(null);
   const [pending, setPending] = useState(false);
+  const [open, setOpen] = useState(false);
   const busy = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const closeTimer = useRef<number | null>(null);
+  const titleId = useId();
+
+  useEffect(() => () => {
+    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+  }, []);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -58,7 +64,9 @@ export function AccountForm() {
         setName("");
         setBankName("");
         setAccountNumber("");
+        setType("cash");
         router.refresh();
+        closeTimer.current = window.setTimeout(() => setOpen(false), 900);
       } else {
         setNotice({ tone: "error", text: result.message });
       }
@@ -71,9 +79,15 @@ export function AccountForm() {
   }
 
   return (
-    <Card>
-      <h2>เพิ่มบัญชีเงิน</h2>
-      <form ref={formRef} onSubmit={submit} className={styles.form} noValidate>
+    <>
+      <Button type="button" icon={Plus} onClick={() => setOpen(true)}>
+        เพิ่มบัญชีเงิน
+      </Button>
+      {open ? (
+    <div className={styles.backdrop} onClick={() => setOpen(false)}>
+    <div role="dialog" aria-modal="true" aria-labelledby={titleId} className={styles.dialog} onClick={(event) => event.stopPropagation()}>
+      <form ref={formRef} onSubmit={submit} className={styles.dialogForm} noValidate>
+        <h2 id={titleId}>เพิ่มบัญชีเงิน</h2>
         {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
         <RadioCards name="accountType" legend="ประเภทบัญชี" value={type} options={[...ACCOUNT_TYPES]} onChange={setType} />
         <TextField
@@ -108,10 +122,18 @@ export function AccountForm() {
             />
           </>
         ) : null}
-        <Button type="submit" icon={Plus} pending={pending}>
-          เพิ่มบัญชีเงิน
-        </Button>
+        <div className={styles.actions}>
+          <Button type="submit" icon={Plus} pending={pending}>
+            บันทึกบัญชีเงิน
+          </Button>
+          <Button type="button" variant="secondary" icon={X} onClick={() => setOpen(false)}>
+            ปิด
+          </Button>
+        </div>
       </form>
-    </Card>
+    </div>
+    </div>
+      ) : null}
+    </>
   );
 }

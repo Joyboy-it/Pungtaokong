@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import type { Tx } from "@/lib/db";
+import { approval } from "@/modules/approval";
 import { auction, AuctionError } from "@/modules/auction";
 import type { AuctionErrorCode } from "@/modules/auction";
 import { list as listAudit } from "@/modules/audit";
@@ -14,7 +15,7 @@ import {
   postedWriteOff,
 } from "../helpers/auction";
 import { disconnect, withRollback } from "../helpers/db";
-import { actor, approver, checker, maker, reviewAndApprove, tempDocumentStorage } from "../helpers/expenses";
+import { actor, checker, maker, reviewAndApprove, tempDocumentStorage } from "../helpers/expenses";
 
 tempDocumentStorage();
 
@@ -23,14 +24,6 @@ afterAll(async () => {
 });
 
 const rollbackTest = (fn: (tx: Tx) => Promise<void>) => withRollback(fn);
-
-/** หลังตรวจแล้ว อนุมัติจนครบจำนวน (ผู้อนุมัติใหม่ทุกครั้ง) */
-async function approveUntilApproved(tx: Tx, id: string) {
-  for (let i = 0; i < 3; i++) {
-    if ((await auction.writeOffs.act(tx, approver(), id, "approve")).status === "approved") return;
-  }
-  throw new Error("write-off did not reach approved");
-}
 
 const fails = async (promise: Promise<unknown>, code: AuctionErrorCode) => {
   const error = await promise.then(
@@ -49,9 +42,9 @@ describe("auction write-offs", () => {
       await paidPayment(tx, w, saleId, { amount: "30000.00" });
 
       const id = await draftWriteOff(tx, w, saleId, "20000.00", "ผู้ประมูลหายตัว");
+      expect((await approval.statusOf(tx, "auction_write_off", id))?.path).toBe("C");
       expect(await auction.writeOffs.act(tx, w.maker, id, "submit")).toEqual({ status: "pending_review" });
-      expect(await auction.writeOffs.act(tx, checker(), id, "review")).toEqual({ status: "pending_approval" });
-      await approveUntilApproved(tx, id);
+      expect(await auction.writeOffs.act(tx, checker(), id, "review")).toEqual({ status: "approved" });
       const posted = await auction.writeOffs.act(tx, w.maker, id, "post");
       expect(posted.status).toBe("posted");
       expect(posted.docNumber).toMatch(/^WOF-\d{4}-\d{4}$/);
@@ -99,15 +92,16 @@ describe("auction write-offs", () => {
       expect(await auction.writeOffs.get(tx, w.maker, id)).toMatchObject({ amount: "600.00", reason: "ค้างนาน" });
     }));
 
-  it("keeps the approver apart from the reviewer", () =>
+  it("the reviewer cannot reject the write-off they passed", () =>
     rollbackTest(async (tx) => {
       const w = await auctionWorld(tx);
       const saleId = await postedSale(tx, w, "1000.00");
       const id = await draftWriteOff(tx, w, saleId, "100.00");
       await auction.writeOffs.act(tx, w.maker, id, "submit");
-      const both = actor(["checker", "approver"], 3);
-      await auction.writeOffs.act(tx, both, id, "review");
-      await expect(auction.writeOffs.act(tx, both, id, "approve")).rejects.toMatchObject({ code: "SAME_AS_REVIEWER" });
+      const reviewer = checker();
+      await auction.writeOffs.act(tx, reviewer, id, "review");
+      await expect(auction.writeOffs.act(tx, reviewer, id, "reject", { reason: "ไม่ตัด" })).rejects.toMatchObject({ code: "SAME_AS_REVIEWER" });
+      expect((await auction.writeOffs.act(tx, checker(), id, "reject", { reason: "ไม่ตัด" })).status).toBe("rejected");
     }));
 
   it("two write-offs that together exceed the outstanding: the second is refused when posted", () =>

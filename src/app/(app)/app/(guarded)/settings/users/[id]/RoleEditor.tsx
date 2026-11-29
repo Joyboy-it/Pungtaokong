@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { Eye, EyeOff, KeyRound, Save } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Save, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
@@ -11,14 +11,16 @@ import { Card } from "@/ui/Card";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { focusFirstInvalidSoon } from "@/ui/focus";
 import { TextField } from "@/ui/TextField";
-import { assignRolesAction, resetPasswordAction } from "../actions";
-import { ROLES, roleDescription, roleLabel } from "../labels";
+import { normalizeUsername } from "@/modules/identity/internal/username";
+import { assignRolesAction, resetPasswordAction, setUsernameAction } from "../actions";
+import { ROLES, identityErrorMessage, roleDescription, roleLabel } from "../labels";
 import styles from "../users.module.css";
 
 export type EditableUser = {
   id: string;
   name: string;
   email: string;
+  username: string | null;
   roles: { role: Role; approverTier: number | null }[];
 };
 
@@ -27,11 +29,95 @@ type Notice = { tone: "success" | "error"; text: string };
 export function RoleEditor({ user }: { user: EditableUser }) {
   return (
     <>
-      <h1>{user.name}</h1>
-      <p>{user.email}</p>
+      <UsernameCard user={user} />
       <RolesCard user={user} />
       <ResetPasswordCard user={user} />
     </>
+  );
+}
+
+function UsernameCard({ user }: { user: EditableUser }) {
+  const router = useRouter();
+  const [username, setUsername] = useState(user.username ?? "");
+  const [error, setError] = useState<string | undefined>();
+  const [confirming, setConfirming] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const busy = useRef(false);
+  const formRef = useRef<HTMLDivElement>(null);
+  const next = normalizeUsername(username);
+
+  function requestSave() {
+    setNotice(null);
+    if (!next) {
+      setError(identityErrorMessage("INVALID_USERNAME"));
+      focusFirstInvalidSoon(formRef.current);
+      return;
+    }
+    setError(undefined);
+    if (next === user.username) {
+      setNotice({ tone: "success", text: "ชื่อผู้ใช้นี้ใช้อยู่แล้ว ไม่ได้เปลี่ยนแปลง" });
+      return;
+    }
+    setConfirming(true);
+  }
+
+  async function save(reason?: string) {
+    if (busy.current || !next) return;
+    busy.current = true;
+    setPending(true);
+    try {
+      const result = await setUsernameAction({ userId: user.id, username: next, reason: reason ?? "" });
+      setConfirming(false);
+      if (result.ok) {
+        setNotice({ tone: "success", text: `บันทึกชื่อผู้ใช้ ${next} แล้ว ครั้งต่อไปใช้ชื่อนี้เข้าสู่ระบบ` });
+        router.refresh();
+      } else {
+        setNotice({ tone: "error", text: result.message });
+      }
+    } catch {
+      setConfirming(false);
+      setNotice({ tone: "error", text: "เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง" });
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+
+  return (
+    <Card>
+      <h2>ชื่อสำหรับเข้าสู่ระบบ</h2>
+      <p>ผู้ใช้พิมพ์ชื่อนี้แทนอีเมล อีเมลของบัญชีนี้คือ {user.email} รหัสผ่านเดิมยังใช้ได้</p>
+      <div ref={formRef} className={styles.form}>
+        <TextField
+          label="ชื่อผู้ใช้"
+          helper="ตัวอักษรภาษาอังกฤษ ตัวเลข หรือขีดล่าง ความยาว 3 ถึง 30 ตัว เช่น somchai"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          error={error}
+        />
+        {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
+        <Button icon={UserRound} onClick={requestSave}>
+          บันทึกชื่อผู้ใช้
+        </Button>
+      </div>
+      <ConfirmDialog
+        open={confirming}
+        title={`เปลี่ยนชื่อผู้ใช้ของ ${user.name}`}
+        confirmLabel="ยืนยันชื่อผู้ใช้"
+        requireReason
+        pending={pending}
+        onCancel={() => setConfirming(false)}
+        onConfirm={save}
+      >
+        <p>
+          ครั้งต่อไป {user.name} เข้าสู่ระบบด้วยชื่อ <strong>{next}</strong> รหัสผ่านเดิมยังใช้ได้ และไม่ถูกออกจากระบบ
+        </p>
+      </ConfirmDialog>
+    </Card>
   );
 }
 

@@ -12,15 +12,14 @@ const FILES = [
 ];
 
 describe("AttachmentGrid", () => {
-  it("shows ดู for every file with its name, Thai type and size", () => {
+  it("shows a small file or picture that opens when clicked", () => {
     render(<AttachmentGrid files={FILES} viewHref={(id) => `/files/${id}`} />);
     const links = screen.getAllByRole("link", { name: /ดู/ });
     expect(links.map((l) => l.getAttribute("href"))).toEqual(["/files/d1", "/files/d2"]);
     expect(screen.getByText("ใบเสร็จ.pdf")).toBeTruthy();
-    expect(screen.getByText("ใบเสร็จ")).toBeTruthy();
-    expect(screen.getByText("หลักฐานการจ่าย")).toBeTruthy();
-    expect(screen.getByText("2.0 KB")).toBeTruthy();
-    expect(screen.getByText("3.0 MB")).toBeTruthy();
+    expect(screen.getByText("สลิป.png")).toBeTruthy();
+    expect(screen.getByText("ไฟล์")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "ดู สลิป.png" }).querySelector("img")?.getAttribute("src")).toBe("/files/d2");
   });
 
   it("shows ถอดออก only with onRemove, and removed files read ถอดออกแล้ว without a remove button", async () => {

@@ -3,11 +3,8 @@
   font-size: var(--fs-body);
   display: flex;
   flex-direction: column;
-  background-color: var(--shell-paper);
-  background-image: linear-gradient(var(--shell-wash), var(--shell-wash)), url("/backgrounds/app-shell.jpg");
-  background-position: center;
-  background-size: cover;
-  background-repeat: no-repeat;
+  background-color: #e9d5ff;
+  background-image: var(--bg-grid), var(--bg-gradient);
   /* เว้นที่ให้แถบล่างแบบลอย: สูง 72px + ระยะห่าง 12px + ช่องว่าง */
   padding-bottom: calc(72px + 12px + var(--space-md));
 }
@@ -196,7 +193,6 @@
   .shell,
   .entry {
     padding: 0 0 24px;
-    background-attachment: fixed;
   }
 
   .topbar {
@@ -216,6 +212,15 @@
 
   .home .main {
     width: min(1320px, 100%);
+  }
+
+  .wide .main {
+    width: min(1440px, 100%);
+  }
+
+  /* หน้าบันทึกรายจ่ายใช้จอกว้างกว่าหน้าอื่น เพื่อให้ฟอร์มด้านซ้ายไม่ถูกบิลเบียด */
+  .entry .main {
+    width: min(1760px, 100%);
   }
 }
 

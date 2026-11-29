@@ -1,9 +1,8 @@
-﻿import { ArrowLeft } from "lucide-react";
-import { can } from "@/modules/identity";
-import { LinkButton } from "@/ui/LinkButton";
+﻿import { can } from "@/modules/identity";
+import { Card } from "@/ui/Card";
 import { requirePageActor } from "../../../../guard";
+import { PageHead } from "../../../PageHead";
 import { NoPermission } from "../NoPermission";
-import styles from "../users.module.css";
 import { NewUserForm } from "./NewUserForm";
 
 export default async function NewUserPage() {
@@ -11,12 +10,14 @@ export default async function NewUserPage() {
   if (!can(actor, "users.manage")) return <NoPermission />;
   return (
     <>
-      <div className={styles.toolbar}>
-        <LinkButton href="/app/settings/users" variant="secondary" icon={ArrowLeft}>
-          ย้อนกลับ
-        </LinkButton>
-      </div>
-      <NewUserForm />
+      <PageHead
+        backHref="/app/settings/users"
+        title="เพิ่มผู้ใช้"
+        description="ตั้งชื่อสั้นสำหรับเข้าสู่ระบบ แล้วไปกำหนดบทบาทในขั้นถัดไป"
+      />
+      <Card>
+        <NewUserForm />
+      </Card>
     </>
   );
 }

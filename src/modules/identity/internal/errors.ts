@@ -9,6 +9,8 @@ export type IdentityErrorCode =
   | "WEAK_PASSWORD"
   | "EMAIL_TAKEN"
   | "INVALID_EMAIL"
+  | "USERNAME_TAKEN"
+  | "INVALID_USERNAME"
   | "ALREADY_BOOTSTRAPPED"
   | "LAST_ADMIN"
   | "INVALID_TEXT_SIZE"

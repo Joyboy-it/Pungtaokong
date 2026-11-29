@@ -59,7 +59,7 @@ export function reversalActionSpecs(
               label: "ตรวจสอบแล้ว",
               question: "ยืนยันว่าตรวจสอบคำขอยกเลิกรายการ",
               confirmLabel: "ยืนยันการตรวจสอบ",
-              done: "ตรวจสอบแล้ว ส่งต่อให้ผู้อนุมัติ",
+              done: "ตรวจสอบแล้ว พร้อมบันทึกบัญชี",
             },
             SEND_BACK,
             REJECT,
@@ -94,7 +94,7 @@ export function reversalActionSpecs(
           done: "บันทึกการยกเลิกรายการแล้ว",
         });
       }
-      if (!isMaker && !reviewed && can(actor, "record.approve")) specs.push(REJECT);
+      if (!isMaker && !reviewed && can(actor, "record.review")) specs.push(REJECT);
       return specs;
     }
     default:

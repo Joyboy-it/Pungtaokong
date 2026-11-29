@@ -1,0 +1,111 @@
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { prisma } from "@/lib/db";
+import type { Tx } from "@/lib/db";
+import { record } from "@/modules/audit";
+import { can } from "@/modules/identity";
+import type { Actor } from "@/modules/identity";
+import { SiteContentError } from "./errors";
+import { readStoredSetting } from "./parse";
+import { sniffImage } from "./sniff";
+import type { MediaMime } from "./sniff";
+
+export const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
+function storageRoot(): string {
+  const dir = process.env.SITE_MEDIA_DIR?.trim();
+  if (!dir) throw new SiteContentError("STORAGE_NOT_CONFIGURED", "SITE_MEDIA_DIR is not set");
+  return path.resolve(dir);
+}
+
+function resolveInside(root: string, key: string): string {
+  const resolved = path.resolve(root, key);
+  if (!resolved.startsWith(root + path.sep)) throw new SiteContentError("NOT_FOUND", "Storage key points outside the media directory");
+  return resolved;
+}
+
+/** ชื่อที่ผู้ใช้ตั้ง เก็บเป็นข้อความอย่างเดียว: ตัดส่วน path อักขระควบคุม และจำกัดความยาว */
+function cleanName(raw: string): string {
+  const base = raw.split(/[\\/]/).pop() ?? "";
+  const stripped = base.replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  const name = Array.from(stripped).slice(0, 200).join("");
+  return name.length > 0 ? name : "image";
+}
+
+export async function uploadMedia(
+  tx: Tx,
+  actor: Actor,
+  file: { name: string; bytes: Uint8Array },
+): Promise<{ id: string }> {
+  if (!can(actor, "content.manage")) throw new SiteContentError("FORBIDDEN", "Missing permission content.manage");
+  const { bytes } = file;
+  if (bytes.byteLength === 0) throw new SiteContentError("EMPTY", "The file is empty");
+  if (bytes.byteLength > MAX_MEDIA_BYTES) throw new SiteContentError("TOO_LARGE", "The image is larger than 5 MB");
+  const mime = sniffImage(bytes);
+  if (!mime) throw new SiteContentError("INVALID_TYPE", "Only JPEG, PNG and WebP images are accepted");
+  const root = storageRoot();
+
+  const id = randomUUID();
+  const storageKey = `${id.slice(0, 2)}/${id}`;
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const fileName = cleanName(file.name);
+
+  // เขียนไฟล์ก่อนแถว ถ้าธุรกรรมย้อนกลับจะเหลือไฟล์กำพร้า (ยอมรับ ไม่มีแถวอ้างถึงจึงไม่เปิดสาธารณะ)
+  const target = resolveInside(root, storageKey);
+  await mkdir(path.dirname(target), { recursive: true });
+  await writeFile(target, bytes, { flag: "wx" });
+  await tx.siteMedia.create({
+    data: { id, fileName, mime, size: bytes.byteLength, sha256, storageKey, uploadedBy: actor.id },
+  });
+  await record(tx, {
+    actorId: actor.id,
+    entityType: "site_media",
+    entityId: id,
+    action: "upload",
+    after: { fileName, mime, size: bytes.byteLength, sha256 },
+  });
+  return { id };
+}
+
+export type MediaFile = { mime: MediaMime; fileName: string; bytes: Uint8Array };
+
+async function readFileOf(row: { mime: string; fileName: string; storageKey: string }): Promise<MediaFile> {
+  try {
+    const bytes = await readFile(resolveInside(storageRoot(), row.storageKey));
+    return { mime: row.mime as MediaMime, fileName: row.fileName, bytes };
+  } catch (error) {
+    if (error instanceof SiteContentError) throw error;
+    throw new SiteContentError("NOT_FOUND", "The stored image is missing");
+  }
+}
+
+/** สำหรับเจ้าหน้าที่ที่มีสิทธิ์เนื้อหา: เปิดภาพใดก็ได้ รวมภาพของฉบับร่าง */
+export async function readMediaForStaff(actor: Actor, id: string): Promise<MediaFile> {
+  if (!can(actor, "content.manage") && !can(actor, "content.publish")) {
+    throw new SiteContentError("FORBIDDEN", "Missing content permission");
+  }
+  const row = await prisma.siteMedia.findUnique({ where: { id } });
+  if (!row) throw new SiteContentError("NOT_FOUND", "Image not found");
+  return readFileOf(row);
+}
+
+/** ภาพจะเปิดสาธารณะได้เมื่อมีเนื้อหาที่เผยแพร่แล้วอ้างถึง (หรือเป็นภาพในค่าตั้งที่เผยแพร่แล้ว) */
+async function isReferencedByPublished(id: string): Promise<boolean> {
+  const published = { status: "published" } as const;
+  const refs = await Promise.all([
+    prisma.siteProject.findFirst({ where: { ...published, coverMediaId: id }, select: { id: true } }),
+    prisma.siteNews.findFirst({ where: { ...published, coverMediaId: id }, select: { id: true } }),
+    prisma.siteSponsor.findFirst({ where: { ...published, logoMediaId: id }, select: { id: true } }),
+    prisma.siteAnnouncement.findFirst({ where: { ...published, imageMediaId: id }, select: { id: true } }),
+  ]);
+  if (refs.some((ref) => ref !== null)) return true;
+  const hero = await prisma.siteSetting.findUnique({ where: { key: "hero" }, select: { value: true } });
+  return readStoredSetting("hero", hero?.value)?.imageMediaId === id;
+}
+
+/** สำหรับผู้เข้าชมทั่วไป: คืนเฉพาะภาพที่ใช้ในเนื้อหาที่เผยแพร่แล้ว นอกนั้นถือว่าไม่พบ */
+export async function readPublishedMedia(id: string): Promise<MediaFile> {
+  const row = await prisma.siteMedia.findUnique({ where: { id } });
+  if (!row || !(await isReferencedByPublished(id))) throw new SiteContentError("NOT_FOUND", "Image not found");
+  return readFileOf(row);
+}

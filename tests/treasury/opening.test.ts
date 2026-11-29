@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import type { Tx } from "@/lib/db";
+import { approval } from "@/modules/approval";
 import { list as listAudit } from "@/modules/audit";
 import type { Actor } from "@/modules/identity";
 import { ledger } from "@/modules/ledger";
@@ -20,36 +21,26 @@ const actor = (roles: Actor["roles"], approverTier?: number): Actor => ({
   roles,
   ...(approverTier === undefined ? {} : { approverTier }),
 });
-const tag = () => randomUUID().slice(0, 8);
 const opening = treasury.openingBalances;
 
 async function expectCode(promise: Promise<unknown>, code: string, name = "TreasuryError") {
   await expect(promise).rejects.toMatchObject({ name, code });
 }
 
-async function newPurpose(tx: Tx) {
-  return (await treasury.createPurpose(tx, FINANCE, { name: `ทุน ${tag()}` })).id;
-}
-
-/** ร่างยอดยกมาที่กรอกครบ: เงินทั่วไป 3,000 + วัตถุประสงค์ 2,000 (รวม 5,000 ใช้เงื่อนไขอนุมัติระดับ 0) */
-async function filledDraft(tx: Tx, maker: Actor, o: { financialAccountId?: string; purposeId?: string } = {}) {
+/** ร่างยอดยกมาที่กรอกครบ 5,000 (ใช้เงื่อนไขอนุมัติระดับ 0) */
+async function filledDraft(tx: Tx, maker: Actor, o: { financialAccountId?: string } = {}) {
   const financialAccountId = o.financialAccountId ?? (await newCashAccount(tx));
-  const purposeId = o.purposeId ?? (await newPurpose(tx));
   const { id } = await opening.createDraft(tx, maker, { financialAccountId });
   await opening.saveDraft(tx, maker, id, {
     asOf: "2026-11-01",
-    lines: [
-      { purposeId: null, amount: "3000.00" },
-      { purposeId, amount: "2000.00" },
-    ],
+    lines: [{ amount: "5000.00" }],
   });
-  return { id, financialAccountId, purposeId };
+  return { id, financialAccountId };
 }
 
 async function postOpening(tx: Tx, maker: Actor, id: string) {
   await opening.act(tx, maker, id, "submit");
   await opening.act(tx, actor(["checker"]), id, "review");
-  await opening.act(tx, actor(["approver"], 1), id, "approve");
   return opening.act(tx, maker, id, "post");
 }
 
@@ -63,6 +54,7 @@ describe("opening balances", () => {
       const maker = actor(["maker"]);
       const { id } = await opening.createDraft(tx, maker, { financialAccountId });
       expect((await opening.get(tx, maker, id))?.status).toBe("draft");
+      expect((await approval.statusOf(tx, "opening_balance", id))?.path).toBe("C");
       const audit = await listAudit(tx, { entityType: "opening_balance", entityId: id });
       expect(audit.map((a) => a.action)).toEqual(["create"]);
     });
@@ -78,7 +70,7 @@ describe("opening balances", () => {
 
       await opening.act(tx, maker, first.id, "submit");
       await opening.act(tx, actor(["checker"]), first.id, "review");
-      await opening.act(tx, actor(["approver"], 1), first.id, "reject", { reason: "ยอดไม่ถูก" });
+      await opening.act(tx, actor(["checker"]), first.id, "reject", { reason: "ยอดไม่ถูก" });
       await opening.createDraft(tx, maker, { financialAccountId });
     });
   });
@@ -111,7 +103,7 @@ describe("opening balances", () => {
       await expectCode(opening.act(tx, maker, id, "submit"), "INVALID");
       await opening.saveDraft(tx, maker, id, { asOf: "2026-11-01" });
       await expectCode(opening.act(tx, maker, id, "submit"), "INVALID");
-      await opening.saveDraft(tx, maker, id, { lines: [{ purposeId: null, amount: "10.00" }] });
+      await opening.saveDraft(tx, maker, id, { lines: [{ amount: "10.00" }] });
       expect(await opening.act(tx, maker, id, "submit")).toEqual({ status: "pending_review" });
     });
   });
@@ -125,34 +117,18 @@ describe("opening balances", () => {
     });
   });
 
-  it("duplicate purpose line, bad amounts and inactive purposes are rejected", async () => {
+  it("a second line and a non-positive amount are rejected", async () => {
     await withRollback(async (tx) => {
       const maker = actor(["maker"]);
-      const purposeId = await newPurpose(tx);
       const { id } = await opening.createDraft(tx, maker, { financialAccountId: await newCashAccount(tx) });
       await expectCode(
         opening.saveDraft(tx, maker, id, {
-          lines: [
-            { purposeId, amount: "1.00" },
-            { purposeId, amount: "2.00" },
-          ],
+          lines: [{ amount: "1.00" }, { amount: "2.00" }],
         }),
         "INVALID",
       );
-      await expectCode(
-        opening.saveDraft(tx, maker, id, {
-          lines: [
-            { purposeId: null, amount: "1.00" },
-            { purposeId: null, amount: "2.00" },
-          ],
-        }),
-        "INVALID",
-      );
-      await expectCode(opening.saveDraft(tx, maker, id, { lines: [{ purposeId, amount: "0.00" }] }), "INVALID");
-      await expectCode(opening.saveDraft(tx, maker, id, { lines: [{ purposeId, amount: "-5" }] }), "INVALID");
-      await expectCode(opening.saveDraft(tx, maker, id, { lines: [{ purposeId: randomUUID(), amount: "5.00" }] }), "INVALID");
-      await treasury.deactivatePurpose(tx, FINANCE, purposeId, "เลิก");
-      await expectCode(opening.saveDraft(tx, maker, id, { lines: [{ purposeId, amount: "5.00" }] }), "INVALID");
+      await expectCode(opening.saveDraft(tx, maker, id, { lines: [{ amount: "0.00" }] }), "INVALID");
+      await expectCode(opening.saveDraft(tx, maker, id, { lines: [{ amount: "-5" }] }), "INVALID");
     });
   });
 
@@ -160,20 +136,20 @@ describe("opening balances", () => {
     await withRollback(async (tx) => {
       const maker = actor(["maker"]);
       const { id } = await filledDraft(tx, maker);
-      await opening.saveDraft(tx, maker, id, { lines: [{ purposeId: null, amount: "10.00" }] });
-      expect((await opening.get(tx, maker, id))?.lines).toEqual([{ purposeId: null, amount: "10.00" }]);
+      await opening.saveDraft(tx, maker, id, { lines: [{ amount: "10.00" }] });
+      expect((await opening.get(tx, maker, id))?.lines).toEqual([{ amount: "10.00" }]);
       const audit = await listAudit(tx, { entityType: "opening_balance", entityId: id });
       expect(audit.map((a) => a.action)).toEqual(["create", "update", "update"]);
     });
   });
 
-  it("full flow posts Dr CASH/BANK per line with purposeId and Cr OPENING_BALANCE_EQUITY and issues OPN number", async () => {
+  it("full flow posts Dr BANK and Cr OPENING_BALANCE_EQUITY and issues an OPN number", async () => {
     await withRollback(async (tx) => {
       await setTestLimits(tx);
       await ensureSystemChart(tx);
       const maker = actor(["maker"]);
       const bankId = await newCashAccount(tx, "bank");
-      const { id, purposeId } = await filledDraft(tx, maker, { financialAccountId: bankId });
+      const { id } = await filledDraft(tx, maker, { financialAccountId: bankId });
       expect(await postOpening(tx, maker, id)).toEqual({ status: "posted" });
 
       const detail = await opening.get(tx, maker, id);
@@ -189,34 +165,27 @@ describe("opening balances", () => {
       expect(entry.sourceId).toBe(id);
       expect(entry.occurredOn.toISOString().slice(0, 10)).toBe("2026-11-01");
       const debits = entry.lines.filter((l) => Number(l.debit) > 0);
-      expect(debits.map((l) => l.account.key)).toEqual(["BANK", "BANK"]);
-      expect(debits.map((l) => [l.purposeId, l.debit.toFixed(2), l.financialAccountId]).sort()).toEqual(
-        [
-          [null, "3000.00", bankId],
-          [purposeId, "2000.00", bankId],
-        ].sort(),
-      );
+      expect(debits.map((l) => l.account.key)).toEqual(["BANK"]);
+      expect(debits[0]?.debit.toFixed(2)).toBe("5000.00");
+      expect(debits[0]?.financialAccountId).toBe(bankId);
       const credits = entry.lines.filter((l) => Number(l.credit) > 0);
       expect(credits).toHaveLength(1);
       expect(credits[0]?.account.key).toBe("OPENING_BALANCE_EQUITY");
       expect(credits[0]?.credit.toFixed(2)).toBe("5000.00");
-      expect(credits[0]?.purposeId).toBeNull();
     });
   });
 
-  it("balance of the account and of each purpose match the lines", async () => {
+  it("the account balance matches the opening amount", async () => {
     await withRollback(async (tx) => {
       await setTestLimits(tx);
       await ensureSystemChart(tx);
       const maker = actor(["maker"]);
-      const { id, financialAccountId, purposeId } = await filledDraft(tx, maker);
+      const { id, financialAccountId } = await filledDraft(tx, maker);
       await postOpening(tx, maker, id);
 
       const account = (await treasury.listFinancialAccounts(tx, FINANCE)).find((a) => a.id === financialAccountId);
       expect(account?.balance).toBe("5000.00");
-      const purpose = (await treasury.listPurposes(tx, FINANCE)).find((p) => p.id === purposeId);
-      expect(purpose).toMatchObject({ balance: "2000.00", committed: "0.00", available: "2000.00" });
-      expect((await ledger.balanceOf(tx, { financialAccountId, purposeId: null })).toFixed(2)).toBe("3000.00");
+      expect((await ledger.balanceOf(tx, { financialAccountId })).toFixed(2)).toBe("5000.00");
     });
   });
 
@@ -252,7 +221,6 @@ describe("opening balances", () => {
 
       const { reversalId } = await opening.requestReversal(tx, maker, id, "กรอกยอดผิดบัญชี");
       await reversals.act(tx, actor(["checker"]), reversalId, "review");
-      await reversals.act(tx, actor(["approver"], 1), reversalId, "approve");
       await reversals.act(tx, maker, reversalId, "post");
 
       expect((await treasury.getFinancialAccount(tx, financialAccountId))?.openingAsOf).toBeNull();
@@ -262,14 +230,13 @@ describe("opening balances", () => {
     });
   });
 
-  it("reversing an opening is refused when a purpose has been spent below the reversal", async () => {
+  it("reversing an opening still posts after some of the money was spent", async () => {
     await withRollback(async (tx) => {
       await setTestLimits(tx);
       await ensureSystemChart(tx);
       const maker = actor(["maker"]);
-      const { id, financialAccountId, purposeId } = await filledDraft(tx, maker);
+      const { id, financialAccountId } = await filledDraft(tx, maker);
       await postOpening(tx, maker, id);
-      // จ่ายออกจากวัตถุประสงค์ 1,500 ทำให้เหลือ 500 กลับยอดยกมา 2,000 ไม่ได้
       await ledger.postEntry(
         tx,
         {
@@ -278,15 +245,16 @@ describe("opening balances", () => {
           occurredOn: "2026-11-05",
           lines: [
             { accountKey: "OPENING_BALANCE_EQUITY", debit: "1500.00" },
-            { accountKey: "CASH", credit: "1500.00", financialAccountId, purposeId },
+            { accountKey: "CASH", credit: "1500.00", financialAccountId },
           ],
         },
         randomUUID(),
       );
       const { reversalId } = await opening.requestReversal(tx, maker, id, "ผิดบัญชี");
       await reversals.act(tx, actor(["checker"]), reversalId, "review");
-      await reversals.act(tx, actor(["approver"], 1), reversalId, "approve");
-      await expectCode(reversals.act(tx, maker, reversalId, "post"), "PURPOSE_NEGATIVE", "ReversalError");
+      expect((await reversals.act(tx, maker, reversalId, "post")).status).toBe("posted");
+      const account = (await treasury.listFinancialAccounts(tx, FINANCE)).find((a) => a.id === financialAccountId);
+      expect(account?.balance).toBe("-1500.00");
     });
   });
 

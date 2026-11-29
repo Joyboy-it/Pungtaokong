@@ -1,0 +1,190 @@
+import type { Tx } from "@/lib/db";
+import { MoneyError, parseMoney, toDb } from "@/lib/money";
+import { record } from "@/modules/audit";
+import type { Actor } from "@/modules/identity";
+import { assertCanSee, assertMaker, clean, pageOf } from "./access";
+import { AuctionError } from "./errors";
+import { PAGE_SIZE } from "./types";
+import type { ProductInput, ProductRow, ProductStatus } from "./types";
+
+const STATUSES: readonly ProductStatus[] = ["active", "inactive"];
+
+function money(value: string, field: string, allowZero: boolean): string {
+  let amount;
+  try {
+    amount = parseMoney(value);
+  } catch (error) {
+    if (error instanceof MoneyError) throw new AuctionError("AMOUNT_INVALID", "Invalid amount", [field]);
+    throw error;
+  }
+  if (amount.lt(0) || (!allowZero && amount.lte(0))) throw new AuctionError("AMOUNT_INVALID", "The amount must not be negative", [field]);
+  return toDb(amount);
+}
+
+function stockOf(value: number | undefined): number {
+  const qty = value ?? 0;
+  if (!Number.isInteger(qty) || qty < 0) throw new AuctionError("AMOUNT_INVALID", "Stock must be a whole number that is not negative", ["stockQty"]);
+  return qty;
+}
+
+function required(value: string | undefined, field: string): string {
+  const text = clean(value);
+  if (text === null) throw new AuctionError("INCOMPLETE", `Missing ${field}`, [field]);
+  return text;
+}
+
+function statusOf(value: ProductStatus | undefined): ProductStatus {
+  const status = value ?? "active";
+  if (!STATUSES.includes(status)) throw new AuctionError("INVALID", "Unknown product status", ["status"]);
+  return status;
+}
+
+function toRow(row: {
+  id: string;
+  code: string;
+  name: string;
+  location: string | null;
+  salePrice: { toFixed(digits: number): string };
+  cost: { toFixed(digits: number): string };
+  stockQty: number;
+  unit: string;
+  status: string;
+  note: string | null;
+}): ProductRow {
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    location: row.location,
+    salePrice: row.salePrice.toFixed(2),
+    cost: row.cost.toFixed(2),
+    stockQty: row.stockQty,
+    unit: row.unit,
+    status: row.status as ProductStatus,
+    note: row.note,
+  };
+}
+
+async function taken(error: unknown): Promise<never> {
+  if (typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2002") {
+    throw new AuctionError("PRODUCT_CODE_TAKEN", "This product code is already used", ["code"]);
+  }
+  throw error;
+}
+
+export async function create(tx: Tx, by: Actor, i: ProductInput): Promise<{ id: string }> {
+  assertMaker(by, "create a product");
+  const data = {
+    code: required(i.code, "code"),
+    name: required(i.name, "name"),
+    location: clean(i.location),
+    salePrice: money(i.salePrice, "salePrice", true),
+    cost: money(i.cost ?? "0", "cost", true),
+    stockQty: stockOf(i.stockQty),
+    unit: clean(i.unit) ?? "ชุด",
+    status: statusOf(i.status),
+    note: clean(i.note),
+    createdBy: by.id,
+  };
+  await tx.$executeRaw`SAVEPOINT auction_product_write`;
+  try {
+    const row = await tx.auctionProduct.create({ data, select: { id: true } });
+    await tx.$executeRaw`RELEASE SAVEPOINT auction_product_write`;
+    await record(tx, { actorId: by.id, entityType: "auction_product", entityId: row.id, action: "create", after: { code: data.code, name: data.name, salePrice: data.salePrice, cost: data.cost, stockQty: data.stockQty, status: data.status } });
+    return row;
+  } catch (error) {
+    await tx.$executeRaw`ROLLBACK TO SAVEPOINT auction_product_write`;
+    return taken(error);
+  }
+}
+
+export async function update(tx: Tx, by: Actor, id: string, patch: Partial<ProductInput>): Promise<void> {
+  assertMaker(by, "change a product");
+  const row = await tx.auctionProduct.findUnique({ where: { id } });
+  if (!row) throw new AuctionError("NOT_FOUND", `Product ${id} not found`);
+
+  const data: Record<string, unknown> = {};
+  const before: Record<string, unknown> = {};
+  const after: Record<string, unknown> = {};
+  const set = (key: string, beforeValue: unknown, afterValue: unknown) => {
+    data[key] = afterValue;
+    before[key] = beforeValue;
+    after[key] = afterValue;
+  };
+  if (patch.code !== undefined) set("code", row.code, required(patch.code, "code"));
+  if (patch.name !== undefined) set("name", row.name, required(patch.name, "name"));
+  if (patch.location !== undefined) set("location", row.location, clean(patch.location));
+  if (patch.salePrice !== undefined) set("salePrice", row.salePrice.toFixed(2), money(patch.salePrice, "salePrice", true));
+  if (patch.cost !== undefined) set("cost", row.cost.toFixed(2), money(patch.cost, "cost", true));
+  if (patch.stockQty !== undefined) set("stockQty", row.stockQty, stockOf(patch.stockQty));
+  if (patch.unit !== undefined) set("unit", row.unit, required(patch.unit, "unit"));
+  if (patch.status !== undefined) set("status", row.status, statusOf(patch.status));
+  if (patch.note !== undefined) set("note", row.note, clean(patch.note));
+  if (Object.keys(data).length === 0) return;
+
+  await tx.$executeRaw`SAVEPOINT auction_product_write`;
+  try {
+    await tx.auctionProduct.update({ where: { id }, data });
+    await tx.$executeRaw`RELEASE SAVEPOINT auction_product_write`;
+  } catch (error) {
+    await tx.$executeRaw`ROLLBACK TO SAVEPOINT auction_product_write`;
+    return taken(error);
+  }
+  await record(tx, { actorId: by.id, entityType: "auction_product", entityId: id, action: "update", before, after });
+}
+
+export async function get(tx: Tx, actor: Actor, id: string): Promise<ProductRow> {
+  assertCanSee(actor, "Product");
+  const row = await tx.auctionProduct.findUnique({ where: { id } });
+  if (!row) throw new AuctionError("NOT_FOUND", `Product ${id} not found`);
+  return toRow(row);
+}
+
+export async function list(
+  tx: Tx,
+  actor: Actor,
+  f: { q?: string; status?: ProductStatus; page?: number } = {},
+): Promise<{ rows: ProductRow[]; total: number }> {
+  assertCanSee(actor, "Product");
+  const q = clean(f.q);
+  const where = {
+    ...(f.status ? { status: f.status } : {}),
+    ...(q
+      ? {
+          OR: [
+            { code: { contains: q, mode: "insensitive" as const } },
+            { name: { contains: q, mode: "insensitive" as const } },
+            { location: { contains: q, mode: "insensitive" as const } },
+          ],
+        }
+      : {}),
+  };
+  const page = pageOf(f.page);
+  const [total, rows] = await Promise.all([
+    tx.auctionProduct.count({ where }),
+    tx.auctionProduct.findMany({
+      where,
+      orderBy: [{ name: "asc" }, { code: "asc" }],
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+    }),
+  ]);
+  return { rows: rows.map(toRow), total };
+}
+
+/** ลบได้เฉพาะสินค้าที่ยังไม่ถูกใช้ในยอดขาย ของที่ใช้อยู่ปิดใช้งานแทน */
+export async function remove(tx: Tx, by: Actor, id: string): Promise<void> {
+  assertMaker(by, "delete a product");
+  const row = await tx.auctionProduct.findUnique({ where: { id } });
+  if (!row) throw new AuctionError("NOT_FOUND", `Product ${id} not found`);
+  const used = await tx.auctionSaleItem.count({ where: { productId: id } });
+  if (used > 0) throw new AuctionError("PRODUCT_IN_USE", "This product is used on a sale and cannot be deleted");
+  await tx.auctionProduct.delete({ where: { id } });
+  await record(tx, {
+    actorId: by.id,
+    entityType: "auction_product",
+    entityId: id,
+    action: "delete",
+    before: { code: row.code, name: row.name },
+  });
+}

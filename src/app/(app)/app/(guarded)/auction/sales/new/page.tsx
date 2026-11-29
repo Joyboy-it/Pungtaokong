@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { withTransaction } from "@/lib/db";
 import { AuctionError, auction } from "@/modules/auction";
+import { treasury } from "@/modules/treasury";
 import { can } from "@/modules/identity";
 import { Banner } from "@/ui/Banner";
 import { requirePageActor } from "../../../../guard";
@@ -29,10 +30,22 @@ export default async function NewSalePage({ searchParams }: { searchParams: Prom
   }
 
   const data = await withTransaction(async (tx) => {
-    const [recentEvents, recentBidders] = await Promise.all([auction.events.list(tx, actor, { page: 1 }), auction.bidders.list(tx, actor, { page: 1 })]);
+    const [recentEvents, recentBidders, productPage, accounts] = await Promise.all([
+      auction.events.list(tx, actor, { page: 1 }),
+      auction.bidders.list(tx, actor, { page: 1 }),
+      auction.products.list(tx, actor, { status: "active", page: 1 }),
+      treasury.listFinancialAccounts(tx, actor, { activeOnly: true }),
+    ]);
     const pickedEvent = eventParam.success ? await loadOrNull(() => auction.events.get(tx, actor, eventParam.data)) : null;
     const pickedBidder = bidderParam.success ? await loadOrNull(() => auction.bidders.get(tx, actor, bidderParam.data)) : null;
-    return { recentEvents: recentEvents.rows, recentBidders: recentBidders.rows, pickedEvent, pickedBidder };
+    return {
+      recentEvents: recentEvents.rows,
+      recentBidders: recentBidders.rows,
+      products: productPage.rows,
+      cashAccounts: accounts.filter((account) => account.type === "cash").map(({ id: accountId, name }) => ({ id: accountId, name })),
+      pickedEvent,
+      pickedBidder,
+    };
   });
 
   const events = [...(data.pickedEvent ? [data.pickedEvent] : []), ...data.recentEvents.filter((row) => row.id !== data.pickedEvent?.id)];
@@ -46,6 +59,8 @@ export default async function NewSalePage({ searchParams }: { searchParams: Prom
       <SaleWizard
         events={events.map(({ id, name, heldOn }) => ({ id, name, heldOn }))}
         bidders={usable.map(toChoice)}
+        products={data.products.map(({ id: productId, code, name, location, salePrice, unit, stockQty }) => ({ id: productId, code, name, location, salePrice, unit, stockQty }))}
+        cashAccounts={data.cashAccounts}
         initialEventId={data.pickedEvent?.id}
         initialBidder={picked}
       />

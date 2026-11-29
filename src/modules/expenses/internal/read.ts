@@ -1,6 +1,6 @@
 import Decimal from "decimal.js";
 import type { Tx } from "@/lib/db";
-import { sumMoney, toDb } from "@/lib/money";
+import { formatQuantity, sumMoney, toDb } from "@/lib/money";
 import { approval, canView } from "@/modules/approval";
 import type { CaseSummary, Status } from "@/modules/approval";
 import { documents } from "@/modules/documents";
@@ -58,7 +58,6 @@ function toRow(row: ExpenseDbRow, state: CaseSummary, names: Map<string, string>
     payee: row.payee,
     vendorRef: row.vendorRef,
     expenseDate: toDay(row.expenseDate),
-    purposeId: row.purposeId,
     total: toDb(totalOf(row)),
     status: state.status,
     round: state.round,
@@ -92,6 +91,8 @@ export async function get(tx: Tx, actor: Actor, id: string): Promise<ExpenseDeta
       categoryId: l.categoryId,
       categoryName: categoryName.get(l.categoryId) ?? UNKNOWN_NAME,
       description: l.description,
+      quantity: formatQuantity(new Decimal(l.quantity.toString())),
+      unitPrice: (l.unitPrice ?? l.amount).toFixed(2),
       amount: l.amount.toFixed(2),
     })),
     files,
@@ -125,11 +126,21 @@ export async function get(tx: Tx, actor: Actor, id: string): Promise<ExpenseDeta
   };
 }
 
+const EMPTY_COUNTS: Record<Status, number> = {
+  draft: 0,
+  pending_review: 0,
+  pending_approval: 0,
+  approved: 0,
+  posted: 0,
+  rejected: 0,
+  cancelled: 0,
+};
+
 export async function list(
   tx: Tx,
   actor: Actor,
   f: { page?: number; status?: Status[]; from?: string; to?: string } = {},
-): Promise<{ rows: ExpenseRow[]; total: number }> {
+): Promise<{ rows: ExpenseRow[]; total: number; counts: Record<Status, number> & { all: number } }> {
   const seesAll = can(actor, "record.review") || can(actor, "record.approve") || can(actor, "report.view") || can(actor, "audit.view");
   const dateRange = f.from || f.to ? { ...(f.from ? { gte: new Date(`${f.from}T00:00:00.000Z`) } : {}), ...(f.to ? { lte: new Date(`${f.to}T00:00:00.000Z`) } : {}) } : undefined;
   const rows = await tx.expense.findMany({
@@ -138,15 +149,17 @@ export async function list(
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   });
   const states = await approval.statusOfMany(tx, RECORD_TYPE, rows.map((r) => r.id));
-  const visible = rows.flatMap((row) => {
+  const dated = rows.flatMap((row) => {
     const state = states.get(row.id);
     if (!state || !viewCheck(actor, row, state)) return [];
-    if (f.status && !f.status.includes(state.status)) return [];
     return [{ row, state }];
   });
+  const counts = { ...EMPTY_COUNTS, all: dated.length };
+  for (const item of dated) counts[item.state.status] += 1;
+  const visible = f.status && f.status.length > 0 ? dated.filter((item) => f.status?.includes(item.state.status)) : dated;
 
   const page = Math.max(1, Math.floor(f.page ?? 1));
   const pageItems = visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const names = await displayNames(tx, pageItems.map((p) => p.row.makerId));
-  return { rows: pageItems.map((p) => toRow(p.row, p.state, names)), total: visible.length };
+  return { rows: pageItems.map((p) => toRow(p.row, p.state, names)), total: visible.length, counts };
 }

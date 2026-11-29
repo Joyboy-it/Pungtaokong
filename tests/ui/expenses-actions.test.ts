@@ -94,6 +94,10 @@ describe("expense actions input validation", () => {
       await saveExpenseDraftAction({ id: ID, patch: { expenseDate: "yesterday" } }),
       await saveExpenseDraftAction({ id: ID, patch: { lines: [{ categoryId: "x", description: "", amount: "1" }] } }),
       await saveExpenseDraftAction({ id: ID, patch: { payee: "x".repeat(201) } }),
+      await saveExpenseDraftAction({
+        id: ID,
+        patch: { lines: [{ categoryId: ID, description: "", amount: "1", quantity: "1".repeat(41), unitPrice: "1" }] },
+      }),
       await removeExpenseFileAction({ id: ID, documentId: "nope", reason: "x" }),
       await previewExpenseAction({ id: "nope" }),
       await submitExpenseAction({ id: "nope" }),
@@ -151,20 +155,33 @@ describe("expense actions against the database", () => {
     });
   });
 
-  it("NO_LIMITS maps to the Thai setup message and leaves the draft untouched", async () => {
+  it("a line's quantity and unit price reach the module, and an amount that does not match is refused", async () => {
     const me = maker();
     state.requireActor.mockResolvedValue(me);
     await withRollback(async (tx) => {
       state.withTransaction.mockImplementation(async (fn: (tx: Tx) => unknown) => fn(tx));
       const w = await world(tx);
       const id = await draftExpense(tx, me, w);
-      vi.spyOn(settings, "requirementFor").mockRejectedValue(new SettingsError("NO_LIMITS", "No limits"));
+      const line = (amount: string) => [{ categoryId: w.categoryId, description: "ค่าของ", quantity: "2.5", unitPrice: "120.00", amount }];
 
-      expect(await submitExpenseAction({ id })).toEqual({
-        ok: false,
-        message: "ยังไม่ได้ตั้งวงเงินอนุมัติ กรุณาแจ้งผู้ดูแลระบบ",
-      });
-      expect((await expenses.get(tx, me, id)).status).toBe("draft");
+      expect(await saveExpenseDraftAction({ id, patch: { lines: line("300.00") } })).toEqual({ ok: true });
+      expect((await expenses.get(tx, me, id)).lines[0]).toMatchObject({ quantity: "2.5", unitPrice: "120.00", amount: "300.00" });
+      expect((await saveExpenseDraftAction({ id, patch: { lines: line("299.00") } })).ok).toBe(false);
+    });
+  });
+
+  it("submit does not consult approval limits", async () => {
+    const me = maker();
+    state.requireActor.mockResolvedValue(me);
+    await withRollback(async (tx) => {
+      state.withTransaction.mockImplementation(async (fn: (tx: Tx) => unknown) => fn(tx));
+      const w = await world(tx);
+      const id = await draftExpense(tx, me, w);
+      const limits = vi.spyOn(settings, "requirementFor").mockRejectedValue(new SettingsError("NO_LIMITS", "No limits"));
+
+      expect(await submitExpenseAction({ id })).toEqual({ ok: true });
+      expect(limits).not.toHaveBeenCalled();
+      expect((await expenses.get(tx, me, id)).status).toBe("pending_review");
     });
   });
 

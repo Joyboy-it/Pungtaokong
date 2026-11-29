@@ -4,9 +4,8 @@ import type { Tx } from "@/lib/db";
 import { toDb } from "@/lib/money";
 import { list as listAudit } from "@/modules/audit";
 import { LedgerError, ledger } from "@/modules/ledger";
-import { treasury } from "@/modules/treasury";
 import { disconnect, withRollback } from "../helpers/db";
-import { FINANCE, newCashAccount } from "../helpers/treasury";
+import { newCashAccount } from "../helpers/treasury";
 
 afterAll(async () => {
   await disconnect();
@@ -14,7 +13,6 @@ afterAll(async () => {
 
 const ACTOR = randomUUID();
 
-const newPurpose = async (tx: Tx) => (await treasury.createPurpose(tx, FINANCE, { name: `ทดสอบ ${randomUUID().slice(0, 8)}` })).id;
 const DAY = "2026-11-26";
 
 /** สร้างผังบัญชีทดสอบในธุรกรรมที่จะถูกย้อนกลับ ใช้คีย์สุ่มเพื่อไม่ชนข้อมูลจริง */
@@ -118,12 +116,11 @@ describe("ledger.postEntry and balanceOf", () => {
     });
   });
 
-  it("balanceOf filters by purpose (null = general), financial account and date", async () => {
+  it("balanceOf filters by financial account and date", async () => {
     await withRollback(async (tx) => {
       const k = await chart(tx);
-      const purpose = await newPurpose(tx);
       const bank = await newCashAccount(tx, "bank");
-      const entry = (occurredOn: string, line: { purposeId?: string; financialAccountId?: string }, amount: string) =>
+      const entry = (occurredOn: string, line: { financialAccountId?: string }, amount: string) =>
         ledger.postEntry(
           tx,
           {
@@ -138,13 +135,11 @@ describe("ledger.postEntry and balanceOf", () => {
           ACTOR,
         );
       await entry("2026-01-10", {}, "100.00");
-      await entry("2026-02-10", { purposeId: purpose }, "40.00");
-      await entry("2026-03-10", { purposeId: purpose, financialAccountId: bank }, "10.00");
+      await entry("2026-02-10", {}, "40.00");
+      await entry("2026-03-10", { financialAccountId: bank }, "10.00");
 
       const cash = { accountKey: k.cash };
       expect(toDb(await ledger.balanceOf(tx, cash))).toBe("150.00");
-      expect(toDb(await ledger.balanceOf(tx, { ...cash, purposeId: null }))).toBe("100.00");
-      expect(toDb(await ledger.balanceOf(tx, { ...cash, purposeId: purpose }))).toBe("50.00");
       expect(toDb(await ledger.balanceOf(tx, { ...cash, financialAccountId: bank }))).toBe("10.00");
       expect(toDb(await ledger.balanceOf(tx, { ...cash, asOf: "2026-02-28" }))).toBe("140.00");
     });
@@ -154,17 +149,16 @@ describe("ledger.postEntry and balanceOf", () => {
 describe("ledger.reverseEntry", () => {
   async function postedEntry(tx: Tx) {
     const k = await chart(tx);
-    const purpose = await newPurpose(tx);
     const { entryId } = await post(tx, [
-      { accountKey: k.cash, debit: "250.00", purposeId: purpose },
+      { accountKey: k.cash, debit: "250.00" },
       { accountKey: k.revenue, credit: "250.00" },
     ]);
-    return { k, entryId, purpose };
+    return { k, entryId };
   }
 
   it("negates every line and nets the balance to zero", async () => {
     await withRollback(async (tx) => {
-      const { k, entryId, purpose } = await postedEntry(tx);
+      const { k, entryId } = await postedEntry(tx);
       const { entryId: reversalId } = await ledger.reverseEntry(tx, {
         entryId,
         occurredOn: DAY,
@@ -174,7 +168,6 @@ describe("ledger.reverseEntry", () => {
       expect(reversalId).not.toBe(entryId);
       expect(toDb(await ledger.balanceOf(tx, { accountKey: k.cash }))).toBe("0.00");
       expect(toDb(await ledger.balanceOf(tx, { accountKey: k.revenue }))).toBe("0.00");
-      expect(toDb(await ledger.balanceOf(tx, { accountKey: k.cash, purposeId: purpose }))).toBe("0.00");
     });
   });
 

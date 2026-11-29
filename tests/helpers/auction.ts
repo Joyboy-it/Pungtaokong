@@ -1,8 +1,9 @@
+import { randomUUID } from "node:crypto";
 import type { Tx } from "@/lib/db";
 import { auction } from "@/modules/auction";
 import type { Actor } from "@/modules/identity";
 import { reversals } from "@/modules/reversals";
-import { approver, checker, daysAgo, maker, pdf, reviewAndApprove, today, world } from "./expenses";
+import { checker, daysAgo, maker, pdf, reviewAndApprove, today, world } from "./expenses";
 import type { World } from "./expenses";
 
 export type AuctionWorld = World & { maker: Actor; eventId: string; bidderId: string; eventDate: string };
@@ -17,10 +18,29 @@ export async function auctionWorld(tx: Tx): Promise<AuctionWorld> {
   return { ...w, maker: by, eventId, bidderId, eventDate };
 }
 
-/** ร่างยอดขาย (รายการเดียว) ที่กรอกครบ ยังไม่ส่งตรวจ */
+/** สินค้าในคลังสำหรับเทส รหัสไม่ซ้ำ จำนวนในทะเบียนไม่เกี่ยวกับยอดขาย */
+export async function catalogProduct(
+  tx: Tx,
+  by: Actor,
+  o: { name?: string; salePrice?: string; cost?: string; stockQty?: number; location?: string } = {},
+): Promise<string> {
+  const { id } = await auction.products.create(tx, by, {
+    code: `P-${randomUUID().slice(0, 8)}`,
+    name: o.name ?? "พระบูชา",
+    location: o.location,
+    salePrice: o.salePrice ?? "0.00",
+    cost: o.cost ?? "0.00",
+    stockQty: o.stockQty ?? 0,
+    unit: "องค์",
+  });
+  return id;
+}
+
+/** ร่างยอดขาย (รายการเดียว จำนวน 1) ที่กรอกครบ ยังไม่ส่งตรวจ */
 export async function draftSale(tx: Tx, w: AuctionWorld, amount = "50000.00", by: Actor = w.maker): Promise<string> {
   const { id } = await auction.sales.createDraft(tx, by, { eventId: w.eventId, bidderId: w.bidderId });
-  await auction.sales.saveDraft(tx, by, id, { items: [{ description: "พระบูชา", price: amount }] });
+  const productId = await catalogProduct(tx, by, { salePrice: amount });
+  await auction.sales.saveDraft(tx, by, id, { items: [{ productId, price: amount, quantity: 1 }] });
   return id;
 }
 
@@ -144,12 +164,9 @@ export async function entryLines(tx: Tx, entryId: string): Promise<{ key: string
     .sort((a, b) => a.key.localeCompare(b.key));
 }
 
-/** คำขอกลับรายการ → ตรวจ → อนุมัติ → Post จนสำเร็จ */
+/** คำขอกลับรายการ → ตรวจ → Post จนสำเร็จ */
 export async function postReversal(tx: Tx, reversalId: string, by: Actor): Promise<void> {
   await reversals.act(tx, checker(), reversalId, "review");
-  for (let i = 0; i < 3; i++) {
-    if ((await reversals.act(tx, approver(), reversalId, "approve")).status === "approved") break;
-  }
   await reversals.act(tx, by, reversalId, "post");
 }
 

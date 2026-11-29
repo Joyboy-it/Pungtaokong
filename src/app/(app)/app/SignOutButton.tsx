@@ -20,6 +20,8 @@ export function SignOutButton() {
     setPending(true);
     setFailed(false);
     try {
+      const revoked = await authClient.revokeSessions();
+      if (revoked?.error) throw new Error("revoke-sessions rejected");
       const result = await authClient.signOut();
       if (result?.error) throw new Error("sign-out rejected");
       router.push("/login");

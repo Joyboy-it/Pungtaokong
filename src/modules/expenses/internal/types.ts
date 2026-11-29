@@ -8,14 +8,14 @@ export const MAX_FILES = 10;
 export type ExpenseFlag = "backdated" | "no_evidence" | "duplicate";
 export type PaymentMethod = "cash" | "transfer" | "cheque";
 
-export type ExpenseLineInput = { categoryId: string; description: string; amount: string };
+/** quantity และ unitPrice ส่งมาพร้อมกันหรือไม่ส่งเลย ไม่ส่ง = จำนวน 1 ราคาเท่า amount ส่งแล้ว amount ต้องเท่ากับ จำนวน × ราคา ปัด 2 ตำแหน่ง */
+export type ExpenseLineInput = { categoryId: string; description: string; amount: string; quantity?: string; unitPrice?: string };
 
-/** ฟิลด์ที่ไม่ส่งมา = คงเดิม; vendorRef / purposeId / เหตุผลต่าง ๆ ส่ง null หรือข้อความว่างเพื่อล้างค่า */
+/** ฟิลด์ที่ไม่ส่งมา = คงเดิม; vendorRef / เหตุผลต่าง ๆ ส่ง null หรือข้อความว่างเพื่อล้างค่า */
 export type ExpenseDraftInput = {
   payee?: string;
   vendorRef?: string | null;
   expenseDate?: string;
-  purposeId?: string | null;
   description?: string | null;
   backdatedReason?: string | null;
   noEvidenceReason?: string | null;
@@ -41,7 +41,6 @@ export type ExpenseRow = {
   payee: string | null;
   vendorRef: string | null;
   expenseDate: string | null;
-  purposeId: string | null;
   total: string;
   status: Status;
   round: number;
@@ -66,7 +65,17 @@ export type ExpenseDetail = ExpenseRow & {
   backdatedReason: string | null;
   noEvidenceReason: string | null;
   duplicateAckReason: string | null;
-  lines: { id: string; categoryId: string; categoryName: string; description: string; amount: string }[];
+  lines: {
+    id: string;
+    categoryId: string;
+    categoryName: string;
+    description: string;
+    /** เช่น "2.5" หรือ "1" */
+    quantity: string;
+    /** แถวเก่าที่ไม่มีราคาต่อหน่วยใช้ยอดบรรทัด */
+    unitPrice: string;
+    amount: string;
+  }[];
   files: DocumentRow[];
   history: { round: number; action: string; actorId: string; actorName: string; reason: string | null; at: Date }[];
   payment: {

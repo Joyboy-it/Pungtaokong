@@ -17,7 +17,6 @@ export default async function EditOpeningPage({ params }: { params: Promise<{ id
   const data = await withTransaction(async (tx) => ({
     detail: await treasury.openingBalances.get(tx, actor, id),
     accounts: await treasury.listFinancialAccounts(tx, actor),
-    purposes: await treasury.listPurposes(tx, actor, { activeOnly: true }),
   }));
   const { detail } = data;
   if (!detail) notFound();
@@ -37,7 +36,6 @@ export default async function EditOpeningPage({ params }: { params: Promise<{ id
       <BackLink href={`/app/treasury/opening/${id}`} />
       <OpeningWizard
         accounts={data.accounts.filter((a) => a.active || a.id === detail.financialAccountId).map(({ id: accountId, name }) => ({ id: accountId, name }))}
-        purposes={data.purposes.map(({ id: purposeId, name }) => ({ id: purposeId, name }))}
         draft={{ id: detail.id, financialAccountId: detail.financialAccountId, asOf: detail.asOf, lines: detail.lines }}
       />
     </>

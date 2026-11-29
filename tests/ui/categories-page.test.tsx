@@ -92,15 +92,18 @@ describe("categories page", () => {
     mocks.requireActor.mockResolvedValue({ id: "a", roles: ["system_admin"] });
     render(await CategoriesPage());
 
-    const expense = screen.getByRole("heading", { name: "รายจ่าย" }).closest("section") as HTMLElement;
+    const expense = screen.getByRole("region", { name: "รายจ่าย" });
     const rows = within(expense).getAllByRole("listitem").map((li) => li.textContent ?? "");
     expect(rows.findIndex((t) => t.includes("สาธารณูปโภค") && t.includes("5020 ค่าสาธารณูปโภค"))).toBe(0);
     expect(rows[1]).toContain("ค่าไฟ");
     expect(rows[2]).toContain("เลิกใช้");
     expect(rows[2]).toContain("ปิดใช้งาน");
+    expect(within(expense).getByText("หมวดที่ปิดใช้งาน 1 รายการ")).toBeTruthy();
     expect(within(expense).queryByRole("button", { name: "ปิดใช้งานหมวด เลิกใช้" })).toBeNull();
 
-    const income = screen.getByRole("heading", { name: "รายรับ" }).closest("section") as HTMLElement;
+    cleanup();
+    render(await CategoriesPage({ searchParams: Promise.resolve({ tab: "income" }) }));
+    const income = screen.getByRole("region", { name: "รายรับ" });
     expect(within(income).getByText("บริจาค")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /ลบ/ })).toBeNull();
   });
@@ -114,7 +117,9 @@ describe("CategoryForm", () => {
   const accounts = ACCOUNTS.filter((a) => a.active).map(({ key, code, name, type }) => ({ key, code, name, type }));
 
   it("offers only expense accounts and expense main categories for an expense category", async () => {
+    const user = userEvent.setup();
     render(<CategoryForm roots={roots} accounts={accounts as never} canManageChart={false} />);
+    await user.click(screen.getByRole("button", { name: "เพิ่มหมวดหมู่" }));
     const accountSelect = screen.getByLabelText("บัญชีที่ผูก") as HTMLSelectElement;
     expect(Array.from(accountSelect.options).map((o) => o.textContent)).toEqual([
       "5010 ค่าใช้จ่ายสำนักงาน",
@@ -127,6 +132,7 @@ describe("CategoryForm", () => {
   it("switching to income changes both lists, and the inactive revenue account is not offered", async () => {
     const user = userEvent.setup();
     render(<CategoryForm roots={roots} accounts={accounts as never} canManageChart={false} />);
+    await user.click(screen.getByRole("button", { name: "เพิ่มหมวดหมู่" }));
     await user.selectOptions(screen.getByLabelText("ชนิด"), "income");
     expect(Array.from((screen.getByLabelText("บัญชีที่ผูก") as HTMLSelectElement).options).map((o) => o.textContent)).toEqual([
       "4020 รายได้เงินบริจาค",
@@ -141,6 +147,7 @@ describe("CategoryForm", () => {
     const user = userEvent.setup();
     render(<CategoryForm roots={roots} accounts={accounts as never} canManageChart={false} />);
     await user.click(screen.getByRole("button", { name: "เพิ่มหมวดหมู่" }));
+    await user.click(screen.getByRole("button", { name: "บันทึกหมวดหมู่" }));
     expect(mocks.createCategoryAction).not.toHaveBeenCalled();
     expect(screen.getByLabelText("ชื่อหมวดหมู่").getAttribute("aria-invalid")).toBe("true");
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("ชื่อหมวดหมู่")));
@@ -151,7 +158,7 @@ describe("CategoryForm", () => {
     await user.type(screen.getByLabelText("ชื่อหมวดหมู่"), "ค่าน้ำ");
     await user.selectOptions(screen.getByLabelText("หมวดหลัก"), "c1");
     await user.selectOptions(screen.getByLabelText("บัญชีที่ผูก"), "UTIL");
-    await user.click(screen.getByRole("button", { name: "เพิ่มหมวดหมู่" }));
+    await user.click(screen.getByRole("button", { name: "บันทึกหมวดหมู่" }));
 
     await waitFor(() =>
       expect(mocks.createCategoryAction).toHaveBeenCalledWith({
@@ -170,8 +177,9 @@ describe("CategoryForm", () => {
     const user = userEvent.setup();
     mocks.createCategoryAction.mockResolvedValueOnce({ ok: false, message: "มีหมวดหมู่ชื่อนี้อยู่แล้วในระดับเดียวกัน กรุณาใช้ชื่ออื่น" });
     render(<CategoryForm roots={roots} accounts={accounts as never} canManageChart={false} />);
-    await user.type(screen.getByLabelText("ชื่อหมวดหมู่"), "สาธารณูปโภค");
     await user.click(screen.getByRole("button", { name: "เพิ่มหมวดหมู่" }));
+    await user.type(screen.getByLabelText("ชื่อหมวดหมู่"), "สาธารณูปโภค");
+    await user.click(screen.getByRole("button", { name: "บันทึกหมวดหมู่" }));
     expect((await screen.findByRole("alert")).textContent).toContain("มีหมวดหมู่ชื่อนี้อยู่แล้ว");
     expect((screen.getByLabelText("ชื่อหมวดหมู่") as HTMLInputElement).value).toBe("สาธารณูปโภค");
   });
@@ -180,11 +188,12 @@ describe("CategoryForm", () => {
     const user = userEvent.setup();
     const noExpense = accounts.filter((a) => a.type !== "expense");
     const { rerender } = render(<CategoryForm roots={roots} accounts={noExpense as never} canManageChart={false} />);
+    await user.click(screen.getByRole("button", { name: "เพิ่มหมวดหมู่" }));
     expect(screen.queryByLabelText("บัญชีที่ผูก")).toBeNull();
     expect(screen.getByRole("status").textContent).toContain("ติดต่อผู้ดูแลการเงิน");
     expect(screen.queryByRole("link")).toBeNull();
     await user.type(screen.getByLabelText("ชื่อหมวดหมู่"), "ใหม่");
-    await user.click(screen.getByRole("button", { name: "เพิ่มหมวดหมู่" }));
+    await user.click(screen.getByRole("button", { name: "บันทึกหมวดหมู่" }));
     expect(mocks.createCategoryAction).not.toHaveBeenCalled();
 
     rerender(<CategoryForm roots={roots} accounts={noExpense as never} canManageChart />);
@@ -196,8 +205,9 @@ describe("CategoryForm", () => {
     let release: (value: { ok: true }) => void = () => undefined;
     mocks.createCategoryAction.mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
     render(<CategoryForm roots={roots} accounts={accounts as never} canManageChart={false} />);
+    await user.click(screen.getByRole("button", { name: "เพิ่มหมวดหมู่" }));
     await user.type(screen.getByLabelText("ชื่อหมวดหมู่"), "ใหม่");
-    const button = screen.getByRole("button", { name: "เพิ่มหมวดหมู่" });
+    const button = screen.getByRole("button", { name: "บันทึกหมวดหมู่" });
     await user.click(button);
     await user.click(button);
     expect(mocks.createCategoryAction).toHaveBeenCalledTimes(1);

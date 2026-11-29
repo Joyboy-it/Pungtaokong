@@ -16,9 +16,7 @@ vi.mock("@/lib/db", async (importOriginal) => ({
 
 import {
   createFinancialAccountAction,
-  createPurposeAction,
   deactivateFinancialAccountAction,
-  deactivatePurposeAction,
 } from "@/app/(app)/app/(guarded)/treasury/actions";
 import {
   actOnOpeningAction,
@@ -64,8 +62,6 @@ beforeEach(() => {
 const allActions = () => [
   createFinancialAccountAction({ name: "x", type: "cash" }),
   deactivateFinancialAccountAction({ id: ID, reason: "x" }),
-  createPurposeAction({ name: "x" }),
-  deactivatePurposeAction({ id: ID, reason: "x" }),
   createOpeningDraftAction({ financialAccountId: ID }),
   saveOpeningDraftAction({ id: ID, asOf: "2026-11-01" }),
   actOnOpeningAction({ id: ID, action: "submit" }),
@@ -84,9 +80,7 @@ describe("treasury actions without permission", () => {
   it("createFinancialAccountAction by a maker returns the Thai forbidden message and does not open a transaction", async () => {
     state.requireActor.mockResolvedValue(MAKER);
     expect(await createFinancialAccountAction({ name: "x", type: "cash" })).toEqual(FORBIDDEN);
-    expect(await createPurposeAction({ name: "x" })).toEqual(FORBIDDEN);
     expect(await deactivateFinancialAccountAction({ id: ID, reason: "x" })).toEqual(FORBIDDEN);
-    expect(await deactivatePurposeAction({ id: ID, reason: "x" })).toEqual(FORBIDDEN);
     expect(state.withTransaction).not.toHaveBeenCalled();
   });
 
@@ -108,8 +102,6 @@ describe("treasury actions input validation", () => {
     const bad = [
       await createFinancialAccountAction({ name: "  ", type: "cash" }),
       await createFinancialAccountAction({ name: "x", type: "wallet" as never }),
-      await createPurposeAction({ name: "" }),
-      await deactivatePurposeAction({ id: "not-a-uuid", reason: "x" }),
       await deactivateFinancialAccountAction({ id: "not-a-uuid", reason: "x" }),
     ];
     for (const result of bad) {
@@ -124,7 +116,7 @@ describe("treasury actions input validation", () => {
 });
 
 describe("treasury actions against the database", () => {
-  it("a finance_admin creates a bank account and a purpose, audited", async () => {
+  it("a finance_admin creates a bank account, audited", async () => {
     state.requireActor.mockResolvedValue(FINANCE);
     await withRollback(async (tx) => {
       state.withTransaction.mockImplementation(async (fn: (tx: Tx) => unknown) => fn(tx));
@@ -135,10 +127,6 @@ describe("treasury actions against the database", () => {
       const account = (await treasury.listFinancialAccounts(tx, FINANCE)).find((a) => a.name === name);
       expect(account).toMatchObject({ type: "bank", bankName: "ธนาคารทดสอบ", active: true });
       expect(await listAudit(tx, { entityType: "financial_account", entityId: account?.id })).toHaveLength(1);
-
-      const purposeName = `โครงการ ${tag()}`;
-      expect(await createPurposeAction({ name: purposeName, description: "ทดสอบ" })).toEqual({ ok: true });
-      expect((await treasury.listPurposes(tx, FINANCE)).some((p) => p.name === purposeName)).toBe(true);
     });
   });
 
@@ -147,8 +135,8 @@ describe("treasury actions against the database", () => {
     await withRollback(async (tx) => {
       state.withTransaction.mockImplementation(async (fn: (tx: Tx) => unknown) => fn(tx));
       const name = `ซ้ำ ${tag()}`;
-      expect(await createPurposeAction({ name })).toEqual({ ok: true });
-      expect(await createPurposeAction({ name: ` ${name.toUpperCase()} ` })).toEqual({
+      expect(await createFinancialAccountAction({ name, type: "cash" })).toEqual({ ok: true });
+      expect(await createFinancialAccountAction({ name: ` ${name.toUpperCase()} `, type: "cash" })).toEqual({
         ok: false,
         message: "ชื่อนี้ถูกใช้แล้ว กรุณาใช้ชื่ออื่น",
       });
@@ -163,7 +151,7 @@ describe("treasury actions against the database", () => {
       await putMoney(tx, { financialAccountId: id, amount: "100.00" });
       expect(await deactivateFinancialAccountAction({ id, reason: "เลิกใช้" })).toEqual({
         ok: false,
-        message: "ปิดใช้งานไม่ได้ เพราะยังมียอดคงเหลือหรือเงินที่กันไว้ กรุณาใช้หรือโอนให้หมดก่อน",
+        message: "ปิดใช้งานไม่ได้ เพราะยังมียอดคงเหลือ กรุณาใช้หรือโอนให้หมดก่อน",
       });
       expect((await treasury.listFinancialAccounts(tx, FINANCE)).find((a) => a.id === id)?.active).toBe(true);
     });
@@ -190,7 +178,7 @@ describe("treasury actions against the database", () => {
       const id = (created as { id: string }).id;
 
       expect(await actOnOpeningAction({ id, action: "submit" })).toMatchObject({ ok: false });
-      expect(await saveOpeningDraftAction({ id, asOf: "2026-11-01", lines: [{ purposeId: null, amount: "500.00" }] })).toEqual({ ok: true });
+      expect(await saveOpeningDraftAction({ id, asOf: "2026-11-01", lines: [{ amount: "500.00" }] })).toEqual({ ok: true });
       expect(await actOnOpeningAction({ id, action: "submit" })).toEqual({ ok: true, status: "pending_review" });
       const detail = await treasury.openingBalances.get(tx, MAKER, id);
       expect(detail).toMatchObject({ status: "pending_review", asOf: "2026-11-01" });

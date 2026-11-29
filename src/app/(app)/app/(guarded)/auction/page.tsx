@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, CalendarPlus, History, Landmark, Users, WalletCards } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarPlus, ChartColumn, Gift, History, Landmark, Package, Users, WalletCards } from "lucide-react";
 import Link from "next/link";
 import { withTransaction } from "@/lib/db";
 import { auction } from "@/modules/auction";
@@ -40,8 +40,8 @@ export default async function AuctionHomePage({ searchParams }: { searchParams: 
 
   return (
     <>
-      <h1>รายรับ</h1>
-      <p>รายรับจากการประมูล: บันทึกยอดขาย รับชำระ เก็บเช็ค และติดตามลูกหนี้</p>
+      <h1>ประมูล</h1>
+      <p>รอบประมูล ยอดขาย รับชำระ และติดตามลูกหนี้ บริจาคอยู่แยกเป็นการ์ดของตัวเอง</p>
 
       <nav aria-label="ทางลัดของรายรับ" className={styles.entries}>
         <Link href="/app/auction/receivables" className={styles.entry}>
@@ -60,12 +60,26 @@ export default async function AuctionHomePage({ searchParams }: { searchParams: 
           <span className={styles.entryFigure}>{cheques.length} ใบ</span>
           <span className={styles.entryNote}>บันทึกเมื่อเช็คเข้าบัญชีธนาคารแล้ว</span>
         </Link>
-        <Link href="/app/auction/bidders" className={styles.entry}>
+        <Link href="/app/parties" className={styles.entry}>
           <span className={styles.entryHead}>
             <Users size={28} strokeWidth={2} aria-hidden="true" />
-            ผู้ประมูล
+            บุคคลภายนอก
           </span>
           <span className={styles.entryNote}>ค้นหาและดูยอดค้างรายบุคคล</span>
+        </Link>
+        <Link href="/app/auction/products" className={styles.entry}>
+          <span className={styles.entryHead}>
+            <Package size={28} strokeWidth={2} aria-hidden="true" />
+            สินค้า
+          </span>
+          <span className={styles.entryNote}>รหัส ราคา ต้นทุน และจำนวนในทะเบียน</span>
+        </Link>
+        <Link href="/app/auction/donations" className={styles.entry}>
+          <span className={styles.entryHead}>
+            <Gift size={28} strokeWidth={2} aria-hidden="true" />
+            บริจาค
+          </span>
+          <span className={styles.entryNote}>รับเงินบริจาค รวมผู้ไม่ระบุชื่อ</span>
         </Link>
       </nav>
 
@@ -79,6 +93,11 @@ export default async function AuctionHomePage({ searchParams }: { searchParams: 
         {can(actor, "record.create") ? (
           <LinkButton href="/app/auction/sales/opening/new" icon={History} variant="secondary">
             เพิ่มยอดขายยกมา
+          </LinkButton>
+        ) : null}
+        {can(actor, "report.view") ? (
+          <LinkButton href="/app/auction/reports" icon={ChartColumn} variant="secondary">
+            รายงานการขาย
           </LinkButton>
         ) : null}
       </div>

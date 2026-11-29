@@ -104,9 +104,89 @@ export async function searchBiddersAction(input: { q: string }): Promise<{ ok: t
   });
 }
 
+/* ───────── สินค้า ───────── */
+
+const productFields = {
+  code: text(40),
+  name: text(200),
+  location: text(200).optional(),
+  salePrice: amount,
+  cost: amount.optional(),
+  stockQty: z.number().int().min(0).max(1_000_000).optional(),
+  unit: text(40).optional(),
+  status: z.enum(["active", "inactive"]).optional(),
+  note: text(1000).optional(),
+};
+
+export type ProductChoice = {
+  id: string;
+  code: string;
+  name: string;
+  location: string | null;
+  salePrice: string;
+  unit: string;
+  stockQty: number;
+};
+
+export async function createProductAction(input: {
+  code: string;
+  name: string;
+  location?: string;
+  salePrice: string;
+  cost?: string;
+  stockQty?: number;
+  unit?: string;
+  note?: string;
+}): Promise<Created> {
+  const parsed = z.object(productFields).safeParse(input);
+  if (!parsed.success) return INVALID_INPUT;
+  return runAction<{ id: string }>(isMaker, async (tx, actor) => {
+    const created = await auction.products.create(tx, actor, parsed.data);
+    return { id: created.id };
+  });
+}
+
+export async function updateProductAction(input: {
+  id: string;
+  code?: string;
+  name?: string;
+  location?: string;
+  salePrice?: string;
+  cost?: string;
+  stockQty?: number;
+  unit?: string;
+  status?: "active" | "inactive";
+  note?: string;
+}): Promise<ActionResult> {
+  const parsed = z.object({ id, ...productFields }).partial({ code: true, name: true, salePrice: true }).safeParse(input);
+  if (!parsed.success) return INVALID_INPUT;
+  const { id: productId, ...patch } = parsed.data;
+  return runAction(isMaker, (tx, actor) => auction.products.update(tx, actor, productId, patch));
+}
+
+export async function removeProductAction(input: { id: string }): Promise<ActionResult> {
+  const parsed = z.object({ id }).safeParse(input);
+  if (!parsed.success) return INVALID_INPUT;
+  return runAction(isMaker, (tx, actor) => auction.products.remove(tx, actor, parsed.data.id));
+}
+
+export async function searchProductsAction(input: { q: string }): Promise<{ ok: true; rows: ProductChoice[] } | { ok: false; message: string }> {
+  const parsed = z.object({ q: text(100) }).safeParse(input);
+  if (!parsed.success) return INVALID_INPUT;
+  return runAction<{ rows: ProductChoice[] }>(canSeeIncome, async (tx, actor) => {
+    const { rows } = await auction.products.list(tx, actor, { q: parsed.data.q, status: "active" });
+    return { rows: rows.map(({ id: productId, code, name, location, salePrice, unit, stockQty }) => ({ id: productId, code, name, location, salePrice, unit, stockQty })) };
+  });
+}
+
 /* ───────── ยอดขาย ───────── */
 
-const itemSchema = z.object({ description: text(300), price: amount });
+const itemSchema = z.object({
+  productId: id,
+  price: amount,
+  quantity: z.number().int().positive().max(1_000_000),
+  note: text(500).optional(),
+});
 
 export async function createSaleDraftAction(input: { eventId: string; bidderId: string }): Promise<Created> {
   const parsed = z.object({ eventId: id, bidderId: id }).safeParse(input);
@@ -116,11 +196,22 @@ export async function createSaleDraftAction(input: { eventId: string; bidderId: 
 
 export async function saveSaleAction(input: {
   id: string;
-  items?: { description: string; price: string }[];
+  items?: { productId: string; price: string; quantity: number; note?: string }[];
   dueOn?: string;
   note?: string;
+  settlement?: "cash" | "installment";
+  cashAccountId?: string | null;
 }): Promise<ActionResult> {
-  const parsed = z.object({ id, items: z.array(itemSchema).max(100).optional(), dueOn: day.optional(), note: text(1000).optional() }).safeParse(input);
+  const parsed = z
+    .object({
+      id,
+      items: z.array(itemSchema).max(100).optional(),
+      dueOn: day.optional(),
+      note: text(1000).optional(),
+      settlement: z.enum(["cash", "installment"]).optional(),
+      cashAccountId: id.nullable().optional(),
+    })
+    .safeParse(input);
   if (!parsed.success) return INVALID_INPUT;
   const { id: saleId, ...patch } = parsed.data;
   return runAction(isMaker, (tx, actor) => auction.sales.saveDraft(tx, actor, saleId, patch));

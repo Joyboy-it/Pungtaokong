@@ -61,6 +61,7 @@ model JournalEntry {
   auctionPayment   AuctionPayment?
   chequeClearing   ChequeClearing?
   auctionWriteOff  AuctionWriteOff?
+  donation         Donation?
 
   @@map("journal_entries")
 }
@@ -75,13 +76,10 @@ model JournalLine {
   credit             Decimal           @default(0) @db.Decimal(18, 2)
   financialAccountId String?           @map("financial_account_id") @db.Uuid
   financialAccount   FinancialAccount? @relation(fields: [financialAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  purposeId          String?           @map("purpose_id") @db.Uuid
-  purpose            Purpose?          @relation(fields: [purposeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([entryId])
   @@index([accountId])
   @@index([financialAccountId])
-  @@index([purposeId])
   @@map("journal_lines")
 }
 
@@ -100,6 +98,8 @@ model User {
   id               String          @id @default(uuid()) @db.Uuid
   name             String
   email            String          @unique
+  /// ชื่อสั้นสำหรับเข้าสู่ระบบ ไม่ซ้ำ เก็บเป็นตัวพิมพ์เล็ก บัญชีเก่ายังว่างได้จนกว่าจะตั้ง
+  username         String?         @unique
   emailVerified    Boolean         @default(false) @map("email_verified")
   image            String?
   twoFactorEnabled Boolean?        @default(false) @map("two_factor_enabled")
@@ -278,41 +278,11 @@ model FinancialAccount {
   openings        OpeningBalance[]
   expenses        Expense[]
   auctionPayments AuctionPayment[]
+  cashSales       AuctionSale[]
   chequeClearings ChequeClearing[]
+  donations       Donation[]
 
   @@map("financial_accounts")
-}
-
-/// วัตถุประสงค์ของเงิน (เช่น เงินบริจาคเพื่อโครงการ) ไม่มีการลบ มีแต่ปิดใช้งาน ยอดติดลบไม่ได้
-model Purpose {
-  id           String               @id @default(uuid()) @db.Uuid
-  name         String
-  description  String?
-  active       Boolean              @default(true)
-  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
-  lines        JournalLine[]
-  commitments  PurposeCommitment[]
-  openingLines OpeningBalanceLine[]
-  expenses     Expense[]
-
-  @@map("purposes")
-}
-
-/// ภาระผูกพันที่กันเงินของวัตถุประสงค์ไว้ ตั้งตอนอนุมัติขั้นสุดท้าย คืนตอนจ่ายหรือเมื่อรายการสิ้นสุด
-model PurposeCommitment {
-  id         String    @id @default(uuid()) @db.Uuid
-  purposeId  String    @map("purpose_id") @db.Uuid
-  purpose    Purpose   @relation(fields: [purposeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  sourceType String    @map("source_type")
-  sourceId   String    @map("source_id")
-  amount     Decimal   @db.Decimal(18, 2)
-  createdBy  String    @map("created_by") @db.Uuid
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  releasedAt DateTime? @map("released_at") @db.Timestamptz(6)
-
-  @@unique([sourceType, sourceId])
-  @@index([purposeId])
-  @@map("purpose_commitments")
 }
 
 /// ไฟล์แนบของรายการ (ใบเสร็จ หลักฐานการจ่าย ฯลฯ) ไม่มีการลบ ถอดออกได้ครั้งเดียวด้วย removed_at (trigger)
@@ -382,9 +352,6 @@ model OpeningBalanceLine {
   id               String         @id @default(uuid()) @db.Uuid
   openingBalanceId String         @map("opening_balance_id") @db.Uuid
   openingBalance   OpeningBalance @relation(fields: [openingBalanceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  /// null = เงินทั่วไป (ไม่ระบุวัตถุประสงค์)
-  purposeId        String?        @map("purpose_id") @db.Uuid
-  purpose          Purpose?       @relation(fields: [purposeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   amount           Decimal        @db.Decimal(18, 2)
 
   @@index([openingBalanceId])
@@ -399,8 +366,6 @@ model Expense {
   payee              String?
   vendorRef          String?           @map("vendor_ref")
   expenseDate        DateTime?         @map("expense_date") @db.Date
-  purposeId          String?           @map("purpose_id") @db.Uuid
-  purpose            Purpose?          @relation(fields: [purposeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   description        String?
   backdatedReason    String?           @map("backdated_reason")
   noEvidenceReason   String?           @map("no_evidence_reason")
@@ -430,6 +395,11 @@ model ExpenseLine {
   categoryId  String   @map("category_id") @db.Uuid
   category    Category @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   description String
+  /// จำนวนของบรรทัด แถวเก่าเป็น 1
+  quantity    Decimal  @default(1) @db.Decimal(12, 3)
+  /// ราคาต่อหน่วย แถวเก่า (ก่อนมีคอลัมน์นี้) เป็น NULL ให้ถือเท่ายอดบรรทัด
+  unitPrice   Decimal? @map("unit_price") @db.Decimal(18, 2)
+  /// ยอดบรรทัด = round(quantity * unit_price, 2)
   amount      Decimal  @db.Decimal(18, 2)
   position    Int
 
@@ -468,19 +438,22 @@ model AuctionEvent {
   @@map("auction_events")
 }
 
-/// ผู้ประมูล (ทะเบียนใช้ซ้ำข้ามรอบ) ไม่มีการลบ ข้อมูลส่วนบุคคลล้างได้ด้วย anonymized_at
-model Bidder {
+/// บุคคลภายนอกของรายรับ คนเดียวเป็นได้ทั้งผู้ประมูลและผู้บริจาค ลบได้เฉพาะที่ยังไม่ถูกใช้ ล้างข้อมูลส่วนตัวได้
+model Party {
   id           String        @id @default(uuid()) @db.Uuid
   code         String        @unique
   kind         String
   name         String
   phone        String?
+  address      String?
+  note         String?
   anonymizedAt DateTime?     @map("anonymized_at") @db.Timestamptz(6)
   createdBy    String        @map("created_by") @db.Uuid
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   sales        AuctionSale[]
+  donations    Donation[]
 
-  @@map("bidders")
+  @@map("parties")
 }
 
 /// ยอดขายประมูล (kind = sale) หรือยอดขายยกมา (kind = opening) สถานะอยู่ที่ approval_cases (record_type = 'auction_sale')
@@ -490,13 +463,21 @@ model AuctionSale {
   kind           String            @default("sale")
   eventId        String?           @map("event_id") @db.Uuid
   event          AuctionEvent?     @relation(fields: [eventId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  bidderId       String            @map("bidder_id") @db.Uuid
-  bidder         Bidder            @relation(fields: [bidderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  partyId        String            @map("party_id") @db.Uuid
+  party          Party             @relation(fields: [partyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// ชื่อตอน Post รายการที่ลงบัญชีแล้วไม่เปลี่ยนตามการแก้หรือล้างชื่อในทะเบียน
+  partyName      String?           @map("party_name")
   /// วันยกมา (เฉพาะ kind = opening)
   asOf           DateTime?         @map("as_of") @db.Date
   /// ยอดยกมา (เฉพาะ kind = opening) ยอดขายปกติคำนวณจากรายการสินค้า
   openingAmount  Decimal?          @map("opening_amount") @db.Decimal(18, 2)
   dueOn          DateTime          @map("due_on") @db.Date
+  /// cash = รับเงินสดเต็มจำนวนตอนขาย, installment = ผ่อน (ว่างเมื่อเป็นยอดยกมา)
+  settlement     String?
+  cashAccountId  String?           @map("cash_account_id") @db.Uuid
+  cashAccount    FinancialAccount? @relation(fields: [cashAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cashPaymentId  String?           @unique @map("cash_payment_id") @db.Uuid
+  cashPayment    AuctionPayment?   @relation("SaleCashPayment", fields: [cashPaymentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   note           String?
   makerId        String            @map("maker_id") @db.Uuid
   docNumber      String?           @unique @map("doc_number")
@@ -510,20 +491,49 @@ model AuctionSale {
   followUps      AuctionFollowUp[]
 
   @@index([eventId])
-  @@index([bidderId])
+  @@index([partyId])
   @@index([makerId])
   @@map("auction_sales")
 }
 
+/// สินค้าในคลังประมูล ไม่ใช่รายการการเงิน จำนวนในทะเบียนไม่ลดตอนขาย ของที่ถูกใช้ในยอดขายแล้วลบไม่ได้
+model AuctionProduct {
+  id        String            @id @default(uuid()) @db.Uuid
+  code      String            @unique
+  name      String
+  location  String?
+  salePrice Decimal           @map("sale_price") @db.Decimal(18, 2)
+  cost      Decimal           @default(0) @db.Decimal(18, 2)
+  stockQty  Int               @default(0) @map("stock_qty")
+  unit      String            @default("ชุด")
+  status    String            @default("active")
+  note      String?
+  createdBy String            @map("created_by") @db.Uuid
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  items     AuctionSaleItem[]
+
+  @@map("auction_products")
+}
+
 model AuctionSaleItem {
-  id          String      @id @default(uuid()) @db.Uuid
-  saleId      String      @map("sale_id") @db.Uuid
-  sale        AuctionSale @relation(fields: [saleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  id          String          @id @default(uuid()) @db.Uuid
+  saleId      String          @map("sale_id") @db.Uuid
+  sale        AuctionSale     @relation(fields: [saleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  productId   String?         @map("product_id") @db.Uuid
+  product     AuctionProduct? @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   position    Int
   description String
-  price       Decimal     @db.Decimal(18, 2)
+  location    String?
+  unit        String?
+  note        String?
+  quantity    Int             @default(1)
+  /// ราคาต่อหน่วย
+  price       Decimal         @db.Decimal(18, 2)
+  /// ต้นทุนต่อหน่วยที่คัดลอกไว้ตอน Post
+  cost        Decimal         @default(0) @db.Decimal(18, 2)
 
   @@index([saleId])
+  @@index([productId])
   @@map("auction_sale_items")
 }
 
@@ -548,6 +558,7 @@ model AuctionPayment {
   journalEntry       JournalEntry?     @relation(fields: [journalEntryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   postedAt           DateTime?         @map("posted_at") @db.Timestamptz(6)
+  cashSale           AuctionSale?      @relation("SaleCashPayment")
 
   @@index([saleId])
   @@index([makerId])
@@ -621,4 +632,174 @@ model AuctionFollowUp {
 
   @@index([saleId])
   @@map("auction_follow_ups")
+}
+
+/// บริจาค เส้นทางตรวจแล้วบันทึก (approval record_type = donation) เลขที่ DON ออกตอน Post
+/// บุคคลภายนอกว่าง = ไม่ระบุชื่อ แถวที่ Post แล้วแก้และลบไม่ได้
+model Donation {
+  id                 String            @id @default(uuid()) @db.Uuid
+  partyId            String?           @map("party_id") @db.Uuid
+  party              Party?            @relation(fields: [partyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// ชื่อตอน Post ว่างเมื่อไม่ระบุชื่อ
+  partyName          String?           @map("party_name")
+  amount             Decimal?          @db.Decimal(18, 2)
+  receivedOn         DateTime?         @map("received_on") @db.Date
+  method             String?
+  financialAccountId String?           @map("financial_account_id") @db.Uuid
+  financialAccount   FinancialAccount? @relation(fields: [financialAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  chequeNo           String?           @map("cheque_no")
+  chequeBank         String?           @map("cheque_bank")
+  chequeDate         DateTime?         @map("cheque_date") @db.Date
+  note               String?
+  makerId            String            @map("maker_id") @db.Uuid
+  docNumber          String?           @unique @map("doc_number")
+  journalEntryId     String?           @unique @map("journal_entry_id") @db.Uuid
+  journalEntry       JournalEntry?     @relation(fields: [journalEntryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  postedAt           DateTime?         @map("posted_at") @db.Timestamptz(6)
+
+  @@index([partyId])
+  @@index([makerId])
+  @@map("donations")
+}
+
+// ---------------------------------------------------------------------------
+// เนื้อหาเว็บสาธารณะ (ADR 0009) สถานะ: draft | published | archived | rejected (rejected ใช้กับประกาศชุมชน)
+// author_id = ผู้แก้ล่าสุด published_by = ผู้เผยแพร่ ต้องไม่ใช่คนเดียวกันเมื่อ status = published (CHECK ใน migration)
+// ---------------------------------------------------------------------------
+
+/// โครงการ (หน้าแรกและหน้า /projects)
+model SiteProject {
+  id           String    @id @default(uuid()) @db.Uuid
+  slug         String    @unique
+  title        String
+  summary      String
+  body         String
+  /// ความคืบหน้า 0-100
+  progress     Int       @default(0)
+  /// ongoing | done
+  projectState String    @default("ongoing") @map("project_state")
+  featured     Boolean   @default(false)
+  coverMediaId String?   @map("cover_media_id") @db.Uuid
+  sortOrder    Int       @default(0) @map("sort_order")
+  status       String    @default("draft")
+  authorId     String    @map("author_id") @db.Uuid
+  publishedBy  String?   @map("published_by") @db.Uuid
+  publishedAt  DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, sortOrder])
+  @@map("site_projects")
+}
+
+/// ข่าวและกิจกรรม
+model SiteNews {
+  id           String    @id @default(uuid()) @db.Uuid
+  slug         String    @unique
+  title        String
+  newsDate     DateTime  @map("news_date") @db.Date
+  summary      String
+  body         String
+  coverMediaId String?   @map("cover_media_id") @db.Uuid
+  sortOrder    Int       @default(0) @map("sort_order")
+  status       String    @default("draft")
+  authorId     String    @map("author_id") @db.Uuid
+  publishedBy  String?   @map("published_by") @db.Uuid
+  publishedAt  DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, newsDate])
+  @@map("site_news")
+}
+
+/// เสียงจากผู้รับประโยชน์และผู้บริจาค consent_note = บันทึกว่าได้รับความยินยอมจากเจ้าของคำพูดแล้ว
+model SiteTestimonial {
+  id          String    @id @default(uuid()) @db.Uuid
+  quote       String
+  who         String
+  consentNote String    @map("consent_note")
+  sortOrder   Int       @default(0) @map("sort_order")
+  status      String    @default("draft")
+  authorId    String    @map("author_id") @db.Uuid
+  publishedBy String?   @map("published_by") @db.Uuid
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, sortOrder])
+  @@map("site_testimonials")
+}
+
+/// ผู้สนับสนุนหลัก show_from/show_until = ช่วงเวลาแสดง (ว่าง = ไม่จำกัด)
+model SiteSponsor {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  linkUrl     String?   @map("link_url")
+  logoMediaId String?   @map("logo_media_id") @db.Uuid
+  showFrom    DateTime? @map("show_from") @db.Timestamptz(6)
+  showUntil   DateTime? @map("show_until") @db.Timestamptz(6)
+  sortOrder   Int       @default(0) @map("sort_order")
+  status      String    @default("draft")
+  authorId    String    @map("author_id") @db.Uuid
+  publishedBy String?   @map("published_by") @db.Uuid
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, sortOrder])
+  @@map("site_sponsors")
+}
+
+/// ประกาศชุมชน (บอร์ดประกาศ) เจ้าหน้าที่กรอกเอง ผ่านการตรวจก่อนขึ้นเว็บ reject_reason ใช้เมื่อ status = rejected
+model SiteAnnouncement {
+  id           String    @id @default(uuid()) @db.Uuid
+  title        String
+  category     String
+  details      String
+  contact      String?
+  imageMediaId String?   @map("image_media_id") @db.Uuid
+  showFrom     DateTime? @map("show_from") @db.Timestamptz(6)
+  showUntil    DateTime? @map("show_until") @db.Timestamptz(6)
+  rejectReason String?   @map("reject_reason")
+  sortOrder    Int       @default(0) @map("sort_order")
+  status       String    @default("draft")
+  authorId     String    @map("author_id") @db.Uuid
+  publishedBy  String?   @map("published_by") @db.Uuid
+  publishedAt  DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@map("site_announcements")
+}
+
+/// ค่าตั้งของหน้าเว็บ (แถบประกาศ ฮีโร่ ตัวเลข ช่องทางติดต่อ เกี่ยวกับเรา ช่องทางบริจาค) ฉบับที่แสดงอยู่คือ value
+/// ฉบับที่กำลังแก้คือ draft (ว่าง = ไม่มีฉบับร่าง) เผยแพร่แล้ว draft ย้ายเป็น value
+model SiteSetting {
+  id          String    @id @default(uuid()) @db.Uuid
+  key         String    @unique
+  value       Json?
+  draft       Json?
+  authorId    String    @map("author_id") @db.Uuid
+  publishedBy String?   @map("published_by") @db.Uuid
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("site_settings")
+}
+
+/// ภาพของเว็บสาธารณะ (แยกจาก documents) ไฟล์อยู่ใน SITE_MEDIA_DIR เปิดสาธารณะผ่าน /media/[id] เฉพาะภาพที่ใช้ในเนื้อหาที่เผยแพร่แล้ว
+model SiteMedia {
+  id         String   @id @default(uuid()) @db.Uuid
+  fileName   String   @map("file_name")
+  mime       String
+  size       Int
+  sha256     String
+  storageKey String   @unique @map("storage_key")
+  uploadedBy String   @map("uploaded_by") @db.Uuid
+  uploadedAt DateTime @default(now()) @map("uploaded_at") @db.Timestamptz(6)
+
+  @@map("site_media")
 }

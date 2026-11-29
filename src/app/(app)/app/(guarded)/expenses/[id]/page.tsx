@@ -1,4 +1,4 @@
-import { CreditCard, Pencil, Undo2 } from "lucide-react";
+import { CalendarDays, CreditCard, Pencil, Receipt, Undo2, UserRound } from "lucide-react";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { withTransaction } from "@/lib/db";
@@ -15,11 +15,12 @@ import { LinkButton } from "@/ui/LinkButton";
 import { StatusBadge } from "@/ui/StatusBadge";
 import { requirePageActor } from "../../../guard";
 import { money, thaiDay } from "../../format";
-import { BackLink } from "../../BackLink";
+import { PageHead } from "../../PageHead";
 import { HistoryList } from "../../HistoryList";
 import { ReversalCard } from "../../ReversalCard";
-import { FLAG_HINTS, FLAG_LABELS, GENERAL_PURPOSE, PAYMENT_METHODS } from "../labels";
+import { FLAG_HINTS, FLAG_LABELS, PAYMENT_METHODS } from "../labels";
 import styles from "../expenses.module.css";
+import look from "./detail.module.css";
 import { ExpenseActions } from "./ExpenseActions";
 import { ExpenseFiles } from "./ExpenseFiles";
 import { expenseView } from "./specs";
@@ -39,8 +40,7 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
   try {
     data = await withTransaction(async (tx) => {
       const detail = await expenses.get(tx, actor, id);
-      const [purposes, accounts, reversal] = await Promise.all([
-        treasury.listPurposes(tx, actor),
+      const [accounts, reversal] = await Promise.all([
         treasury.listFinancialAccounts(tx, actor),
         detail.reversal ? reversals.get(tx, detail.reversal.id) : Promise.resolve(null),
       ]);
@@ -48,7 +48,6 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
       const reversalSteps = reversal ? await approval.historyOf(tx, "reversal", reversal.id) : [];
       return {
         detail,
-        purposes,
         accounts,
         reversal,
         reversalSteps,
@@ -60,9 +59,8 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
     throw error;
   }
 
-  const { detail, purposes, accounts, reversal, reversalSteps, reverserName } = data;
+  const { detail, accounts, reversal, reversalSteps, reverserName } = data;
   const view = expenseView(actor, detail);
-  const purposeName = detail.purposeId ? (purposes.find((p) => p.id === detail.purposeId)?.name ?? "วัตถุประสงค์") : GENERAL_PURPOSE;
   const total = money(detail.total);
   const payee = detail.payee ?? "ยังไม่ระบุผู้รับเงิน";
   const summary = `ให้ ${payee} รวม ${total} บาท`;
@@ -71,11 +69,12 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
 
   return (
     <>
-      <BackLink href="/app/expenses" />
-      <h1>{`รายจ่าย ${payee}`}</h1>
-      <p>
-        <StatusBadge status={detail.status} round={detail.round} />
-      </p>
+      <PageHead
+        backHref="/app/expenses"
+        title={payee}
+        description={detail.docNumber ? `เลขที่ ${detail.docNumber}` : "รายจ่าย"}
+        action={<StatusBadge status={detail.status} round={detail.round} approvedWord="รอจ่าย" />}
+      />
 
       {detail.flags.length > 0 ? (
         <Banner tone="warning">
@@ -95,46 +94,54 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
       ) : null}
 
       <Card>
-        <dl className={styles.summary}>
-          <div className={styles.summaryRow}>
-            <dt>ผู้รับเงิน</dt>
+        <div className={look.hero}>
+          <p className={look.heroLabel}>ยอดรายจ่าย</p>
+          <p className={look.heroAmount}>{`รวม ${total} บาท`}</p>
+        </div>
+        <dl className={look.facts}>
+          <div className={look.fact}>
+            <dt>
+              <UserRound size={22} aria-hidden="true" />
+              ผู้รับเงิน
+            </dt>
             <dd>{payee}</dd>
           </div>
-          {detail.vendorRef ? (
-            <div className={styles.summaryRow}>
-              <dt>เลขที่ใบเสร็จ</dt>
-              <dd>{detail.vendorRef}</dd>
-            </div>
-          ) : null}
-          <div className={styles.summaryRow}>
-            <dt>วันที่</dt>
+          <div className={look.fact}>
+            <dt>
+              <CalendarDays size={22} aria-hidden="true" />
+              วันที่
+            </dt>
             <dd>{detail.expenseDate ? thaiDay(detail.expenseDate) : "ยังไม่ระบุ"}</dd>
           </div>
-          <div className={styles.summaryRow}>
-            <dt>วัตถุประสงค์ของเงิน</dt>
-            <dd>{purposeName}</dd>
-          </div>
-          <div className={styles.summaryRow}>
-            <dt>ผู้บันทึก</dt>
+          <div className={look.fact}>
+            <dt>
+              <UserRound size={22} aria-hidden="true" />
+              ผู้บันทึก
+            </dt>
             <dd>{detail.makerName}</dd>
           </div>
-          {detail.docNumber ? (
-            <div className={styles.summaryRow}>
-              <dt>เลขที่เอกสาร</dt>
-              <dd>{detail.docNumber}</dd>
+          {detail.vendorRef ? (
+            <div className={look.fact}>
+              <dt>
+                <Receipt size={22} aria-hidden="true" />
+                หมายเหตุ
+              </dt>
+              <dd>{detail.vendorRef}</dd>
             </div>
           ) : null}
         </dl>
         <h2>รายการ</h2>
-        <dl className={styles.summary}>
+        <dl className={look.lines}>
           {detail.lines.map((line) => (
-            <div key={line.id} className={styles.summaryRow}>
-              <dt>{[line.categoryName, line.description].filter(Boolean).join(" · ")}</dt>
+            <div key={line.id} className={look.line}>
+              <dt>
+                {[line.categoryName, line.description].filter(Boolean).join(" · ")}
+                {line.quantity !== "1" ? <span className={look.lineUnit}>{`${line.quantity} × ${money(line.unitPrice)} บาท`}</span> : null}
+              </dt>
               <dd>{money(line.amount)} บาท</dd>
             </div>
           ))}
         </dl>
-        <p className={styles.total}>รวม {total} บาท</p>
       </Card>
 
       {payment ? (
@@ -169,11 +176,13 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
         </Card>
       ) : null}
 
-      <section className={styles.section}>
+      <Card>
+        <div className={look.block}>
         <h2>ไฟล์แนบ</h2>
         <ExpenseFiles expenseId={id} files={detail.files.map((f) => ({ id: f.id, fileName: f.fileName, kind: f.kind, size: f.size, removed: f.removedAt !== null }))} />
         {detail.noEvidenceReason && detail.files.length === 0 ? <p>{`ไม่มีหลักฐาน: ${detail.noEvidenceReason}`}</p> : null}
-      </section>
+        </div>
+      </Card>
 
       <div className={styles.toolbar}>
         {view.canEdit ? (
@@ -200,10 +209,12 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
         </section>
       ) : null}
 
-      <section className={styles.section}>
+      <Card>
+        <section className={look.block}>
         <h2>ประวัติการดำเนินการ</h2>
         <HistoryList entries={detail.history.map((h) => ({ actorName: h.actorName, action: h.action as Action, at: h.at, reason: h.reason }))} postWord="จ่ายเงิน" />
-      </section>
+        </section>
+      </Card>
     </>
   );
 }

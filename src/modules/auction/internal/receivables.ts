@@ -4,6 +4,7 @@ import { sumMoney, toDb } from "@/lib/money";
 import { bangkokDate } from "@/lib/time";
 import { approval, canView } from "@/modules/approval";
 import type { Actor } from "@/modules/identity";
+import { nameOnRecord } from "@/modules/parties";
 import { figuresOf } from "./balance";
 import { dayDiff, parseDay, toDay } from "./days";
 import { AGING_BUCKETS, SALE } from "./types";
@@ -28,8 +29,8 @@ type Totals = Record<AgingBucket, string>;
 async function collect(tx: Tx, actor: Actor, f: { bidderId?: string; today?: string }) {
   const today = f.today === undefined ? bangkokDate(new Date()) : parseDay(f.today);
   const sales = await tx.auctionSale.findMany({
-    where: { postedAt: { not: null }, ...(f.bidderId ? { bidderId: f.bidderId } : {}) },
-    include: { event: { select: { name: true } }, bidder: { select: { name: true } } },
+    where: { postedAt: { not: null }, ...(f.bidderId ? { partyId: f.bidderId } : {}) },
+    include: { event: { select: { name: true } }, party: { select: { name: true } } },
   });
   const ids = sales.map((s) => s.id);
   const [states, figures, followUps] = await Promise.all([
@@ -55,8 +56,8 @@ async function collect(tx: Tx, actor: Actor, f: { bidderId?: string; today?: str
         saleId: sale.id,
         kind: sale.kind as SaleKind,
         docNumber: sale.docNumber,
-        bidderId: sale.bidderId,
-        bidderName: sale.bidder.name,
+        bidderId: sale.partyId,
+        bidderName: nameOnRecord(sale.postedAt, sale.partyName, sale.party.name),
         eventName: sale.event?.name ?? null,
         dueOn,
         outstanding: toDb(figure.outstanding),

@@ -102,13 +102,13 @@ describe("auction events", () => {
 });
 
 describe("bidders", () => {
-  it("creates a bidder with a BID code and audits only the field names", async () => {
+  it("creates a person with a PTY code and audits only the field names", async () => {
     await withRollback(async (tx) => {
       const by = maker();
       const { id, code } = await auction.bidders.create(tx, by, { kind: "person", name: "สมศักดิ์ ใจดี", phone: "0812345678" });
-      expect(code).toMatch(/^BID-\d{4}-\d{4}$/);
+      expect(code).toMatch(/^PTY-\d{4}-\d{4}$/);
       expect(await auction.bidders.get(tx, by, id)).toMatchObject({ id, code, kind: "person", name: "สมศักดิ์ ใจดี", phone: "0812345678", anonymized: false });
-      const rows = await listAudit(tx, { entityType: "bidder", entityId: id });
+      const rows = await listAudit(tx, { entityType: "party", entityId: id });
       expect(rows.map((row) => row.action)).toEqual(["create"]);
       expect(JSON.stringify(rows[0]?.after)).not.toContain("สมศักดิ์");
       expect(JSON.stringify(rows[0]?.after)).not.toContain("0812345678");
@@ -151,7 +151,7 @@ describe("bidders", () => {
       await auction.bidders.anonymize(tx, FINANCE, id, "ผู้ประมูลขอให้ลบข้อมูล");
       const bidder = await auction.bidders.get(tx, by, id);
       expect(bidder).toMatchObject({ name: "ผู้ประมูลที่ลบข้อมูลแล้ว", phone: null, anonymized: true });
-      const rows = await listAudit(tx, { entityType: "bidder", entityId: id });
+      const rows = await listAudit(tx, { entityType: "party", entityId: id });
       expect(rows.map((row) => row.action)).toEqual(["create", "anonymize"]);
       expect(JSON.stringify(rows)).not.toContain("สมชาย");
       expect(JSON.stringify(rows)).not.toContain("0877777777");

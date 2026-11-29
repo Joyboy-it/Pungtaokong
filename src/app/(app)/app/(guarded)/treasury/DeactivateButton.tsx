@@ -6,27 +6,25 @@ import { useRef, useState } from "react";
 import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
-import { deactivateFinancialAccountAction, deactivatePurposeAction } from "./actions";
+import { deactivateFinancialAccountAction } from "./actions";
 import styles from "./treasury.module.css";
 
-type Props = { kind: "account" | "purpose"; id: string; name: string };
+type Props = { id: string; name: string };
 
-export function DeactivateButton({ kind, id, name }: Props) {
+export function DeactivateButton({ id, name }: Props) {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
-  const label = `${kind === "account" ? "บัญชี" : "วัตถุประสงค์"} ${name}`;
+  const label = `บัญชี ${name}`;
 
   async function deactivate(reason?: string) {
     if (busy.current) return;
     busy.current = true;
     setPending(true);
     try {
-      const input = { id, reason: reason ?? "" };
-      const result =
-        kind === "account" ? await deactivateFinancialAccountAction(input) : await deactivatePurposeAction(input);
+      const result = await deactivateFinancialAccountAction({ id, reason: reason ?? "" });
       setConfirming(false);
       if (result.ok) {
         setError(null);

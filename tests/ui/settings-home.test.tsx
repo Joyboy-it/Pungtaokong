@@ -23,7 +23,7 @@ describe("settings home page", () => {
   it("shows a system_admin users, categories and approval limits but not the chart of accounts", async () => {
     mocks.requireActor.mockResolvedValue({ id: "a", roles: ["system_admin"] });
     render(await SettingsHomePage());
-    expect(hrefs()).toEqual(["/app/settings/users", "/app/settings/categories", "/app/settings/limits"]);
+    expect(hrefs()).toEqual(["/app/settings/users", "/app/settings/categories"]);
   });
 
   it("shows a finance_admin only the chart of accounts", async () => {
@@ -38,7 +38,6 @@ describe("settings home page", () => {
     expect(hrefs()).toEqual([
       "/app/settings/users",
       "/app/settings/categories",
-      "/app/settings/limits",
       "/app/settings/accounts",
     ]);
   });

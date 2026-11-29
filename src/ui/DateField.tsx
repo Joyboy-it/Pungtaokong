@@ -14,25 +14,31 @@ type Props = {
   error?: string;
   helper?: string;
   id?: string;
+  /** ปุ่มวันนี้/เมื่อวาน ค่าเริ่มต้นแสดง หน้าฟอร์มที่อยากประหยัดแถวส่ง false */
+  shortcuts?: boolean;
+  /** แสดงวันที่พุทธศักราชซ้ำใต้ช่อง ปิดเมื่อช่องวันที่แสดงวันที่อยู่แล้ว */
+  echo?: boolean;
 };
 
 const DAY_MS = 86_400_000;
 
 /** ช่องวันที่พร้อมปุ่มลัด "วันนี้" "เมื่อวาน" และบอกวันที่ที่เลือกแบบพุทธศักราชใต้ช่อง (วันที่ตามเวลาไทย) */
-export function DateField({ label, value, onChange, error, helper, id }: Props) {
-  const shown = /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatThaiDate(new Date(`${value}T12:00:00+07:00`)) : null;
+export function DateField({ label, value, onChange, error, helper, id, shortcuts = true, echo = true }: Props) {
+  const shown = echo && /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatThaiDate(new Date(`${value}T12:00:00+07:00`)) : null;
   return (
     <div className={styles.wrapper}>
       <TextField id={id} type="date" label={label} helper={helper} error={error} value={value} onChange={(e) => onChange(e.target.value)} />
       {shown ? <p className={styles.echo}>{shown}</p> : null}
-      <div className={styles.quick}>
-        <Button variant="secondary" icon={CalendarDays} onClick={() => onChange(bangkokDate(new Date()))}>
-          วันนี้
-        </Button>
-        <Button variant="secondary" icon={CalendarDays} onClick={() => onChange(bangkokDate(new Date(Date.now() - DAY_MS)))}>
-          เมื่อวาน
-        </Button>
-      </div>
+      {shortcuts ? (
+        <div className={styles.quick}>
+          <Button variant="secondary" icon={CalendarDays} onClick={() => onChange(bangkokDate(new Date()))}>
+            วันนี้
+          </Button>
+          <Button variant="secondary" icon={CalendarDays} onClick={() => onChange(bangkokDate(new Date(Date.now() - DAY_MS)))}>
+            เมื่อวาน
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

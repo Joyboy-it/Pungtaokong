@@ -14,6 +14,8 @@ const ERROR_CODES = {
   WEAK_PASSWORD: true,
   EMAIL_TAKEN: true,
   INVALID_EMAIL: true,
+  USERNAME_TAKEN: true,
+  INVALID_USERNAME: true,
   ALREADY_BOOTSTRAPPED: true,
   LAST_ADMIN: true,
   INVALID_TEXT_SIZE: true,
@@ -27,6 +29,8 @@ const ROLE_KEYS = {
   finance_admin: true,
   board: true,
   system_admin: true,
+  content_editor: true,
+  content_publisher: true,
 } satisfies Record<Role, true>;
 
 const NO_ENGLISH = /[A-Za-z]/;
@@ -39,10 +43,12 @@ describe("roleLabel", () => {
     expect(roleLabel("finance_admin")).toBe("ผู้ดูแลการเงิน");
     expect(roleLabel("board")).toBe("กรรมการ");
     expect(roleLabel("system_admin")).toBe("ผู้ดูแลระบบ");
+    expect(roleLabel("content_editor")).toBe("ผู้เขียนเนื้อหาเว็บ");
+    expect(roleLabel("content_publisher")).toBe("ผู้เผยแพร่เนื้อหาเว็บ");
   });
 
   it("covers every role with plain Thai text", () => {
-    expect(ROLES.slice().sort()).toEqual(Object.keys(ROLE_KEYS).sort());
+    expect(ROLES.slice().sort()).toEqual(Object.keys(ROLE_KEYS).filter((role) => role !== "approver").sort());
     for (const role of ROLES) {
       expect(roleLabel(role)).not.toBe("");
       expect(roleLabel(role)).not.toMatch(NO_ENGLISH);

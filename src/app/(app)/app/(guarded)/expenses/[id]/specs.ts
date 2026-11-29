@@ -39,7 +39,7 @@ export type ExpenseView = {
 
 /**
  * ปุ่มและลิงก์ที่ควรแสดงตามสถานะและสิทธิ์ (ซ่อนปุ่มที่กดไม่ได้) เซิร์ฟเวอร์ตรวจซ้ำทุกครั้งที่กด
- * ผู้บันทึกไม่เห็นปุ่มตรวจสอบ/อนุมัติของรายการตัวเอง (แยกหน้าที่) ไม่มีปุ่มลบในทุกสถานะ
+ * ผู้บันทึกไม่เห็นปุ่มตรวจสอบของรายการตัวเอง (แยกหน้าที่) ไม่มีปุ่มลบในทุกสถานะ
  * `reversal` คือคำขอกลับรายการล่าสุด (ถ้ามี) ขอใหม่ได้เมื่อไม่มี หรือคำขอเดิมไม่อนุมัติ/ยกเลิกไปแล้ว
  */
 export function expenseView(
@@ -47,7 +47,7 @@ export function expenseView(
   detail: { status: Status; makerId: string; round: number; history: Step[]; reversal: { status: Status } | null },
 ): ExpenseView {
   const isMaker = detail.makerId === actor.id;
-  // ผู้ตรวจของรอบนี้อนุมัติ/ไม่อนุมัติไม่ได้ และผู้ที่อนุมัติไปแล้วอนุมัติซ้ำไม่ได้ (เซิร์ฟเวอร์ตรวจซ้ำ)
+  // ผู้ตรวจของรอบนี้ไม่อนุมัติรายการที่ตัวเองตรวจผ่านแล้วไม่ได้ (เซิร์ฟเวอร์ตรวจซ้ำ)
   const reviewed = actedInRound(detail.history, detail.round, actor.id, "review");
   const approved = actedInRound(detail.history, detail.round, actor.id, "approve");
   const none: ExpenseView = { specs: [], canEdit: false, canPay: false, canReverse: false };
@@ -83,7 +83,7 @@ export function expenseView(
                   label: "ตรวจสอบแล้ว",
                   question: "ยืนยันว่าตรวจสอบรายจ่าย",
                   confirmLabel: "ยืนยันการตรวจสอบ",
-                  done: "ตรวจสอบแล้ว ส่งต่อให้ผู้อนุมัติ",
+                  done: "ตรวจสอบแล้ว พร้อมจ่าย",
                 },
                 SEND_BACK,
                 REJECT,
@@ -116,7 +116,7 @@ export function expenseView(
       return {
         ...none,
         canPay: can(actor, "record.post"),
-        specs: !isMaker && !reviewed && can(actor, "record.approve") ? [REJECT] : [],
+        specs: !isMaker && !reviewed && can(actor, "record.review") ? [REJECT] : [],
       };
     case "posted": {
       const closed = detail.reversal === null || detail.reversal.status === "rejected" || detail.reversal.status === "cancelled";

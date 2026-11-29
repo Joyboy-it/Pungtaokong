@@ -3,7 +3,6 @@ import { toDb } from "@/lib/money";
 import { approval } from "@/modules/approval";
 import type { Actor } from "@/modules/identity";
 import { reversals } from "@/modules/reversals";
-import { treasury } from "@/modules/treasury";
 import { ExpenseError } from "./errors";
 import { pay } from "./pay";
 import { access, totalOf } from "./read";
@@ -30,21 +29,11 @@ async function run(
   if (action === "pay") return pay(tx, actor, row, state, i.payment);
 
   const result = await approval.act(tx, { caseId: state.caseId, action, actor, reason: i.reason });
-  if (action === "approve" && result.status === "approved" && row.purposeId) {
-    await treasury.commit(tx, {
-      purposeId: row.purposeId,
-      sourceType: RECORD_TYPE,
-      sourceId: id,
-      amount: toDb(totalOf(row)),
-      actorId: actor.id,
-    });
-  }
-  if (action === "reject") await treasury.release(tx, RECORD_TYPE, id, actor.id);
   return { status: result.status, warnings: [] };
 }
 
 /**
- * ทุกคำสั่งทำใน SAVEPOINT: ถ้าขั้นใดล้ม (เช่น เงินของวัตถุประสงค์ไม่พอตอนอนุมัติ) สถานะการอนุมัติและผลข้างเคียงทั้งหมดย้อนกลับ
+ * ทุกคำสั่งทำใน SAVEPOINT: ถ้าขั้นใดล้ม สถานะการอนุมัติและผลข้างเคียงทั้งหมดย้อนกลับ
  * แม้ผู้เรียกจะห่อด้วย transaction ของตัวเองแล้วจับ error ไว้
  */
 export async function act(

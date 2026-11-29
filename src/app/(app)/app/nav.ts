@@ -17,9 +17,9 @@ export function navItemsFor(actor: Actor): NavItem[] {
     items.push({ href: "/app/expenses", labelKey: "nav.expenses", icon: "expenses" });
   }
   if (can(actor, "record.create") || can(actor, "record.review") || can(actor, "record.approve") || can(actor, "record.post") || can(actor, "report.view") || can(actor, "audit.view")) {
-    items.push({ href: "/app/auction", labelKey: "nav.income", icon: "income" });
+    items.push({ href: "/app/income", labelKey: "nav.income", icon: "income" });
   }
-  if (can(actor, "record.review") || can(actor, "record.approve")) {
+  if (can(actor, "record.review")) {
     items.push({ href: "/app/queue", labelKey: "nav.queue", icon: "queue" });
   }
   if (can(actor, "users.manage") || can(actor, "settings.manage") || can(actor, "chart.manage")) {

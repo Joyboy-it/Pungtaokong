@@ -1,0 +1,419 @@
+/* ส่วนเนื้อหาของเว็บสาธารณะ มือถือคอลัมน์เดียวก่อน แล้วขยายตั้งแต่ 1024px */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  padding-bottom: var(--space-xl);
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 var(--space-md);
+}
+
+.band {
+  padding: var(--space-lg) 0;
+  background: var(--site-brand-soft);
+}
+
+.helper {
+  color: var(--color-muted-foreground);
+}
+
+.plainList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 4px var(--space-xs);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  background: var(--color-card);
+  color: var(--color-primary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--tap-min);
+  font-weight: 600;
+  color: var(--site-brand);
+}
+
+/* แถบประกาศด่วน */
+.notice {
+  background: var(--site-notice-bg);
+  color: var(--color-foreground);
+}
+
+.noticeInner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--space-xs) var(--space-md);
+}
+
+.noticeInner p {
+  margin: 0;
+}
+
+.noticeInner a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  color: var(--color-foreground);
+  font-weight: 600;
+}
+
+/* Hero */
+.hero {
+  display: grid;
+  gap: var(--space-lg);
+  align-items: center;
+}
+
+.heroText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.heroButtons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+
+.heroImage {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-card);
+}
+
+/* ตัวเลขผลงาน */
+.stats {
+  display: grid;
+  gap: var(--space-md);
+  margin-top: 0;
+  margin-bottom: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  list-style: none;
+}
+
+.stats li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.statValue {
+  color: var(--color-accent);
+  font-size: var(--fs-money);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.statUnit {
+  font-size: var(--fs-body);
+}
+
+/* การ์ด */
+.cards {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.projectCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: 24px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  color: var(--color-foreground);
+  text-decoration: none;
+  transition: border-color 150ms;
+}
+
+.projectCard:hover {
+  border-color: var(--site-brand);
+}
+
+.projectCard h3,
+.projectCard p {
+  margin: 0;
+}
+
+.progressTrack {
+  height: 12px;
+  border: 1px solid var(--color-border-control);
+  border-radius: 6px;
+  background: var(--color-muted);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  background: var(--color-accent);
+}
+
+.progressText {
+  color: var(--color-muted-foreground);
+}
+
+/* ข่าว + บอร์ด */
+.newsBoard {
+  display: grid;
+  gap: var(--space-lg);
+}
+
+.newsItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.newsItem p {
+  margin: 0;
+}
+
+.itemTitle {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  font-size: var(--fs-h3);
+  font-weight: 600;
+}
+
+.board {
+  padding: var(--space-md);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+}
+
+.boardItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+/* เสียงผู้รับประโยชน์ */
+.quote {
+  margin: 0;
+  padding: 24px;
+  border-left: 4px solid var(--site-brand);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  border-top: 1px solid var(--color-divider);
+  border-right: 1px solid var(--color-divider);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.quote blockquote {
+  margin: 0 0 var(--space-xs);
+  font-size: var(--fs-h3);
+}
+
+.quote figcaption {
+  color: var(--color-muted-foreground);
+}
+
+/* ผู้สนับสนุน: แถวนิ่ง ไม่หมุน */
+.sponsors {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* หน้าภายใน */
+.inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--space-lg) var(--space-md) var(--space-xl);
+}
+
+.prose {
+  max-width: 720px;
+}
+
+.panel {
+  padding: 24px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+}
+
+.panel h2 {
+  margin-top: 0;
+}
+
+.dl {
+  display: grid;
+  gap: 4px var(--space-md);
+  margin: 0;
+}
+
+.dl dt {
+  font-weight: 600;
+}
+
+.dl dd {
+  margin: 0 0 var(--space-sm);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--tap-min);
+  font-weight: 600;
+}
+
+@media (min-width: 1024px) {
+  .page {
+    gap: var(--space-2xl);
+    padding-bottom: var(--space-2xl);
+  }
+
+  .band {
+    padding: var(--space-xl) 0;
+  }
+
+  .hero {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .heroButtons {
+    flex-direction: row;
+  }
+
+  .stats {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  }
+
+  .cards {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .newsBoard {
+    grid-template-columns: 2fr 1fr;
+  }
+
+  .sponsors {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .dl {
+    grid-template-columns: max-content 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .projectCard:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ภาพในการ์ดและโลโก้ผู้สนับสนุน */
+.cardImage {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-control);
+  background: var(--color-muted);
+}
+
+.logo {
+  width: 100%;
+  max-width: 200px;
+  height: 80px;
+  object-fit: contain;
+}
+
+.sponsorCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 140px;
+  padding: var(--space-md);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  text-align: center;
+}
+
+.sponsorLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-min);
+  color: var(--color-foreground);
+  font-weight: 600;
+}
+
+.allCard {
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  text-align: center;
+}
+
+.railSection {
+  min-width: 0;
+}
+
+.heroPlain {
+  grid-template-columns: 1fr;
+}
+
+.boardTitle {
+  margin: 0;
+  font-size: var(--fs-h3);
+}
+
+.boardText {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}

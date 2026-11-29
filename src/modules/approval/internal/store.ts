@@ -2,7 +2,6 @@ import type { Tx } from "@/lib/db";
 import { parseMoney, toDb } from "@/lib/money";
 import { record } from "@/modules/audit";
 import type { Actor } from "@/modules/identity";
-import { settings } from "@/modules/settings";
 import { decide } from "./decide";
 import type { Action, Path, Requirement, Status } from "./decide";
 import { ApprovalError } from "./errors";
@@ -102,13 +101,9 @@ export async function act(
 
   const nextRound = a.action === "sendBack" ? current.round + 1 : current.round;
 
-  // เส้นทาง B ล็อกวงเงินทุกครั้งที่ส่งตรวจ (รวมส่งใหม่หลังถูกส่งกลับ) ก่อนเขียนขั้นตอนใดๆ
-  // ถ้ายังไม่ได้ตั้งวงเงินจะล้มโดยไม่ทิ้งร่องรอย
-  let locked: { amount: string; requirement: Requirement } | null = null;
-  if (a.action === "submit" && current.path === "B") {
-    const amount = toDb(parseMoney(a.snapshot?.amount ?? current.amount.toFixed(2)));
-    locked = { amount, requirement: await settings.requirementFor(tx, amount, a.snapshot?.at ?? new Date()) };
-  }
+  // ยอดตอนส่งตรวจอัปเดตได้ ไม่บันทึกเงื่อนไขวงเงินอีกต่อไป
+  const submittedAmount =
+    a.action === "submit" && a.snapshot ? toDb(parseMoney(a.snapshot.amount)) : null;
 
   await tx.approvalStep.create({
     data: {
@@ -124,7 +119,7 @@ export async function act(
     data: {
       status: result.next,
       round: nextRound,
-      ...(locked ? { amount: locked.amount, requirement: locked.requirement } : {}),
+      ...(submittedAmount !== null ? { amount: submittedAmount } : {}),
     },
   });
   await record(tx, {
@@ -133,7 +128,7 @@ export async function act(
     entityId: current.id,
     action: a.action,
     before: { status: current.status, round: current.round },
-    after: { status: result.next, round: nextRound, ...(locked ? { requirement: locked.requirement } : {}) },
+    after: { status: result.next, round: nextRound },
     reason: a.reason,
   });
 

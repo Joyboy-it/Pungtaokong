@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import { HandCoins, Pencil, ReceiptText } from "lucide-react";
+import { HandCoins, Pencil, Printer, ReceiptText } from "lucide-react";
 import Link from "next/link";
 import { withTransaction } from "@/lib/db";
 import { bangkokDate } from "@/lib/time";
@@ -71,7 +71,7 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
 
   return (
     <>
-      <BackLink href={detail.eventId ? `/app/auction/events/${detail.eventId}` : `/app/auction/bidders/${detail.bidderId}`} />
+      <BackLink href={detail.eventId ? `/app/auction/events/${detail.eventId}` : `/app/parties/${detail.bidderId}`} />
       <h1>{title}</h1>
       <p>
         <StatusBadge status={detail.status} round={detail.round} postedWord="บันทึกแล้ว" />
@@ -118,6 +118,18 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
             <dt>ผู้บันทึก</dt>
             <dd>{detail.makerName}</dd>
           </div>
+          {detail.kind === "sale" && detail.settlement ? (
+            <div className={styles.summaryRow}>
+              <dt>วิธีรับเงินตอนขาย</dt>
+              <dd>{detail.settlement === "cash" ? "เงินสดเต็มจำนวน" : "ผ่อนชำระ"}</dd>
+            </div>
+          ) : null}
+          {detail.seasonLabel ? (
+            <div className={styles.summaryRow}>
+              <dt>ซีซัน</dt>
+              <dd>{detail.seasonLabel}</dd>
+            </div>
+          ) : null}
           {detail.note ? (
             <div className={styles.summaryRow}>
               <dt>หมายเหตุ</dt>
@@ -136,8 +148,14 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
             <ul className={styles.rows}>
               {detail.items.map((item) => (
                 <li key={item.id} className={styles.rowItem}>
-                  <span className={styles.rowMain}>{item.description}</span>
-                  <span className={styles.amount}>{money(item.price)} บาท</span>
+                  <span className={styles.rowMain}>
+                    {item.description}
+                    {item.location ? ` · ${item.location}` : ""}
+                  </span>
+                  <span className={styles.amount}>
+                    {item.quantity} {item.unit ?? ""} × {money(item.price)} = {money(item.lineTotal)} บาท
+                  </span>
+                  {item.note ? <span className={styles.statusNote}>{item.note}</span> : null}
                 </li>
               ))}
             </ul>
@@ -170,6 +188,11 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
       </section>
 
       <div className={styles.actions}>
+        {posted && !reversed ? (
+          <LinkButton href={`/app/auction/sales/${id}/bill`} icon={Printer} variant="secondary">
+            พิมพ์บิล
+          </LinkButton>
+        ) : null}
         {detail.status === "draft" && own && maker ? (
           <LinkButton href={`/app/auction/sales/${id}/edit`} icon={Pencil}>
             แก้ไขร่างและส่งตรวจสอบ

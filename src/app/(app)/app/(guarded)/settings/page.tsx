@@ -7,9 +7,8 @@ import { requirePageActor } from "../../guard";
 import styles from "./settings.module.css";
 
 const SECTIONS: { href: string; title: string; description: string; permission: Permission }[] = [
-  { href: "/app/settings/users", title: "ผู้ใช้และสิทธิ์", description: "เพิ่มผู้ใช้ กำหนดบทบาท และตั้งรหัสผ่านใหม่", permission: "users.manage" },
+  { href: "/app/settings/users", title: "ผู้ใช้และสิทธิ์", description: "เพิ่มผู้ใช้ ตั้งชื่อสำหรับเข้าสู่ระบบ และกำหนดบทบาท", permission: "users.manage" },
   { href: "/app/settings/categories", title: "หมวดหมู่", description: "หมวดรายรับและรายจ่าย และบัญชีที่ผูกกัน", permission: "settings.manage" },
-  { href: "/app/settings/limits", title: "วงเงินอนุมัติ", description: "ช่วงยอดเงินและจำนวนผู้อนุมัติที่ต้องมี", permission: "settings.manage" },
   { href: "/app/settings/accounts", title: "ผังบัญชี", description: "รายชื่อบัญชีที่ใช้จัดประเภทรายการ", permission: "chart.manage" },
 ];
 

@@ -1,5 +1,7 @@
+import Decimal from "decimal.js";
 import { describe, expect, it } from "vitest";
-import { MoneyError, formatThb, parseMoney, sumMoney, toDb } from "@/lib/money";
+import { MoneyError, formatQuantity, formatThb, lineAmount, parseMoney, parseQuantity, sumMoney, toDb } from "@/lib/money";
+import { parseQuantityInput } from "@/ui/money-input";
 
 describe("parseMoney", () => {
   it("parses a plain decimal string", () => {
@@ -42,5 +44,43 @@ describe("formatThb", () => {
 
   it("keeps the sign of a negative balance", () => {
     expect(formatThb(parseMoney("0").minus(parseMoney("1234.5")))).toBe("-1,234.50");
+  });
+});
+
+describe("lineAmount", () => {
+  it("rounds half up to two decimals", () => {
+    expect(lineAmount(new Decimal("1.005"), new Decimal("1.00")).toFixed(2)).toBe("1.01");
+    expect(lineAmount(new Decimal("0.5"), new Decimal("0.03")).toFixed(2)).toBe("0.02");
+    expect(lineAmount(new Decimal("2.5"), new Decimal("120.00")).toFixed(2)).toBe("300.00");
+  });
+
+  it("rejects an amount with more than 16 integer digits", () => {
+    expect(() => lineAmount(new Decimal("999999999"), new Decimal("99999999999999.99"))).toThrow(MoneyError);
+  });
+});
+
+describe("parseQuantity", () => {
+  it("accepts up to three decimals", () => {
+    expect(parseQuantity("2.5").toString()).toBe("2.5");
+    expect(parseQuantity("0.001").toString()).toBe("0.001");
+  });
+
+  it.each(["0", "-1", "1.0001", "1,5", "", "1234567890", "0.000"])("rejects %j", (input) => {
+    expect(() => parseQuantity(input)).toThrow(MoneyError);
+  });
+});
+
+describe("formatQuantity", () => {
+  it("drops trailing zeros", () => {
+    expect(formatQuantity(new Decimal("2.500"))).toBe("2.5");
+    expect(formatQuantity(new Decimal("1.000"))).toBe("1");
+    expect(formatQuantity(new Decimal("0.125"))).toBe("0.125");
+  });
+});
+
+describe("parseQuantityInput", () => {
+  it("trims and parses, or returns null", () => {
+    expect(parseQuantityInput("  2.5 ")?.toString()).toBe("2.5");
+    expect(parseQuantityInput("abc")).toBeNull();
   });
 });

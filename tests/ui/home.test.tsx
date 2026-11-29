@@ -48,17 +48,17 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("home", () => {
-  it("shows the review count only to checkers", async () => {
+  it("shows the queue card to checkers without a count", async () => {
     const text = await renderFor({ id: "u", roles: ["checker"] });
-    expect(text).toContain("รอตรวจสอบ 3 รายการ");
+    expect(text).toContain("คิวงาน");
+    expect(text).not.toContain("รอตรวจสอบ");
     expect(text).not.toContain("รออนุมัติ");
-    expect(mocks.listByStatus).toHaveBeenCalledTimes(1);
+    expect(mocks.listByStatus).not.toHaveBeenCalled();
   });
 
-  it("shows the approval count only to approvers", async () => {
+  it("hides the queue card from an approver who cannot review", async () => {
     const text = await renderFor({ id: "u", roles: ["approver"], approverTier: 1 });
-    expect(text).toContain("รออนุมัติ 2 รายการ");
-    expect(text).not.toContain("รอตรวจสอบ");
+    expect(text).not.toContain("คิวงาน");
   });
 
   it("redirects to /login without a session", async () => {
@@ -66,25 +66,10 @@ describe("home", () => {
     await expect(HomePage()).rejects.toThrow("NEXT_REDIRECT /login");
   });
 
-  it("shows the pending-work count on the queue tile only for a user who can act on it", async () => {
-    const checker = await renderFor({ id: "u", roles: ["checker"] });
-    expect(checker).toContain("งานค้าง 3 รายการ");
-    cleanup();
-    const maker = await renderFor({ id: "u", roles: ["maker"] });
-    expect(maker).not.toContain("งานค้าง");
-    expect(maker).not.toContain("คิวงาน");
-  });
-
-  it("hides the pending-work badge when nothing is pending", async () => {
-    mocks.listByStatus.mockResolvedValue([]);
-    const text = await renderFor({ id: "u", roles: ["checker"] });
-    expect(text).toContain("คิวงาน");
+  it("hides the queue card from someone who cannot review or approve", async () => {
+    const text = await renderFor({ id: "u", roles: ["maker"] });
+    expect(text).not.toContain("คิวงาน");
     expect(text).not.toContain("งานค้าง");
-  });
-
-  it("adds both queues for someone who reviews and approves", async () => {
-    const text = await renderFor({ id: "u", roles: ["checker", "approver"], approverTier: 1 });
-    expect(text).toContain("งานค้าง 5 รายการ");
   });
 
   it("shows the income tile to people who work with auction records and hides it from system_admin", async () => {
@@ -106,9 +91,21 @@ describe("home", () => {
     expect(text).not.toContain("งานที่ใช้บ่อย");
   });
 
-  it("tells a user with no queue permission that there is nothing to do, without querying", async () => {
-    const text = await renderFor({ id: "u", roles: ["maker"] });
-    expect(text).toContain("ยังไม่มีงานที่ต้องทำ");
+  it("shows the website card only to people with a content role", async () => {
+    for (const role of ["content_editor", "content_publisher"] as const) {
+      const text = await renderFor({ id: "u", roles: [role] });
+      expect(text, role).toContain("เนื้อหาเว็บไซต์");
+      cleanup();
+    }
+    for (const role of ["system_admin", "maker", "board"] as const) {
+      const text = await renderFor({ id: "u", roles: [role] });
+      expect(text, role).not.toContain("เนื้อหาเว็บไซต์");
+      cleanup();
+    }
+  });
+
+  it("does not query the queue when the user cannot act on it", async () => {
+    await renderFor({ id: "u", roles: ["maker"] });
     expect(mocks.listByStatus).not.toHaveBeenCalled();
   });
 });

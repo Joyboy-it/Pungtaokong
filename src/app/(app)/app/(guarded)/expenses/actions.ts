@@ -16,13 +16,20 @@ const patchSchema = z.object({
   payee: text(200).optional(),
   vendorRef: optionalText(100),
   expenseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  purposeId: idSchema.nullable().optional(),
   description: optionalText(1000),
   backdatedReason: optionalText(1000),
   noEvidenceReason: optionalText(1000),
   duplicateAckReason: optionalText(1000),
   lines: z
-    .array(z.object({ categoryId: idSchema, description: text(500), amount: text(40) }))
+    .array(
+      z.object({
+        categoryId: idSchema,
+        description: text(500),
+        amount: text(40),
+        quantity: text(40).optional(),
+        unitPrice: text(40).optional(),
+      }),
+    )
     .max(100)
     .optional(),
 });

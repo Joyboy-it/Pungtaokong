@@ -17,17 +17,11 @@ export default async function NewOpeningPage() {
       </>
     );
   }
-  const { accounts, purposes } = await withTransaction(async (tx) => ({
-    accounts: await treasury.listFinancialAccounts(tx, actor, { activeOnly: true }),
-    purposes: await treasury.listPurposes(tx, actor, { activeOnly: true }),
-  }));
+  const accounts = await withTransaction((tx) => treasury.listFinancialAccounts(tx, actor, { activeOnly: true }));
   return (
     <>
       <BackLink href="/app/treasury" />
-      <OpeningWizard
-        accounts={accounts.map(({ id, name }) => ({ id, name }))}
-        purposes={purposes.map(({ id, name }) => ({ id, name }))}
-      />
+      <OpeningWizard accounts={accounts.map(({ id, name }) => ({ id, name }))} />
     </>
   );
 }

@@ -13,7 +13,7 @@ import { settings } from "@/modules/settings";
 import { treasury } from "@/modules/treasury";
 import { ensureSystemChart } from "./chart";
 import { setTestLimits } from "./limits";
-import { FINANCE, newCashAccount } from "./treasury";
+import { newCashAccount } from "./treasury";
 
 export const actor = (roles: Actor["roles"], approverTier?: number): Actor => ({
   id: randomUUID(),
@@ -57,23 +57,19 @@ export type World = {
   secondCategoryId: string;
   categoryAccountKey: string;
   secondAccountKey: string;
-  purposeId: string;
 };
 
-/** ให้ approval ขั้น review + approve ผ่านจนเป็น approved (ผู้อนุมัติระดับสูงใหม่ทุกครั้งจนครบจำนวน) */
+/** ผู้ตรวจผ่านแล้วรายการอยู่ที่ approved พร้อมลงบัญชี ไม่มีขั้นผู้อนุมัติ */
 export async function reviewAndApprove(act: (by: Actor, action: "review" | "approve") => Promise<{ status: string }>) {
-  await act(checker(), "review");
-  for (let i = 0; i < 3; i++) {
-    if ((await act(approver(), "approve")).status === "approved") return;
-  }
-  throw new Error("record did not reach approved");
+  const reviewed = await act(checker(), "review");
+  if (reviewed.status !== "approved") throw new Error("record did not reach approved");
 }
 
 /**
- * โลกทดสอบ: วงเงินอนุมัติ ผังบัญชีระบบ หมวดรายจ่าย 2 หมวด บัญชีเงินสด บัญชีธนาคาร วัตถุประสงค์
- * และยอดยกมา (บัญชีเงินสด: เงินทั่วไป + วัตถุประสงค์) ที่ Post แล้ว ทั้งหมดอยู่ใน transaction ของเทส
+ * โลกทดสอบ: วงเงินอนุมัติ ผังบัญชีระบบ หมวดรายจ่าย 2 หมวด บัญชีเงินสด บัญชีธนาคาร
+ * และยอดยกมาที่ Post แล้ว ทั้งหมดอยู่ใน transaction ของเทส
  */
-export async function world(tx: Tx, o: { general?: string; purpose?: string } = {}): Promise<World> {
+export async function world(tx: Tx, o: { cash?: string } = {}): Promise<World> {
   await setTestLimits(tx);
   await ensureSystemChart(tx);
   const tag = randomUUID().slice(0, 8);
@@ -87,21 +83,20 @@ export async function world(tx: Tx, o: { general?: string; purpose?: string } = 
 
   const financialAccountId = await newCashAccount(tx);
   const bankAccountId = await newCashAccount(tx, "bank");
-  const purposeId = (await treasury.createPurpose(tx, FINANCE, { name: `โครงการ ${tag}` })).id;
 
   const opener = maker();
-  for (const [accountId, lines] of [
-    [financialAccountId, [{ purposeId: null, amount: o.general ?? "50000.00" }, { purposeId, amount: o.purpose ?? "40000.00" }]],
-    [bankAccountId, [{ purposeId: null, amount: "10000.00" }]],
+  for (const [accountId, amount] of [
+    [financialAccountId, o.cash ?? "50000.00"],
+    [bankAccountId, "10000.00"],
   ] as const) {
     const { id } = await treasury.openingBalances.createDraft(tx, opener, { financialAccountId: accountId });
-    await treasury.openingBalances.saveDraft(tx, opener, id, { asOf: "2026-11-01", lines: [...lines] });
+    await treasury.openingBalances.saveDraft(tx, opener, id, { asOf: "2026-11-01", lines: [{ amount }] });
     await treasury.openingBalances.act(tx, opener, id, "submit");
     await reviewAndApprove((by, action) => treasury.openingBalances.act(tx, by, id, action));
     await treasury.openingBalances.act(tx, opener, id, "post");
   }
 
-  return { financialAccountId, bankAccountId, categoryId, secondCategoryId, categoryAccountKey, secondAccountKey, purposeId };
+  return { financialAccountId, bankAccountId, categoryId, secondCategoryId, categoryAccountKey, secondAccountKey };
 }
 
 export type NewExpense = Partial<ExpenseDraftInput> & { amount?: string; withFile?: boolean };
@@ -123,11 +118,12 @@ export async function draftExpense(tx: Tx, by: Actor, w: World, o: NewExpense = 
   return id;
 }
 
-/** ร่าง → ส่งตรวจ → ตรวจ → อนุมัติ จนสถานะ approved */
+/** ร่าง → ส่งตรวจ → ผู้ตรวจผ่าน จนสถานะ approved (รอจ่าย ไม่มีผู้อนุมัติ) */
 export async function approvedExpense(tx: Tx, by: Actor, w: World, o: NewExpense = {}): Promise<string> {
   const id = await draftExpense(tx, by, w, o);
   await expenses.act(tx, by, id, "submit");
-  await reviewAndApprove((a, action) => expenses.act(tx, a, id, action));
+  const reviewed = await expenses.act(tx, checker(), id, "review");
+  if (reviewed.status !== "approved") throw new Error("expense was not ready to pay");
   return id;
 }
 

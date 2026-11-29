@@ -1,10 +1,11 @@
 import { afterAll, describe, expect, it } from "vitest";
 import type { Tx } from "@/lib/db";
-import { ANONYMIZED_NAME, AuctionError, auction } from "@/modules/auction";
+import { approval } from "@/modules/approval";
+import { AuctionError, auction } from "@/modules/auction";
 import type { AuctionErrorCode } from "@/modules/auction";
 import { list as listAudit } from "@/modules/audit";
 import { reversals } from "@/modules/reversals";
-import { auctionWorld, draftSale, entryLines, postReversal, postedOpeningSale, postedSale } from "../helpers/auction";
+import { auctionWorld, catalogProduct, draftSale, entryLines, postReversal, postedOpeningSale, postedSale } from "../helpers/auction";
 import { disconnect, withRollback } from "../helpers/db";
 import { actor, checker, daysAgo, maker } from "../helpers/expenses";
 import { FINANCE } from "../helpers/treasury";
@@ -80,23 +81,34 @@ describe("auction sales", () => {
     rollbackTest(async (tx) => {
       const w = await auctionWorld(tx);
       const { id } = await auction.sales.createDraft(tx, w.maker, { eventId: w.eventId, bidderId: w.bidderId });
+      const productId = await catalogProduct(tx, w.maker, { salePrice: "10.00" });
       await fails(auction.sales.act(tx, w.maker, id, "submit"), "INCOMPLETE");
-      await fails(auction.sales.saveDraft(tx, w.maker, id, { items: [{ description: "ของ", price: "0" }] }), "AMOUNT_INVALID");
-      await fails(auction.sales.saveDraft(tx, w.maker, id, { items: [{ description: "ของ", price: "abc" }] }), "AMOUNT_INVALID");
-      await fails(auction.sales.saveDraft(tx, w.maker, id, { items: [{ description: "  ", price: "10.00" }] }), "INCOMPLETE");
+      await fails(auction.sales.saveDraft(tx, w.maker, id, { items: [{ productId, price: "0", quantity: 1 }] }), "AMOUNT_INVALID");
+      await fails(auction.sales.saveDraft(tx, w.maker, id, { items: [{ productId, price: "abc", quantity: 1 }] }), "AMOUNT_INVALID");
+      await fails(auction.sales.saveDraft(tx, w.maker, id, { items: [{ productId, price: "10.00", quantity: 0 }] }), "AMOUNT_INVALID");
+      await auction.products.update(tx, w.maker, productId, { status: "inactive" });
+      await fails(auction.sales.saveDraft(tx, w.maker, id, { items: [{ productId, price: "10.00", quantity: 1 }] }), "INVALID");
     }));
 
-  it("sums items exactly (0.10 + 0.20 = 0.30)", () =>
+  it("sums items exactly (0.10 + 0.20 = 0.30) and multiplies quantity (2 x 10.50 = 21.00)", () =>
     rollbackTest(async (tx) => {
       const w = await auctionWorld(tx);
       const { id } = await auction.sales.createDraft(tx, w.maker, { eventId: w.eventId, bidderId: w.bidderId });
+      const first = await catalogProduct(tx, w.maker, { name: "ก", salePrice: "0.10" });
+      const second = await catalogProduct(tx, w.maker, { name: "ข", salePrice: "0.20" });
       await auction.sales.saveDraft(tx, w.maker, id, {
         items: [
-          { description: "ก", price: "0.10" },
-          { description: "ข", price: "0.20" },
+          { productId: first, price: "0.10", quantity: 1 },
+          { productId: second, price: "0.20", quantity: 1 },
         ],
       });
       expect((await auction.sales.get(tx, w.maker, id)).total).toBe("0.30");
+
+      const priced = await catalogProduct(tx, w.maker, { salePrice: "10.50" });
+      await auction.sales.saveDraft(tx, w.maker, id, { items: [{ productId: priced, price: "10.50", quantity: 2 }] });
+      const sale = await auction.sales.get(tx, w.maker, id);
+      expect(sale.total).toBe("21.00");
+      expect(sale.items[0]?.lineTotal).toBe("21.00");
     }));
 
   it("keeps the maker from reviewing their own sale and keeps drafts private", () =>
@@ -163,7 +175,7 @@ describe("auction sales", () => {
       await fails(auction.sales.createOpening(tx, checker(), base), "FORBIDDEN");
     }));
 
-  it("cannot be skipped to posting: an opening sale needs approval first", () =>
+  it("an opening sale is ready to post after review and cannot be posted before that", () =>
     rollbackTest(async (tx) => {
       const w = await auctionWorld(tx);
       const { id } = await auction.sales.createOpening(tx, w.maker, {
@@ -172,18 +184,20 @@ describe("auction sales", () => {
         asOf: daysAgo(10),
         dueOn: daysAgo(5),
       });
+      expect((await approval.statusOf(tx, "auction_sale", id))?.path).toBe("C");
       await auction.sales.act(tx, w.maker, id, "submit");
-      expect((await auction.sales.act(tx, checker(), id, "review")).status).toBe("pending_approval");
       await expect(auction.sales.act(tx, w.maker, id, "post")).rejects.toMatchObject({ code: "ILLEGAL_TRANSITION" });
+      expect((await auction.sales.act(tx, checker(), id, "review")).status).toBe("approved");
+      expect((await auction.sales.get(tx, w.maker, id)).docNumber).toBeNull();
     }));
 
-  it("shows an anonymized bidder on old sales while the receivable stays", () =>
+  it("keeps the posted sale name after the person is anonymized, and blocks a new sale to them", () =>
     rollbackTest(async (tx) => {
       const w = await auctionWorld(tx);
       const id = await postedSale(tx, w, "700.00");
       await auction.bidders.anonymize(tx, FINANCE, w.bidderId, "ขอลบข้อมูล");
       const sale = await auction.sales.get(tx, w.maker, id);
-      expect(sale.bidderName).toBe(ANONYMIZED_NAME);
+      expect(sale.bidderName).toBe("คุณสมชาย ใจดี");
       expect(sale.outstanding).toBe("700.00");
       await fails(auction.sales.createDraft(tx, w.maker, { eventId: w.eventId, bidderId: w.bidderId }), "INVALID");
     }));
@@ -221,5 +235,66 @@ describe("auction sales", () => {
       expect(sale.reversed).toBe(true);
       expect((await auction.events.summary(tx, w.maker, w.eventId)).saleCount).toBe(0);
       await expect(auction.sales.requestReversal(tx, w.maker, id, "อีกครั้ง")).rejects.toMatchObject({ code: "ALREADY_REVERSED" });
+    }));
+
+  it("copies the catalog cost at post and does not change it when the catalog changes later", () =>
+    rollbackTest(async (tx) => {
+      const w = await auctionWorld(tx);
+      const productId = await catalogProduct(tx, w.maker, { cost: "10.00", salePrice: "10.50", stockQty: 4 });
+      const { id } = await auction.sales.createDraft(tx, w.maker, { eventId: w.eventId, bidderId: w.bidderId });
+      await auction.sales.saveDraft(tx, w.maker, id, { items: [{ productId, price: "10.50", quantity: 2 }] });
+      await auction.products.update(tx, w.maker, productId, { cost: "7.00" });
+      await auction.sales.act(tx, w.maker, id, "submit");
+      await auction.sales.act(tx, checker(), id, "review");
+
+      expect((await auction.sales.get(tx, w.maker, id)).items[0]?.cost).toBe("7.00");
+      expect((await auction.products.get(tx, w.maker, productId)).stockQty).toBe(4);
+      await auction.products.update(tx, w.maker, productId, { cost: "99.00" });
+      expect((await auction.sales.get(tx, w.maker, id)).items[0]?.cost).toBe("7.00");
+    }));
+
+  it("posts a full cash sale and its receipt together, and rejects cash when the auction date is in the future or the account is not cash", () =>
+    rollbackTest(async (tx) => {
+      const w = await auctionWorld(tx);
+      const productId = await catalogProduct(tx, w.maker, { salePrice: "10.50", cost: "1.00" });
+      const { id } = await auction.sales.createDraft(tx, w.maker, { eventId: w.eventId, bidderId: w.bidderId });
+      await auction.sales.saveDraft(tx, w.maker, id, {
+        items: [{ productId, price: "10.50", quantity: 2 }],
+        settlement: "cash",
+        cashAccountId: w.financialAccountId,
+      });
+      const companionId = (await auction.sales.get(tx, w.maker, id)).cashPaymentId as string;
+      await auction.sales.saveDraft(tx, w.maker, id, { settlement: "installment" });
+      expect((await auction.sales.get(tx, w.maker, id)).cashPaymentId).toBeNull();
+      expect((await auction.payments.get(tx, w.maker, companionId)).status).toBe("cancelled");
+
+      await auction.sales.saveDraft(tx, w.maker, id, { settlement: "cash", cashAccountId: w.bankAccountId });
+      await fails(auction.sales.act(tx, w.maker, id, "submit"), "ACCOUNT_INVALID");
+
+      await auction.sales.saveDraft(tx, w.maker, id, { settlement: "cash", cashAccountId: w.financialAccountId });
+      await auction.sales.act(tx, w.maker, id, "submit");
+      const pendingPayment = (await auction.sales.get(tx, checker(), id)).cashPaymentId as string;
+      await fails(auction.payments.act(tx, checker(), pendingPayment, "review"), "NOT_POSTED");
+      const reviewed = await auction.sales.act(tx, checker(), id, "review");
+      expect(reviewed.docNumber).toMatch(/^SAL-/);
+      const sale = await auction.sales.get(tx, w.maker, id);
+      expect(sale).toMatchObject({ settlement: "cash", total: "21.00", paid: "21.00", outstanding: "0.00" });
+      const payment = await auction.payments.get(tx, w.maker, sale.cashPaymentId as string);
+      expect(payment.docNumber).toMatch(/^RCT-/);
+      expect(payment.paidOn).toBe(w.eventDate);
+      expect(await entryLines(tx, payment.journalEntryId as string)).toEqual([
+        { key: "AUCTION_RECEIVABLE", debit: "0.00", credit: "21.00" },
+        { key: "CASH", debit: "21.00", credit: "0.00" },
+      ]);
+
+      const future = new Date(`${w.eventDate}T00:00:00.000Z`);
+      future.setUTCDate(future.getUTCDate() + 30);
+      const futureDay = future.toISOString().slice(0, 10);
+      const { id: later } = await auction.sales.createDraft(tx, w.maker, { eventId: w.eventId, bidderId: w.bidderId });
+      await tx.$executeRaw`UPDATE auction_events SET held_on = ${futureDay}::date WHERE id = ${w.eventId}::uuid`;
+      await fails(
+        auction.sales.saveDraft(tx, w.maker, later, { settlement: "cash", cashAccountId: w.financialAccountId }),
+        "DATE_FUTURE",
+      );
     }));
 });

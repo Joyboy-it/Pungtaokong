@@ -23,15 +23,23 @@ export function StatusBadge({
   status,
   round = 1,
   postedWord,
+  approvedWord,
   language = "th",
 }: {
   status: Status;
   round?: number;
   postedWord?: string;
+  /** คำแทน "อนุมัติแล้ว" เฉพาะหน้าที่เรียก เช่น รายจ่ายใช้ "รอจ่าย" */
+  approvedWord?: string;
   language?: Language;
 }) {
   const { key, icon: Icon, tone } = status === "draft" && round > 1 ? SENT_BACK : STATUS[status];
-  const word = status === "posted" && postedWord ? postedWord : translate(language, key);
+  const word =
+    status === "posted" && postedWord
+      ? postedWord
+      : status === "approved" && approvedWord
+        ? approvedWord
+        : translate(language, key);
   return (
     <span className={`${styles.badge} ${styles[tone]}`}>
       <Icon size={20} strokeWidth={2} aria-hidden="true" />

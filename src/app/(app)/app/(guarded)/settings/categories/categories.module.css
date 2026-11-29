@@ -53,10 +53,64 @@
   flex-basis: 100%;
 }
 
-.form {
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: var(--space-md);
+  background: rgb(15 23 42 / 0.28);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+.dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  color: var(--color-foreground);
+}
+
+.dialogForm {
   display: flex;
   flex-direction: column;
-  max-width: 720px;
+  gap: var(--space-sm);
+  padding: var(--space-lg);
+}
+
+.dialogForm h2 {
+  margin: 0;
+  font-size: var(--fs-h2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.closed {
+  margin-top: var(--space-md);
+}
+
+.closed summary {
+  min-height: var(--tap-min);
+  color: var(--color-muted-foreground);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .backdrop {
+    background: rgb(15 23 42 / 0.72);
+  }
 }
 
 .empty {

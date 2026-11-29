@@ -12,6 +12,8 @@ const MESSAGES: Partial<Record<string, string>> = {
   WEAK_PASSWORD: `รหัสผ่านสั้นเกินไป ต้องยาวอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร`,
   INVALID_EMAIL: "รูปแบบอีเมลไม่ถูกต้อง",
   EMAIL_TAKEN: "อีเมลนี้ถูกใช้แล้ว",
+  USERNAME_TAKEN: "ชื่อผู้ใช้นี้ถูกใช้แล้ว",
+  INVALID_USERNAME: "ชื่อผู้ใช้ใช้ได้เฉพาะตัวอักษรภาษาอังกฤษตัวเล็ก ตัวเลข และขีดล่าง ความยาว 3 ถึง 30 ตัว",
   ALREADY_BOOTSTRAPPED: "มีผู้ดูแลระบบอยู่แล้ว ให้สร้างบัญชีใหม่จากหน้าจัดการผู้ใช้",
 };
 
@@ -28,6 +30,7 @@ async function main() {
   try {
     const name = (await rl.question("ชื่อ-นามสกุล: ")).trim();
     const email = (await rl.question("อีเมล: ")).trim();
+    const username = (await rl.question("ชื่อผู้ใช้สำหรับเข้าสู่ระบบ (เว้นว่างได้): ")).trim();
     muted = true;
     process.stdout.write(`รหัสผ่าน (อย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร, พิมพ์แล้วจะไม่แสดง): `);
     const password = await rl.question("");
@@ -47,8 +50,8 @@ async function main() {
       return;
     }
 
-    await withTransaction((tx) => bootstrapAdmin(tx, { name, email, password }));
-    console.log(`สร้างผู้ดูแลระบบสำเร็จ: ${email}`);
+    await withTransaction((tx) => bootstrapAdmin(tx, { name, email, password, ...(username ? { username } : {}) }));
+    console.log(`สร้างผู้ดูแลระบบสำเร็จ: ${username || email}`);
   } finally {
     rl.close();
   }

@@ -20,6 +20,11 @@ export type SaleFigures = {
 
 const dec = (value: { toString(): string }) => new Decimal(value.toString());
 
+/** ยอดบรรทัด = ราคาต่อหน่วย × จำนวน (จำนวนเดิมที่ไม่มีคอลัมน์ถือเป็น 1) */
+export function lineAmount(price: { toString(): string }, quantity: number): Decimal {
+  return dec(price).mul(quantity);
+}
+
 /** สถานะการกลับรายการของรายการหนึ่ง: ยังไม่มี / มีคำขอที่ยังเปิดอยู่ / กลับรายการแล้ว */
 export async function reversalState(tx: Tx, sourceType: string, sourceId: string): Promise<"none" | "pending" | "reversed"> {
   const rows = await reversals.list(tx, { sourceType, sourceId });
@@ -61,7 +66,7 @@ export async function figuresOf(tx: Tx, saleIds: string[]): Promise<Map<string, 
   const [sales, payments, writeOffs] = await Promise.all([
     tx.auctionSale.findMany({
       where: { id: { in: saleIds } },
-      select: { id: true, kind: true, openingAmount: true, postedAt: true, items: { select: { price: true } } },
+      select: { id: true, kind: true, openingAmount: true, postedAt: true, items: { select: { price: true, quantity: true } } },
     }),
     tx.auctionPayment.findMany({
       where: { saleId: { in: saleIds }, postedAt: { not: null } },
@@ -88,7 +93,7 @@ export async function figuresOf(tx: Tx, saleIds: string[]): Promise<Map<string, 
 
   for (const sale of sales) {
     const total =
-      sale.kind === "opening" ? dec(sale.openingAmount ?? 0) : sumMoney(sale.items.map((item) => dec(item.price)));
+      sale.kind === "opening" ? dec(sale.openingAmount ?? 0) : sumMoney(sale.items.map((item) => lineAmount(item.price, item.quantity)));
     const paid = sumMoney(
       payments.filter((p) => p.saleId === sale.id && !reversed.has(`${PAYMENT}:${p.id}`)).map((p) => dec(p.amount ?? 0)),
     );

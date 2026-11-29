@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { withTransaction } from "@/lib/db";
 import type { Tx } from "@/lib/db";
-import { IdentityError, assignRoles, createUser, resetPassword } from "@/modules/identity";
+import { IdentityError, assignRoles, createUser, resetPassword, setUsername } from "@/modules/identity";
 import type { Actor, Role } from "@/modules/identity";
 import { requireActor } from "@/modules/identity/server";
 import { identityErrorMessage } from "./labels";
@@ -14,11 +14,17 @@ export type UserActionResult = { ok: true; userId?: string } | { ok: false; mess
 const INVALID_INPUT: UserActionResult = { ok: false, message: "ข้อมูลที่ส่งมาไม่ถูกต้อง กรุณาตรวจสอบแล้วลองอีกครั้ง" };
 
 const roleSchema = z.object({
-  role: z.enum(["maker", "checker", "approver", "finance_admin", "board", "system_admin"]),
+  role: z.enum(["maker", "checker", "approver", "finance_admin", "board", "system_admin", "content_editor", "content_publisher"]),
   approverTier: z.number().optional(),
 });
 
-const createSchema = z.object({ name: z.string().trim().min(1).max(200), email: z.string().max(320), password: z.string().max(200) });
+const createSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  username: z.string().trim().min(1).max(40),
+  email: z.string().max(320),
+  password: z.string().max(200),
+});
+const usernameSchema = z.object({ userId: z.uuid(), username: z.string().trim().min(1).max(40), reason: z.string().max(1000) });
 const assignSchema = z.object({ userId: z.uuid(), roles: z.array(roleSchema).max(6), reason: z.string().max(1000) });
 const resetSchema = z.object({ userId: z.uuid(), newPassword: z.string().max(200), reason: z.string().max(1000) });
 
@@ -40,10 +46,21 @@ async function run(
   }
 }
 
-export async function createUserAction(input: { name: string; email: string; password: string }): Promise<UserActionResult> {
+export async function createUserAction(input: {
+  name: string;
+  username: string;
+  email: string;
+  password: string;
+}): Promise<UserActionResult> {
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) return INVALID_INPUT;
   return run(async (tx, actor) => createUser(tx, actor, parsed.data));
+}
+
+export async function setUsernameAction(input: { userId: string; username: string; reason: string }): Promise<UserActionResult> {
+  const parsed = usernameSchema.safeParse(input);
+  if (!parsed.success) return INVALID_INPUT;
+  return run((tx, actor) => setUsername(tx, actor, parsed.data.userId, parsed.data.username, parsed.data.reason));
 }
 
 export async function assignRolesAction(input: {

@@ -4,7 +4,7 @@ import Decimal from "decimal.js";
 import { ArrowLeft, ArrowRight, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { formatThb, sumMoney, toDb } from "@/lib/money";
+import { formatThb, toDb } from "@/lib/money";
 import { bangkokDate, formatThaiDate } from "@/lib/time";
 import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
@@ -17,7 +17,6 @@ import { parseMoneyInput } from "@/ui/money-input";
 import { SelectField } from "@/ui/SelectField";
 import { StepProgress } from "@/ui/StepProgress";
 import { createOpeningDraftAction, actOnOpeningAction, saveOpeningDraftAction } from "./actions";
-import { GENERAL_FUND } from "../labels";
 import styles from "../treasury.module.css";
 
 type Option = { id: string; name: string };
@@ -25,26 +24,24 @@ type Draft = {
   id: string;
   financialAccountId: string;
   asOf: string | null;
-  lines: { purposeId: string | null; amount: string }[];
+  lines: { amount: string }[];
 };
-type Props = { accounts: Option[]; purposes: Option[]; draft?: Draft };
+type Props = { accounts: Option[]; draft?: Draft };
 
-const STEP_LABELS = ["เลือกบัญชีและวันที่", "ระบุยอดแต่ละวัตถุประสงค์", "ตรวจสอบก่อนยืนยัน"];
-const GENERAL = "general";
+const STEP_LABELS = ["เลือกบัญชีและวันที่", "ระบุยอดยกมา", "ตรวจสอบก่อนยืนยัน"];
 const FAILED = "เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง";
 
-const keyOf = (purposeId: string | null) => purposeId ?? GENERAL;
-
-export function OpeningWizard({ accounts, purposes, draft }: Props) {
+export function OpeningWizard({ accounts, draft }: Props) {
   const router = useRouter();
   const [step, setStep] = useState(1);
   const [id, setId] = useState<string | null>(draft?.id ?? null);
   const [accountId, setAccountId] = useState(draft?.financialAccountId ?? "");
   const [asOf, setAsOf] = useState(draft?.asOf ?? "");
-  const [amounts, setAmounts] = useState<Record<string, string>>(() =>
-    Object.fromEntries((draft?.lines ?? []).map((line) => [keyOf(line.purposeId), formatThb(new Decimal(line.amount))])),
-  );
-  const [errors, setErrors] = useState<{ accountId?: string; asOf?: string; amounts?: Record<string, string>; lines?: string }>({});
+  const [amount, setAmount] = useState(() => {
+    const first = draft?.lines[0];
+    return first ? formatThb(new Decimal(first.amount)) : "";
+  });
+  const [errors, setErrors] = useState<{ accountId?: string; asOf?: string; amount?: string }>({});
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, setPending] = useState(false);
@@ -62,16 +59,8 @@ export function OpeningWizard({ accounts, purposes, draft }: Props) {
     headingRef.current?.focus();
   }, [step]);
 
-  const fields = [{ key: GENERAL, name: GENERAL_FUND }, ...purposes.map((p) => ({ key: p.id, name: p.name }))];
   const accountName = accounts.find((a) => a.id === accountId)?.name ?? "";
-
-  function filledLines(): { purposeId: string | null; amount: Decimal; name: string }[] {
-    return fields.flatMap((field) => {
-      const value = parseMoneyInput(amounts[field.key] ?? "");
-      return value && value.gt(0) ? [{ purposeId: field.key === GENERAL ? null : field.key, amount: value, name: field.name }] : [];
-    });
-  }
-  const total = sumMoney(filledLines().map((line) => line.amount));
+  const parsed = parseMoneyInput(amount);
 
   /** ทำงานที่คุยกับเซิร์ฟเวอร์ครั้งเดียวต่อครั้ง ผิดพลาดแสดงเป็นข้อความถาวรและอยู่ขั้นเดิม */
   async function guarded(work: () => Promise<boolean>): Promise<boolean> {
@@ -125,25 +114,21 @@ export function OpeningWizard({ accounts, purposes, draft }: Props) {
   }
 
   async function nextFromStep2() {
-    const next: Record<string, string> = {};
-    for (const field of fields) {
-      const text = (amounts[field.key] ?? "").trim();
-      if (text === "") continue;
-      const value = parseMoneyInput(text);
-      if (value === null) next[field.key] = "จำนวนเงินไม่ถูกต้อง กรอกเป็นตัวเลข เช่น 12,500.00";
-      else if (value.lte(0)) next[field.key] = "จำนวนเงินต้องมากกว่า 0 หรือเว้นว่างไว้";
-    }
-    const lines = filledLines();
-    const missing = Object.keys(next).length === 0 && lines.length === 0;
-    setErrors({ amounts: next, lines: missing ? "กรุณากรอกยอดอย่างน้อย 1 รายการ" : undefined });
-    if (Object.keys(next).length > 0 || missing) {
+    const text = amount.trim();
+    let problem: string | undefined;
+    if (text === "") problem = "กรุณากรอกยอดยกมา";
+    else if (parsed === null) problem = "จำนวนเงินไม่ถูกต้อง กรอกเป็นตัวเลข เช่น 12,500.00";
+    else if (parsed.lte(0)) problem = "จำนวนเงินต้องมากกว่า 0";
+    setErrors({ amount: problem });
+    if (problem || !parsed) {
       focusFirstInvalidSoon(bodyRef.current);
       return;
     }
+    const value = parsed;
     const ok = await guarded(async () => {
       const result = await saveOpeningDraftAction({
         id: id as string,
-        lines: lines.map((line) => ({ purposeId: line.purposeId, amount: toDb(line.amount) })),
+        lines: [{ amount: toDb(value) }],
       });
       if (!result.ok) {
         setError(result.message);
@@ -170,7 +155,7 @@ export function OpeningWizard({ accounts, purposes, draft }: Props) {
     if (ok) router.push(`/app/treasury/opening/${id}`);
   }
 
-  const fieldErrors = errors.amounts ?? {};
+  const total = parsed && parsed.gt(0) ? parsed : new Decimal(0);
 
   return (
     <div ref={bodyRef} className={styles.form}>
@@ -217,21 +202,15 @@ export function OpeningWizard({ accounts, purposes, draft }: Props) {
 
       {step === 2 ? (
         <Card>
-          <p>กรอกยอดเงินที่มีอยู่แยกตามวัตถุประสงค์ ช่องที่ไม่มียอดเว้นว่างไว้ได้</p>
-          {errors.lines ? <Banner tone="error">{errors.lines}</Banner> : null}
-          {fields.map((field) => (
-            <MoneyField
-              key={field.key}
-              label={field.name}
-              value={amounts[field.key] ?? ""}
-              onChange={(value) => {
-                setAmounts((current) => ({ ...current, [field.key]: value }));
-                setErrors((current) => ({ ...current, lines: undefined, amounts: { ...current.amounts, [field.key]: "" } }));
-              }}
-              error={fieldErrors[field.key] || undefined}
-            />
-          ))}
-          <p className={styles.money}>รวม {formatThb(total)} บาท</p>
+          <MoneyField
+            label="ยอดยกมา (บาท)"
+            value={amount}
+            onChange={(value) => {
+              setAmount(value);
+              setErrors((current) => ({ ...current, amount: undefined }));
+            }}
+            error={errors.amount}
+          />
           <div className={styles.stickyBar}>
             <Button variant="secondary" icon={ArrowLeft} onClick={() => setStep(1)} disabled={pending}>
               ย้อนกลับ
@@ -254,14 +233,8 @@ export function OpeningWizard({ accounts, purposes, draft }: Props) {
               <dt>ยอดยกมา ณ วันที่</dt>
               <dd>{formatThaiDate(new Date(`${asOf}T12:00:00+07:00`))}</dd>
             </div>
-            {filledLines().map((line) => (
-              <div key={keyOf(line.purposeId)} className={styles.summaryRow}>
-                <dt>{line.name}</dt>
-                <dd className={styles.amount}>{formatThb(line.amount)} บาท</dd>
-              </div>
-            ))}
             <div className={styles.summaryRow}>
-              <dt>รวมทั้งหมด</dt>
+              <dt>ยอดยกมา</dt>
               <dd className={styles.money}>{formatThb(total)} บาท</dd>
             </div>
           </dl>

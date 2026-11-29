@@ -32,9 +32,10 @@
   --space-xl: 48px;
   --space-2xl: 64px;
 
-  /* กระจกบนพื้นกระดาษอ่อน (ใช้ในโครงหลังบ้าน) ความชัดคำนวณแล้วใน MASTER.md */
-  --shell-wash: rgb(255 252 247 / 0.35);
-  --shell-paper: #f3efe6;
+  /* กระจกบนพื้นไล่สีพาสเทลของหลังบ้าน ความชัดคำนวณแล้วใน MASTER.md */
+  --bg-gradient: linear-gradient(135deg, #dbeafe 0%, #e9d5ff 55%, #fbcfe8 100%);
+  --bg-grid: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.4) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.4) 0 1px, transparent 1px 48px);
   --glass-bg: rgb(255 255 255 / 0.85);
   --glass-border: rgb(255 255 255 / 0.7);
   --glass-blur: 16px;
@@ -52,6 +53,14 @@
   --tile-violet-to: #6d28d9;
   --tile-rose-from: #e11d48;
   --tile-rose-to: #9f1239;
+
+  /* เว็บไซต์สาธารณะ ธีมแดงมงคล (pages/public-site.md) ขาวบนแดงเข้ม 10.02:1, แดงเข้มบนทอง 10.54:1 */
+  --site-brand: #7f1d1d;
+  --site-brand-soft: #fef2f2;
+  --site-donate: #facc15;
+  --site-donate-hover: #eab308;
+  --site-on-donate: #450a0a;
+  --site-notice-bg: #fef3c7;
 }
 
 /* ขนาดตัวอักษร: คำนวณใหม่ที่ทุกองค์ประกอบที่มี data-text-scale (ผู้ใช้เลือกปกติ/ใหญ่/ใหญ่มาก) */

@@ -6,7 +6,7 @@
 **Project:** Pungtaokong (Foundation Financial Management System)
 **Category:** Internal finance / accounting admin (Thai, THB only)
 **Users:** Office staff. Computer is the main workplace; the phone is a separate layout, not a shrunk desktop. Mouse and keyboard must work on the computer. Touch targets stay large on the phone.
-**Design Dials:** Variance 6/10 (Glass cards on a light paper photograph) | Motion 3/10 (Hover color and 2px lift only) | Density 7/10 on computer, spacious controls on phone
+**Design Dials:** Variance 6/10 (Glass cards on pastel gradient) | Motion 3/10 (Hover color and 2px lift only) | Density 7/10 on computer, spacious controls on phone
 
 > Computer and phone do not share one density. Recording an expense is one screen. Approval is still a separate step: the maker sends for review, and does not post from that screen. Colors, Noto Sans Thai, and the money rules below stay.
 
@@ -14,7 +14,7 @@
 
 ## Principles
 
-1. **One working surface for a new expense.** Payee, lines, purpose, and evidence stay on one screen. The running total and the send action stay visible. Review, approve, and pay stay on their own screens because they are different jobs. Other long settings forms stay one page with one section per card.
+1. **One working surface for a new expense.** Payee, lines, and evidence stay on one screen. The running total and the send action stay visible. Review, approve, and pay stay on their own screens because they are different jobs. Other long settings forms stay one page with one section per card.
 2. **Say it in plain Thai.** No English or accounting jargon in the interface (see Vocabulary).
 3. **Tap only.** Every action works with a single tap. No swipe-only, drag, long-press, double-tap, or hover-only actions.
 4. **Never lose work.** Drafts autosave. Mistakes can be undone or corrected before the final confirm.
@@ -46,11 +46,11 @@ Status = icon + Thai word + color, never color alone. Draft = slate, Pending = a
 
 ### Glass and tile tokens (app shell and home only)
 
-Computed, not estimated. Text on glass was measured against `#E9D5FF` under `--glass-bg`. The shell now uses a light paper photograph (`public/backgrounds/app-shell.jpg`, cream and sage, no purple) with a 35% cream wash. That surface is lighter than `#E9D5FF`, so those contrast floors still hold.
+Computed, not estimated. Text on glass was measured against `#E9D5FF` under `--glass-bg`. The app shell uses the pastel gradient again. The public site follows `pages/public-site.md`.
 
 | Token | Value | Measured |
 |---|---|---|
-| Shell background | `public/backgrounds/app-shell.jpg` plus `--shell-wash` over `--shell-paper` `#F3EFE6` | lighter than the old `#E9D5FF` floor |
+| `--bg-gradient` | `#DBEAFE` → `#E9D5FF` → `#FBCFE8` (135deg) plus a 40% white grid every 48px | app shell only |
 | `--glass-bg` | `rgb(255 255 255 / 0.85)` over `#E9D5FF` = `#FCF9FF` | `#0F172A` text 17.12:1, `#334155` text 9.93:1, `#166534` text 6.84:1 |
 | `--glass-border` / `--glass-blur` / `--glass-shadow` / `--radius-glass` | `rgb(255 255 255 / 0.7)` / 16px / `0 8px 32px rgb(76 29 149 / 0.12)` / 24px | |
 | `--tile-blue-*` | `#3B82F6` / `#1D4ED8` | white icon 3.68:1 / 6.70:1 |
@@ -102,7 +102,7 @@ Shared:
 - **Inputs:** 48px high on phone, 40px on computer, 1.5px `--color-border-control`, radius follows the button, body-size text, **visible label above** (no placeholder-only). On a computer line-item grid the label may be visually clipped if the column heading says the same thing; the label stays in the accessibility tree. Helper text under the label when the format is not obvious (e.g. "ตัวเลขเท่านั้น เช่น 1,500.00"). Focus: 3px ring. Money fields: `inputmode="decimal"`, thousands separator added automatically. Phone fields: `inputmode="tel"`. Never block paste.
 - **Date input:** large calendar cells (>= 48px), Buddhist year, quick buttons "วันนี้" and "เมื่อวาน".
 - **Select / choice:** prefer large option buttons (radio cards) over dropdowns when there are 6 or fewer options.
-- **Cards:** white, 1px `--color-divider` border, radius 16px, padding 24px. Clickable cards have a visible chevron and the same 56px minimum height. The app shell and the home page use glass cards (`--glass-*`, radius 24px) on the paper photograph; inner pages keep white cards.
+- **Cards:** white, 1px `--color-divider` border, radius 16px, padding 24px. Clickable cards have a visible chevron and the same 56px minimum height. The app shell and the home page use glass cards (`--glass-*`, radius 24px) on the pastel gradient; inner pages keep white cards. The public site cards follow `pages/public-site.md`.
 - **Lists:** under 1024px each record is a row of at least 64px: title, amount (right-aligned), status badge, chevron. Filtering opens a full-screen sheet from a labelled button. From 1024px the same records are a grid with column headings (date, payee, amount, status, flags), rows about 40px, and the filter sits in the toolbar. Pagination uses "ก่อนหน้า" / "ถัดไป", 10 rows per page.
 - **Tables:** reports from 1024px use the same text size and about 40px rows; on a phone the same report is summary cards with "ดูรายละเอียด". Export Excel/PDF buttons are labelled.
 - **Status badge:** icon + Thai word, text 0.9rem/600, padding 6px 12px. Words: ร่าง, รอตรวจสอบ, รออนุมัติ, อนุมัติแล้ว, จ่ายแล้ว, ไม่อนุมัติ, ส่งกลับแก้ไข, ยกเลิกแล้ว.
@@ -113,7 +113,7 @@ Shared:
 
 ## Forms
 
-- **Expense recording is one screen**, not a wizard. Computer: two columns, fields on the left and a sticky ticket on the right (payee, date, purpose, line count, total, flags, บันทึกร่าง, ส่งตรวจสอบ). Phone: the same fields in one scroll, with the total and those two buttons fixed to the bottom. Hide the bottom navigation on that screen so the bar owns the thumb zone.
+- **Expense recording is one screen**, not a wizard. Computer: two columns, fields on the left and a sticky ticket on the right (payee, date, line count, total, flags, บันทึกร่าง, ส่งตรวจสอบ). Phone: the same fields in one scroll, with the total and those two buttons fixed to the bottom. Hide the bottom navigation on that screen so the bar owns the thumb zone.
 - Line items are cards on a phone and a grid on a computer. Enter in the amount field adds a line. Tab order follows the visual order.
 - The ticket is the check before sending. Autosave the draft and keep the text "บันทึกร่างแล้ว" until the next edit. A failed submit shows one error summary at the top of the form, focuses it, and links each item to its field. The message under the field stays. The confirm dialog still states who is paid and the total before the expense is sent for review.
 - **Pay and opening balance** stay wizards until they get the same counter. Do not skip review or approval.
@@ -122,26 +122,28 @@ Shared:
 
 ## Layout and Navigation
 
-- **Top bar (all sizes):** full width, edge to edge, sticky. Left: the foundation name. Right: one user menu button (initial circle + name + chevron). It opens a panel with the full name, the language choice (ไทย / English / 繁體中文) as one segmented row of buttons with `aria-pressed`, the text size choice (ปกติ / ใหญ่ / ใหญ่มาก) as the same kind of row, ตั้งค่า (only if the user may), บัญชีของฉัน, and ออกจากระบบ in red at the bottom. Language names stay in their own language and are never truncated. The login page has the same language row. Names people typed (payee, purpose, category, account) stay as stored. The panel closes with Esc (focus returns to the button), a click outside, moving focus out, or choosing a link; each item is at least 48px tall on a phone. These three are never in the side menu or bottom bar.
+- **Top bar (all sizes):** full width, edge to edge, sticky. Left: the foundation name. Right: one user menu button (initial circle + name + chevron). It opens a panel with the full name, the language choice (ไทย / English / 繁體中文) as one segmented row of buttons with `aria-pressed`, the text size choice (ปกติ / ใหญ่ / ใหญ่มาก) as the same kind of row, ตั้งค่า (only if the user may), บัญชีของฉัน, and ออกจากระบบ in red at the bottom. Language names stay in their own language and are never truncated. The login page has the same language row. Names people typed (payee, category, account) stay as stored. The panel closes with Esc (focus returns to the button), a click outside, moving focus out, or choosing a link; each item is at least 48px tall on a phone. These three are never in the side menu or bottom bar.
 - **Computer (>= 1024px):** no left sidebar. The home page is the menu. The foundation name in the top bar returns home. Inner pages use the labelled back button. Inner pages are centered, up to about 1080px. The home page widens to about 1320px so the card grid can hold more columns. Expense entry is not locked to 720px.
 - **Phone (< 1024px):** a floating glass bar 12px from the bottom and sides with a 28px radius, 4 items at most, each at least 72px with icon + label: ภาพรวม, เงิน, รายจ่าย, and คิวงาน (only if the user can review or approve). The expense entry screen hides this bar.
 - **Back:** every screen below the top level has a labelled "ย้อนกลับ" button at the top-left; do not rely on breadcrumbs or the browser back button.
-- **Home (ภาพรวม):** a short greeting and clock, then equal menu cards (icon, name, one line of help, a chevron, and "งานค้าง N รายการ" on the queue card only when N > 0 and the user may act). One column on a phone. From 640px the grid fills with cards at least 220px wide, so a wide screen shows four or more in a row and extra cards wrap. No charts, no weather, no side menu.
+- **Page head:** inner screens use one glass bar, `PageHead`. Left: ย้อนกลับ. Center: the page name on the first line and one short sentence on the second, both centered. Right: at most one action (for example บันทึกบริจาค). Do not stack the back button, the title, and the sentence as separate rows.
+- **Status tabs:** every list that has statuses uses `StatusTabs` (`src/ui/StatusTabs.tsx`), placed under the page head and above the table. File-folder tabs sit on a 3px blue line (`--tile-blue-to`): the chosen tab is solid blue with white text, the others are light glass with dark text. Each tab shows icon + Thai word + count (never color alone). The first tab is "ทั้งหมด" and is the default. Pass `attached` when a table follows, so the blue line is the table's top edge with no gap. On the right is a white "ค้นหา" button with an icon. It opens a dialog of the list's own filters (for donations: start date, end date, donor, payment method) and submits them as a plain GET form that keeps the chosen tab. The table ends with one summary row of the filtered total, across every page. Tabs scroll sideways on a phone. Do not draw your own tabs per page.
+- **Home (ภาพรวม):** menu cards only (icon, name, one line of help, a chevron, and "งานค้าง N รายการ" on the queue card only when N > 0 and the user may act). No greeting and no clock. One column on a phone. From 640px the grid fills with cards at least 220px wide, so a wide screen shows four or more in a row and extra cards wrap. No charts, no weather, no side menu.
 - **Session:** warn 2 minutes before idle logout with a large "ใช้งานต่อ" button; drafts are saved before logout.
 - Breakpoints to verify: 375, 768 (portrait and landscape), 1024 (portrait and landscape), 1440; also 200% zoom and text size "ใหญ่มาก".
 
 ## Front Page (public) and Login
 
-Phase 1 front page is deliberately minimal and shows **no financial data**.
+The public foundation website (`/`, `/about`, `/projects`, `/news`, `/donate`, `/contact`, `/privacy`) has its own rules in `pages/public-site.md`, which override this file for those pages. Phase 1 of the public site shows **no financial data** and has no carousel, slider, pop-up, or auto-advancing content. `/login` and everything under `/app` stay as written here.
 
-- **`/` (public):** foundation name and logo, one or two short sentences about the foundation, and one large primary button "เข้าสู่ระบบ" (56px high, centered). Same type sizes, contrast, and touch rules as the rest of the system. No carousel, no sliders, no pop-ups, no animation. A short line with contact information may be added.
+- **`/` (public):** see `pages/public-site.md`. The earlier minimal cover (shrine photograph with one card) is replaced by the site home page. The sign-in link moves to the site header and footer.
 - **`/login`:** one centered card (max-width 480px) containing the sign-in options below. Has a labelled "กลับหน้าแรก" button. Not indexed by search engines.
 - **After sign-in:** go to `/app` (ภาพรวม). Every page under `/app` requires a session; without one the user is sent to `/login`.
-- **Login errors** are generic and plain ("อีเมลหรือรหัสผ่านไม่ถูกต้อง กรุณาลองอีกครั้ง") and never reveal whether an email exists. Repeated failures show a clear message with how long to wait.
+- **Login errors** are generic and plain ("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง กรุณาลองอีกครั้ง") and never reveal whether an account exists. Repeated failures show a clear message with how long to wait.
 
 ## Sign-in
 
-- Email + password (labels visible, "แสดงรหัสผ่าน" button, `autocomplete` set, paste allowed).
+- Short username or full email, plus password (labels visible, "แสดงรหัสผ่าน" button, `autocomplete` set, paste allowed). A value containing `@` is the email. Anything else is the username.
 
 ## Vocabulary (interface wording, proposal)
 
@@ -153,7 +155,6 @@ The interface uses everyday Thai; domain terms in `GLOSSARY.md` stay in code and
 | กลับรายการ (Reversal) | ยกเลิกรายการนี้ (แล้วสร้างรายการแก้ไข) |
 | ส่งกลับ (Send Back) | ส่งกลับให้แก้ไข |
 | ลูกหนี้ประมูล | ยอดค้างชำระจากการประมูล |
-| วัตถุประสงค์ | โครงการ / วัตถุประสงค์ของเงิน |
 
 ## Motion
 

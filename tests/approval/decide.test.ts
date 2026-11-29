@@ -67,19 +67,16 @@ describe("path A (income): draft -> pending_review -> posted", () => {
   });
 });
 
-describe("path B (needs approval): full flow", () => {
-  it("submit -> review -> approve -> post", () => {
-    expect(run({ status: "draft", action: "submit", actor: MAKER })).toEqual({
+describe("path B (checker then post): full flow", () => {
+  it("submit -> review -> post, and review does not need a limit", () => {
+    expect(run({ status: "draft", action: "submit", actor: MAKER, requirement: null })).toEqual({
       ok: true,
       next: "pending_review",
     });
     expect(
-      run({ status: "pending_review", action: "review", actor: CHECKER, roundSteps: submitted }),
-    ).toEqual({ ok: true, next: "pending_approval" });
-    expect(
-      run({ status: "pending_approval", action: "approve", actor: APPROVER_T1, roundSteps: reviewed }),
+      run({ status: "pending_review", action: "review", actor: CHECKER, roundSteps: submitted, requirement: null }),
     ).toEqual({ ok: true, next: "approved" });
-    expect(run({ status: "approved", action: "post", actor: MAKER })).toEqual({
+    expect(run({ status: "approved", action: "post", actor: MAKER, requirement: null })).toEqual({
       ok: true,
       next: "posted",
     });
@@ -100,6 +97,53 @@ describe("path B (needs approval): full flow", () => {
   });
 });
 
+describe("path C (expense): review makes it ready to pay, with no approver", () => {
+  const payer: Actor = { id: "payer-1", roles: ["maker"] };
+
+  it("review goes straight to approved and does not need a limit", () => {
+    expect(
+      run({ path: "C", status: "pending_review", action: "review", actor: CHECKER, roundSteps: submitted, requirement: null }),
+    ).toEqual({ ok: true, next: "approved" });
+  });
+
+  it("the maker cannot review, and post is allowed once approved", () => {
+    const maker: Actor = { id: MAKER.id, roles: ["maker", "checker"] };
+    expect(
+      run({ path: "C", status: "pending_review", action: "review", actor: maker, roundSteps: submitted, requirement: null }),
+    ).toEqual({ ok: false, code: "SAME_AS_MAKER" });
+    expect(run({ path: "C", status: "approved", action: "post", actor: payer, requirement: null })).toEqual({
+      ok: true,
+      next: "posted",
+    });
+  });
+
+  it("another checker can reject before pay, but the reviewer of this round cannot", () => {
+    const other: Actor = { id: "checker-2", roles: ["checker"] };
+    expect(
+      run({
+        path: "C",
+        status: "approved",
+        action: "reject",
+        actor: CHECKER,
+        roundSteps: reviewed,
+        requirement: null,
+        reason: "ไม่ควรจ่าย",
+      }),
+    ).toEqual({ ok: false, code: "SAME_AS_REVIEWER" });
+    expect(
+      run({
+        path: "C",
+        status: "approved",
+        action: "reject",
+        actor: other,
+        roundSteps: reviewed,
+        requirement: null,
+        reason: "ไม่ควรจ่าย",
+      }),
+    ).toEqual({ ok: true, next: "rejected" });
+  });
+});
+
 describe("segregation of duties", () => {
   it("the maker cannot review their own record", () => {
     const maker: Actor = { id: MAKER.id, roles: ["maker", "checker"] };
@@ -115,92 +159,10 @@ describe("segregation of duties", () => {
     ).toEqual({ ok: false, code: "SAME_AS_MAKER" });
   });
 
-  it("an approver cannot approve what they reviewed in the same round", () => {
-    const both: Actor = { id: "both-1", roles: ["checker", "approver"], approverTier: 1 };
-    const steps: Step[] = [...submitted, { action: "review", actorId: both.id }];
+  it("an approver cannot approve, because that step is no longer granted", () => {
     expect(
-      run({ status: "pending_approval", action: "approve", actor: both, roundSteps: steps }),
-    ).toEqual({ ok: false, code: "SAME_AS_REVIEWER" });
-  });
-
-  it("the maker may approve when a different user reviewed", () => {
-    const makerApprover: Actor = { id: MAKER.id, roles: ["maker", "approver"], approverTier: 1 };
-    expect(
-      run({ status: "pending_approval", action: "approve", actor: makerApprover, roundSteps: reviewed }),
-    ).toEqual({ ok: true, next: "approved" });
-  });
-
-  it("the same approver cannot approve twice", () => {
-    const steps: Step[] = [...reviewed, { action: "approve", actorId: APPROVER_T1.id }];
-    expect(
-      run({
-        status: "pending_approval",
-        action: "approve",
-        actor: APPROVER_T1,
-        roundSteps: steps,
-        requirement: { minTier: 1, requiredApprovals: 2 },
-      }),
-    ).toEqual({ ok: false, code: "ALREADY_APPROVED" });
-  });
-});
-
-describe("approval requirement", () => {
-  const two = { minTier: 1, requiredApprovals: 2 };
-
-  it("two required approvals keep pending_approval after the first", () => {
-    expect(
-      run({
-        status: "pending_approval",
-        action: "approve",
-        actor: APPROVER_T1,
-        roundSteps: reviewed,
-        requirement: two,
-      }),
-    ).toEqual({ ok: true, next: "pending_approval" });
-  });
-
-  it("the second distinct approver completes the approval", () => {
-    const steps: Step[] = [...reviewed, { action: "approve", actorId: APPROVER_T1.id }];
-    expect(
-      run({
-        status: "pending_approval",
-        action: "approve",
-        actor: APPROVER_T2,
-        roundSteps: steps,
-        requirement: two,
-      }),
-    ).toEqual({ ok: true, next: "approved" });
-  });
-
-  it("a tier below minTier gets TIER_TOO_LOW", () => {
-    expect(
-      run({
-        status: "pending_approval",
-        action: "approve",
-        actor: APPROVER_T1,
-        roundSteps: reviewed,
-        requirement: { minTier: 2, requiredApprovals: 1 },
-      }),
-    ).toEqual({ ok: false, code: "TIER_TOO_LOW" });
-  });
-
-  it("a tier above minTier may approve", () => {
-    expect(
-      run({
-        status: "pending_approval",
-        action: "approve",
-        actor: APPROVER_T2,
-        roundSteps: reviewed,
-        requirement: { minTier: 1, requiredApprovals: 1 },
-      }),
-    ).toEqual({ ok: true, next: "approved" });
-  });
-
-  it("an approver without a tier cannot approve", () => {
-    const noTier: Actor = { id: "approver-x", roles: ["approver"] };
-    expect(
-      run({ status: "pending_approval", action: "approve", actor: noTier, roundSteps: reviewed }),
-    ).toEqual({ ok: false, code: "TIER_TOO_LOW" });
+      run({ status: "pending_approval", action: "approve", actor: APPROVER_T2, roundSteps: reviewed }),
+    ).toEqual({ ok: false, code: "NOT_PERMITTED" });
   });
 });
 
@@ -212,7 +174,13 @@ describe("send back, reject and cancel", () => {
     expect(run({ ...base, reason: "เอกสารไม่ครบ" })).toEqual({ ok: true, next: "draft" });
   });
 
-  it("sendBack from pending_approval returns to draft", () => {
+  it("lets the maker pull their own pending review back to draft", () => {
+    expect(run({ status: "pending_review", action: "sendBack", actor: MAKER, reason: "คีย์ผิด" })).toEqual({ ok: true, next: "draft" });
+    expect(run({ status: "pending_review", action: "sendBack", actor: MAKER })).toEqual({ ok: false, code: "REASON_REQUIRED" });
+    expect(run({ status: "pending_review", action: "reject", actor: MAKER, reason: "ไม่เอา" })).toEqual({ ok: false, code: "NOT_PERMITTED" });
+  });
+
+  it("an approver cannot send back or reject a pending approval case", () => {
     expect(
       run({
         status: "pending_approval",
@@ -221,19 +189,23 @@ describe("send back, reject and cancel", () => {
         roundSteps: reviewed,
         reason: "ยอดไม่ตรง",
       }),
-    ).toEqual({ ok: true, next: "draft" });
+    ).toEqual({ ok: false, code: "NOT_PERMITTED" });
+    expect(
+      run({ status: "pending_approval", action: "reject", actor: APPROVER_T1, roundSteps: reviewed, reason: "ไม่อยู่ในงบ" }),
+    ).toEqual({ ok: false, code: "NOT_PERMITTED" });
   });
 
-  it("reject ends the record and needs a reason", () => {
-    const base = { status: "pending_approval", action: "reject", actor: APPROVER_T1, roundSteps: reviewed } as const;
-    expect(run({ ...base })).toEqual({ ok: false, code: "REASON_REQUIRED" });
-    expect(run({ ...base, reason: "ไม่อยู่ในงบ" })).toEqual({ ok: true, next: "rejected" });
-  });
-
-  it("an approver may reject an approved record with a reason", () => {
-    const base = { status: "approved", action: "reject", actor: APPROVER_T1, roundSteps: reviewed } as const;
-    expect(run({ ...base })).toEqual({ ok: false, code: "REASON_REQUIRED" });
-    expect(run({ ...base, reason: "ผู้ขายยกเลิกการขาย" })).toEqual({ ok: true, next: "rejected" });
+  it("another checker can reject an approved path B record, but the reviewer of this round cannot", () => {
+    const other: Actor = { id: "checker-2", roles: ["checker"] };
+    expect(
+      run({ status: "approved", action: "reject", actor: CHECKER, roundSteps: reviewed, requirement: null, reason: "ผู้ขายยกเลิกการขาย" }),
+    ).toEqual({ ok: false, code: "SAME_AS_REVIEWER" });
+    expect(
+      run({ status: "approved", action: "reject", actor: other, roundSteps: reviewed, requirement: null }),
+    ).toEqual({ ok: false, code: "REASON_REQUIRED" });
+    expect(
+      run({ status: "approved", action: "reject", actor: other, roundSteps: reviewed, requirement: null, reason: "ผู้ขายยกเลิกการขาย" }),
+    ).toEqual({ ok: true, next: "rejected" });
   });
 
   it("the reviewer of the round cannot reject the approved record", () => {
@@ -243,9 +215,9 @@ describe("send back, reject and cancel", () => {
     ).toEqual({ ok: false, code: "SAME_AS_REVIEWER" });
   });
 
-  it("a checker without approval rights cannot reject an approved record", () => {
+  it("an approver who cannot review cannot reject an approved record", () => {
     expect(
-      run({ status: "approved", action: "reject", actor: CHECKER, roundSteps: reviewed, reason: "x" }),
+      run({ status: "approved", action: "reject", actor: APPROVER_T1, roundSteps: reviewed, reason: "x" }),
     ).toEqual({ ok: false, code: "NOT_PERMITTED" });
   });
 
@@ -255,13 +227,14 @@ describe("send back, reject and cancel", () => {
     ).toEqual({ ok: false, code: "ILLEGAL_TRANSITION" });
   });
 
-  it("a checker cannot send back or reject their own record", () => {
+  it("a checker cannot reject their own record, and may only pull it back as the maker", () => {
     const maker: Actor = { id: MAKER.id, roles: ["maker", "checker"] };
-    for (const action of ["sendBack", "reject"] as const) {
-      expect(
-        run({ status: "pending_review", action, actor: maker, roundSteps: submitted, reason: "x" }),
-      ).toEqual({ ok: false, code: "SAME_AS_MAKER" });
-    }
+    expect(
+      run({ status: "pending_review", action: "reject", actor: maker, roundSteps: submitted, reason: "x" }),
+    ).toEqual({ ok: false, code: "SAME_AS_MAKER" });
+    expect(
+      run({ status: "pending_review", action: "sendBack", actor: maker, roundSteps: submitted, reason: "คีย์ผิด" }),
+    ).toEqual({ ok: true, next: "draft" });
   });
 
   it("only the maker may cancel a draft, with a reason", () => {

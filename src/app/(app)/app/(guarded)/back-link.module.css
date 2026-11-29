@@ -1,8 +1,69 @@
 .back {
   position: sticky;
-  top: 0;
+  top: 8px;
   z-index: 30;
-  margin-bottom: var(--space-md);
-  padding-bottom: var(--space-sm);
-  background: var(--color-background);
+  display: flex;
+  margin: 0 0 var(--space-md);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: var(--tap-min);
+  padding: 4px 18px 4px 4px;
+  border: 1.5px solid var(--color-border-control);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.82);
+  box-shadow: 0 8px 20px rgb(30 41 59 / 0.08);
+  color: var(--color-foreground);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.link:hover {
+  background: #fff;
+}
+
+.link:focus-visible {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 3px;
+}
+
+.link:active {
+  filter: brightness(0.96);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .link {
+    background: #fff;
+  }
+}
+
+@media (forced-colors: active) {
+  .link,
+  .mark {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+  }
 }

@@ -40,6 +40,7 @@ export function AppShell({ name, items, initialTextSize, initialLanguage = "th",
   const pathname = usePathname();
   const entry = ENTRY.test(pathname);
   const home = pathname === "/app";
+  const wide = pathname === "/app/auction/donations" || entry;
   const mainItems = items.filter((item) => !USER_ICONS.includes(item.icon));
   const userItems = items.filter((item) => USER_ICONS.includes(item.icon));
 
@@ -49,7 +50,7 @@ export function AppShell({ name, items, initialTextSize, initialLanguage = "th",
 
   return (
     <LanguageProvider language={language}>
-    <div data-text-scale={textSize} className={[styles.shell, entry ? styles.entry : null, home ? styles.home : null].filter(Boolean).join(" ")}>
+    <div data-text-scale={textSize} className={[styles.shell, entry ? styles.entry : null, home ? styles.home : null, wide ? styles.wide : null].filter(Boolean).join(" ")}>
       <a href="#main" className={styles.skip}>
         {translate(language, "shell.skip")}
       </a>
@@ -71,9 +72,11 @@ export function AppShell({ name, items, initialTextSize, initialLanguage = "th",
           />
         </div>
       </header>
-      <nav aria-label={translate(language, "shell.nav")} className={styles.nav}>
-        <NavLinks items={mainItems} />
-      </nav>
+      {entry ? null : (
+        <nav aria-label={translate(language, "shell.nav")} className={styles.nav}>
+          <NavLinks items={mainItems} />
+        </nav>
+      )}
       <main id="main" className={styles.main}>
         {children}
       </main>

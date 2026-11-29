@@ -24,6 +24,7 @@ function info(over: Partial<AuthRequestInfo> & { path: string }): AuthRequestInf
 
 const CASES: { name: string; input: AuthRequestInfo; action: string; after?: unknown }[] = [
   { name: "password sign-in", input: info({ path: "/sign-in/email", newSession: true }), action: "sign_in", after: { method: "password" } },
+  { name: "username sign-in", input: info({ path: "/sign-in/username", newSession: true }), action: "sign_in", after: { method: "username" } },
   { name: "password change", input: info({ path: "/change-password" }), action: "change_password" },
 ];
 

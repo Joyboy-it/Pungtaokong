@@ -1,17 +1,21 @@
 "use client";
 
-import { List, Save, Send } from "lucide-react";
+import { Camera, FileUp, LayoutGrid, List, Paperclip, Receipt, Save, Send, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { formatThb, toDb } from "@/lib/money";
+import type { ChangeEvent, MouseEvent } from "react";
+import type Decimal from "decimal.js";
+import { MoneyError, formatQuantity, formatThb, lineAmount, toDb } from "@/lib/money";
 import { bangkokDate } from "@/lib/time";
 import type { ExpenseDraftInput, ExpenseFlag, ExpensePreview } from "@/modules/expenses";
 import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { LinkButton } from "@/ui/LinkButton";
+import { NoticeDialog } from "@/ui/NoticeDialog";
 import { StatusBadge } from "@/ui/StatusBadge";
+import { DateField } from "@/ui/DateField";
 import { TextField } from "@/ui/TextField";
-import { formatMoneyInput, parseMoneyInput } from "@/ui/money-input";
+import { formatMoneyInput, parseMoneyInput, parseQuantityInput } from "@/ui/money-input";
 import {
   createExpenseDraftAction,
   previewExpenseAction,
@@ -21,14 +25,16 @@ import {
 } from "../../actions";
 import { FIELD_LABELS } from "../../../field-labels";
 import { money, thaiDay } from "../../../format";
-import { FLAG_HINTS, FLAG_LABELS, GENERAL_PURPOSE } from "../../labels";
+import { PageHead } from "../../../PageHead";
+import { FLAG_HINTS, FLAG_LABELS } from "../../labels";
 import styles from "../../expenses.module.css";
+import { CategoryBoard } from "./CategoryBoard";
+import { PanelHead } from "./PanelHead";
 import { BasicsStep } from "./steps/BasicsStep";
 import { EvidenceStep } from "./steps/EvidenceStep";
 import { LinesStep, linesTotal } from "./steps/LinesStep";
-import { PurposeStep } from "./steps/PurposeStep";
-import { BACKDATE_LIMIT_DAYS, GENERAL, MAX_FILES, MAX_FILE_BYTES, daysBack } from "./wizard-types";
-import type { CategoryOption, Errors, Form, Line, Option, WizardFile } from "./wizard-types";
+import { BACKDATE_LIMIT_DAYS, MAX_FILES, MAX_FILE_BYTES, daysBack } from "./wizard-types";
+import type { CategoryOption, Errors, Form, Line, WizardFile } from "./wizard-types";
 
 export type WizardDraft = {
   id: string;
@@ -36,29 +42,52 @@ export type WizardDraft = {
   vendorRef: string | null;
   expenseDate: string | null;
   backdatedReason: string | null;
-  purposeId: string | null;
   noEvidenceReason: string | null;
-  lines: { categoryId: string; description: string; amount: string }[];
+  lines: { categoryId: string; description: string; quantity: string; unitPrice: string }[];
   files: WizardFile[];
 };
 
-type Props = { categories: CategoryOption[]; purposes: Option[]; draft?: WizardDraft };
+type Props = { categories: CategoryOption[]; draft?: WizardDraft; backHref?: string };
 
 const FAILED = "เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง";
 
 let lineCounter = 0;
 /** กุญแจของบรรทัดในฟอร์ม (ใช้ระบุบรรทัดเท่านั้น ไม่ถูกส่งไปเซิร์ฟเวอร์) */
 const nextKey = () => `line-${++lineCounter}`;
-const newLine = (): Line => ({ key: nextKey(), categoryId: "", description: "", amount: "" });
+type LineProblem = NonNullable<Errors["lineErrors"]>[string];
 
-function lineProblems(line: Line): { categoryId?: string; amount?: string } {
-  const problem: { categoryId?: string; amount?: string } = {};
+function lineProblems(line: Line): LineProblem {
+  const problem: LineProblem = {};
   if (line.categoryId === "") problem.categoryId = "กรุณาเลือกหมวดรายจ่าย";
-  const value = parseMoneyInput(line.amount);
-  if (line.amount.trim() === "") problem.amount = "กรุณากรอกยอดเงิน";
-  else if (value === null) problem.amount = "ยอดเงินไม่ถูกต้อง กรอกเป็นตัวเลข เช่น 1,500.00";
-  else if (value.lte(0)) problem.amount = "ยอดเงินต้องมากกว่า 0";
+  const quantity = parseQuantityInput(line.quantity);
+  if (line.quantity.trim() === "") problem.quantity = "กรุณากรอกจำนวน";
+  else if (quantity === null) problem.quantity = "จำนวนไม่ถูกต้อง กรอกเป็นตัวเลขมากกว่า 0 ทศนิยมไม่เกิน 3 ตำแหน่ง เช่น 2.5";
+  const price = parseMoneyInput(line.unitPrice);
+  if (line.unitPrice.trim() === "") problem.unitPrice = "กรุณากรอกราคาต่อหน่วย";
+  else if (price === null) problem.unitPrice = "ราคาต่อหน่วยไม่ถูกต้อง กรอกเป็นตัวเลข เช่น 1,500.00";
+  else if (price.lte(0)) problem.unitPrice = "ราคาต่อหน่วยต้องมากกว่า 0";
+  if (quantity && price && price.gt(0)) {
+    try {
+      if (lineAmount(quantity, price).lte(0)) problem.unitPrice = "ยอดรวมของบรรทัดนี้ต้องมากกว่า 0.00 บาท ลองเพิ่มจำนวนหรือราคา";
+    } catch (error) {
+      if (!(error instanceof MoneyError)) throw error;
+      problem.unitPrice = "ยอดรวมของบรรทัดนี้สูงเกินกว่าที่ระบบรับได้";
+    }
+  }
   return problem;
+}
+
+/** บรรทัดที่ผ่าน `lineProblems` แล้ว ในรูปที่ส่งไปเซิร์ฟเวอร์ (ยอดคำนวณจากจำนวน × ราคา) */
+function lineBody(line: Line) {
+  const quantity = parseQuantityInput(line.quantity) as Decimal;
+  const unitPrice = parseMoneyInput(line.unitPrice) as Decimal;
+  return {
+    categoryId: line.categoryId,
+    description: line.description.trim(),
+    quantity: formatQuantity(quantity),
+    unitPrice: toDb(unitPrice),
+    amount: toDb(lineAmount(quantity, unitPrice)),
+  };
 }
 
 function linesAreValid(lines: Line[]): boolean {
@@ -78,10 +107,10 @@ function validate(form: Form, files: WizardFile[]): Errors {
   const lineErrors: NonNullable<Errors["lineErrors"]> = {};
   for (const line of form.lines) {
     const problem = lineProblems(line);
-    if (problem.categoryId || problem.amount) lineErrors[line.key] = problem;
+    if (problem.categoryId || problem.quantity || problem.unitPrice) lineErrors[line.key] = problem;
   }
   if (Object.keys(lineErrors).length > 0) next.lineErrors = lineErrors;
-  if (form.purpose === null) next.purpose = "กรุณาเลือกวัตถุประสงค์ของเงิน";
+  if (form.lines.length === 0) next.lines = "กรุณาเพิ่มอย่างน้อยหนึ่งรายการ";
   if (files.length === 0) {
     if (!form.noEvidence) next.noEvidence = "กรุณาแนบหลักฐาน หรือเลือก ไม่มีหลักฐาน แล้วบอกเหตุผล";
     else if (form.noEvidenceReason.trim() === "") next.noEvidenceReason = "กรุณาบอกเหตุผลที่ไม่มีหลักฐาน";
@@ -97,9 +126,9 @@ function errorItems(errors: Errors): { id: string; message: string }[] {
   if (errors.lines) items.push({ id: "section-lines", message: errors.lines });
   for (const [key, problem] of Object.entries(errors.lineErrors ?? {})) {
     if (problem.categoryId) items.push({ id: `line-cat-${key}`, message: problem.categoryId });
-    if (problem.amount) items.push({ id: `line-amt-${key}`, message: problem.amount });
+    if (problem.quantity) items.push({ id: `line-qty-${key}`, message: problem.quantity });
+    if (problem.unitPrice) items.push({ id: `line-price-${key}`, message: problem.unitPrice });
   }
-  if (errors.purpose) items.push({ id: "expense-purpose", message: errors.purpose });
   if (errors.noEvidence) items.push({ id: "expense-no-evidence", message: errors.noEvidence });
   if (errors.noEvidenceReason) items.push({ id: "expense-no-evidence-reason", message: errors.noEvidenceReason });
   if (errors.ackReason) items.push({ id: "expense-ack", message: errors.ackReason });
@@ -125,15 +154,7 @@ function partialPatch(form: Form, files: WizardFile[]): ExpenseDraftInput | null
     }
   }
   if (linesAreValid(form.lines)) {
-    patch.lines = form.lines.map((line) => ({
-      categoryId: line.categoryId,
-      description: line.description.trim(),
-      amount: toDb(parseMoneyInput(line.amount) as NonNullable<ReturnType<typeof parseMoneyInput>>),
-    }));
-    any = true;
-  }
-  if (form.purpose !== null) {
-    patch.purposeId = form.purpose === GENERAL ? null : form.purpose;
+    patch.lines = form.lines.map(lineBody);
     any = true;
   }
   if (files.length > 0) {
@@ -154,35 +175,31 @@ function fullPatch(form: Form, files: WizardFile[]): ExpenseDraftInput {
     vendorRef: form.vendorRef.trim() || null,
     expenseDate: form.expenseDate,
     backdatedReason: back ? form.backdatedReason.trim() : null,
-    lines: form.lines.map((line) => ({
-      categoryId: line.categoryId,
-      description: line.description.trim(),
-      amount: toDb(parseMoneyInput(line.amount) as NonNullable<ReturnType<typeof parseMoneyInput>>),
-    })),
-    purposeId: form.purpose === GENERAL ? null : form.purpose,
+    lines: form.lines.map(lineBody),
     noEvidenceReason: files.length === 0 ? form.noEvidenceReason.trim() : null,
   };
 }
 
-export function ExpenseWizard({ categories, purposes, draft }: Props) {
+export function ExpenseWizard({ categories, draft, backHref = "/app/expenses" }: Props) {
   const [id, setId] = useState<string | null>(draft?.id ?? null);
   const [form, setForm] = useState<Form>(() => ({
     payee: draft?.payee ?? "",
     vendorRef: draft?.vendorRef ?? "",
-    expenseDate: draft?.expenseDate ?? "",
+    expenseDate: draft?.expenseDate ?? bangkokDate(new Date()),
     backdatedReason: draft?.backdatedReason ?? "",
-    lines:
-      draft && draft.lines.length > 0
-        ? draft.lines.map((l) => ({ key: nextKey(), categoryId: l.categoryId, description: l.description, amount: formatMoneyInput(l.amount) }))
-        : [newLine()],
-    purpose: draft?.purposeId ?? null,
+    lines: (draft?.lines ?? []).map((l) => ({
+      key: nextKey(),
+      categoryId: l.categoryId,
+      description: l.description,
+      quantity: l.quantity,
+      unitPrice: formatMoneyInput(l.unitPrice),
+    })),
     noEvidence: Boolean(draft?.noEvidenceReason),
     noEvidenceReason: draft?.noEvidenceReason ?? "",
     ackReason: "",
   }));
   const [errors, setErrors] = useState<Errors>({});
   const [files, setFiles] = useState<WizardFile[]>(draft?.files ?? []);
-  const [kind, setKind] = useState("receipt");
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<WizardFile | null>(null);
@@ -192,30 +209,22 @@ export function ExpenseWizard({ categories, purposes, draft }: Props) {
   const [touched, setTouched] = useState(false);
   const [pending, setPending] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [problemsOpen, setProblemsOpen] = useState(false);
   const [done, setDone] = useState(false);
   const busy = useRef(false);
   const dirty = useRef(false);
   const idRef = useRef<string | null>(draft?.id ?? null);
-  const summaryRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const pendingFocus = useRef<string | null>(null);
-  const focusSummary = useRef(false);
-
   useEffect(() => {
     if (done) headingRef.current?.focus();
   }, [done]);
 
   useEffect(() => {
-    if (!focusSummary.current) return;
-    focusSummary.current = false;
-    summaryRef.current?.focus();
-  }, [errors]);
-
-  useEffect(() => {
     const key = pendingFocus.current;
     if (!key) return;
     pendingFocus.current = null;
-    document.getElementById(`line-cat-${key}`)?.focus();
+    document.getElementById(`line-price-${key}`)?.focus();
   }, [form.lines]);
 
   useEffect(() => {
@@ -245,8 +254,19 @@ export function ExpenseWizard({ categories, purposes, draft }: Props) {
   }
 
   function invalid(next: Errors) {
-    focusSummary.current = true;
     setErrors(next);
+    setProblemsOpen(true);
+  }
+
+  /** ปิดกล่องแจ้งเตือนแล้วพาไปที่ช่องที่ต้องแก้ (ปิดก่อนจึงโฟกัสช่องได้หลังกล่องคืนโฟกัสเดิม) */
+  function goToField(event: MouseEvent<HTMLAnchorElement>, fieldId: string) {
+    event.preventDefault();
+    setProblemsOpen(false);
+    setTimeout(() => {
+      const target = document.getElementById(fieldId);
+      target?.scrollIntoView?.({ block: "center" });
+      target?.focus();
+    }, 0);
   }
 
   /** ทำงานที่คุยกับเซิร์ฟเวอร์ครั้งละหนึ่งงาน ผิดพลาดแสดงเป็นข้อความถาวร */
@@ -287,8 +307,8 @@ export function ExpenseWizard({ categories, purposes, draft }: Props) {
     return true;
   }
 
-  function addLine() {
-    const line = newLine();
+  function addCategory(categoryId: string) {
+    const line: Line = { key: nextKey(), categoryId, description: "", quantity: "1", unitPrice: "" };
     pendingFocus.current = line.key;
     update({ lines: [...form.lines, line] });
   }
@@ -322,13 +342,13 @@ export function ExpenseWizard({ categories, purposes, draft }: Props) {
         setId(created.id);
       }
       const body = new FormData();
-      body.set("kind", kind);
+      body.set("kind", "receipt");
       body.set("file", file);
       const response = await fetch(`/app/expenses/${idRef.current}/files`, { method: "POST", body });
       const result = (await response.json().catch(() => null)) as { ok: boolean; documentId?: string; message?: string } | null;
       if (response.ok && result?.ok && result.documentId) {
         dirty.current = true;
-        setFiles((current) => [...current, { id: result.documentId as string, fileName: file.name, kind, size: file.size }]);
+        setFiles((current) => [...current, { id: result.documentId as string, fileName: file.name, kind: "receipt", size: file.size }]);
         update({ noEvidence: false, noEvidenceReason: "" });
       } else {
         setUploadError(result?.message ?? "อัปโหลดไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง");
@@ -338,6 +358,12 @@ export function ExpenseWizard({ categories, purposes, draft }: Props) {
     } finally {
       setUploading(false);
     }
+  }
+
+  function pickFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) void upload(file);
   }
 
   async function removeFile(reason?: string) {
@@ -405,8 +431,6 @@ export function ExpenseWizard({ categories, purposes, draft }: Props) {
   const flags = new Set<ExpenseFlag>(preview?.flags ?? []);
   if (backdated) flags.add("backdated");
   if (files.length === 0 && form.noEvidence) flags.add("no_evidence");
-  const purposeName =
-    form.purpose === null ? "ยังไม่เลือก" : form.purpose === GENERAL ? GENERAL_PURPOSE : (purposes.find((p) => p.id === form.purpose)?.name ?? GENERAL_PURPOSE);
   const problems = errorItems(errors);
   const statusText = pending || uploading ? "กำลังบันทึก" : saved ? "บันทึกร่างแล้ว" : touched ? "มีการแก้ไขที่ยังไม่บันทึก" : null;
   const blocked = (preview?.missing.length ?? 0) > 0;
@@ -415,7 +439,7 @@ export function ExpenseWizard({ categories, purposes, draft }: Props) {
 
   if (done) {
     return (
-      <div className={styles.counter}>
+      <div className={styles.done}>
         <h1 ref={headingRef} tabIndex={-1}>
           ส่งตรวจสอบเรียบร้อยแล้ว
         </h1>
@@ -427,91 +451,150 @@ export function ExpenseWizard({ categories, purposes, draft }: Props) {
     );
   }
 
+  const counts: Record<string, number> = {};
+  for (const line of form.lines) counts[line.categoryId] = (counts[line.categoryId] ?? 0) + 1;
+
   return (
     <div className={styles.counter}>
-      <div className={styles.work}>
-        <h1>บันทึกรายจ่าย</h1>
-        <p className={styles.lead}>กรอกให้ครบในหน้านี้ แล้วส่งให้ผู้ตรวจสอบ หน้านี้ยังไม่จ่ายเงิน</p>
-        {problems.length > 0 ? (
-          <div ref={summaryRef} id="error-summary" tabIndex={-1} role="alert" className={styles.errorSummary}>
-            <p className={styles.errorSummaryTitle}>ยังกรอกไม่ครบ</p>
-            <ul>
-              {problems.map((item) => (
-                <li key={`${item.id}-${item.message}`}>
-                  <a href={`#${item.id}`}>{item.message}</a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-        {statusText ? (
-          <p className={saved && !pending && !uploading ? styles.savedNote : styles.statusNote} role="status">
-            {statusText}
-          </p>
-        ) : null}
+      <div className={styles.top}>
+        <PageHead
+          backHref={backHref}
+          title="บันทึกรายจ่าย"
+          action={
+            statusText ? (
+              <p className={saved && !pending && !uploading ? styles.savedNote : styles.statusNote} role="status">
+                {statusText}
+              </p>
+            ) : undefined
+          }
+        />
         {error ? <Banner tone="error">{error}</Banner> : null}
         {preview && preview.missing.length > 0 ? (
           <Banner tone="error">{`ยังกรอกไม่ครบ: ${preview.missing.map((field) => FIELD_LABELS[field] ?? field).join(", ")} กรุณากลับไปแก้ไข`}</Banner>
         ) : null}
-
-        <section id="section-basics" className={styles.block}>
-          <h2>ผู้รับเงินและวันที่</h2>
-          <BasicsStep {...stepProps} />
-        </section>
-        <section id="section-lines" className={styles.block}>
-          <h2>รายการและยอดเงิน</h2>
-          <p className={styles.lead}>กด Enter ที่ช่องยอดเพื่อเพิ่มบรรทัด หรือกดปุ่มเพิ่มรายการ</p>
-          <LinesStep {...stepProps} categories={categories} newLine={newLine} onEnterAmount={addLine} />
-        </section>
-        <section id="section-purpose" className={styles.block}>
-          <h2>วัตถุประสงค์ของเงิน</h2>
-          <PurposeStep {...stepProps} purposes={purposes} />
-        </section>
-        <section id="section-evidence" className={styles.block}>
-          <h2>หลักฐาน</h2>
-          <EvidenceStep
-            {...stepProps}
-            expenseId={id ?? ""}
-            files={files}
-            kind={kind}
-            onKind={setKind}
-            uploading={uploading}
-            uploadError={uploadError}
-            onPick={upload}
-            onRemove={setRemoving}
-          />
-        </section>
       </div>
+
+      <div className={styles.work}>
+      <section id="section-evidence" className={`${styles.panel} ${styles.evidencePanel}`} aria-labelledby="panel-evidence">
+        <PanelHead
+          id="panel-evidence"
+          icon={Paperclip}
+          tone="rose"
+          title="หลักฐาน"
+          trailing={
+            <div className={styles.evidenceTools}>
+              {files.length === 0 ? (
+                <label className={styles.check} htmlFor="expense-no-evidence">
+                  <input
+                    id="expense-no-evidence"
+                    type="checkbox"
+                    checked={form.noEvidence}
+                    aria-invalid={errors.noEvidence ? true : undefined}
+                    aria-describedby={errors.noEvidence ? "expense-no-evidence-error" : undefined}
+                    onChange={(e) => update({ noEvidence: e.target.checked })}
+                  />
+                  <span>ไม่มีหลักฐาน</span>
+                </label>
+              ) : null}
+              {form.noEvidence ? null : (
+                <>
+                  <label className={styles.fileLabel}>
+                    <Camera size={22} strokeWidth={2} aria-hidden="true" />
+                    <span>ถ่ายรูปใบเสร็จ</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={(event) => pickFile(event)}
+                      disabled={uploading}
+                    />
+                  </label>
+                  <label className={styles.fileLabel}>
+                    <FileUp size={22} strokeWidth={2} aria-hidden="true" />
+                    <span>เลือกไฟล์</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,application/pdf"
+                      onChange={(event) => pickFile(event)}
+                      disabled={uploading}
+                    />
+                  </label>
+                </>
+              )}
+            </div>
+          }
+        />
+        <EvidenceStep
+          {...stepProps}
+          expenseId={id ?? ""}
+          files={files}
+          uploading={uploading}
+          uploadError={uploadError}
+          onRemove={setRemoving}
+        />
+      </section>
+
+      <section className={`${styles.panel} ${styles.pickPanel}`} aria-labelledby="panel-pick">
+        <PanelHead id="panel-pick" icon={LayoutGrid} tone="green" title="เลือกหมวดรายจ่าย" />
+        <CategoryBoard categories={categories} counts={counts} onAdd={addCategory} />
+      </section>
+      </div>
+
+      <div className={styles.side}>
+      <section id="section-basics" className={`${styles.panel} ${styles.docPanel}`} aria-labelledby="panel-basics">
+        <div className={styles.docHead}>
+          <div className={styles.docTitle}>
+            <span className={styles.panelIcon} data-tone="violet">
+              <UserRound size={28} strokeWidth={2} aria-hidden="true" />
+            </span>
+            <h2 id="panel-basics">ผู้รับเงินและวันที่</h2>
+          </div>
+          <DateField
+            id="expense-date"
+            label="วันที่ของรายจ่าย"
+            shortcuts={false}
+            echo={false}
+            value={form.expenseDate}
+            onChange={(value) => update({ expenseDate: value })}
+            error={errors.expenseDate}
+          />
+        </div>
+        <div className={styles.docGrid}>
+          <BasicsStep {...stepProps} />
+        </div>
+      </section>
 
       <aside className={styles.ticket} aria-label="ใบรายการ">
         <div className={styles.ticketBody}>
-          <h2>ใบรายการ</h2>
-          <dl className={styles.summary}>
-            <div className={styles.summaryRow}>
-              <dt>ผู้รับเงิน</dt>
-              <dd>{form.payee.trim() || "ยังไม่ระบุ"}</dd>
-            </div>
-            <div className={styles.summaryRow}>
-              <dt>วันที่</dt>
-              <dd>{form.expenseDate ? thaiDay(form.expenseDate) : "ยังไม่ระบุ"}</dd>
-            </div>
-            <div className={styles.summaryRow}>
-              <dt>วัตถุประสงค์</dt>
-              <dd>{purposeName}</dd>
-            </div>
-            <div className={styles.summaryRow}>
-              <dt>จำนวนบรรทัด</dt>
-              <dd>{form.lines.length}</dd>
-            </div>
-          </dl>
-          {flags.size > 0 ? (
-            <ul className={styles.flagList}>
-              {[...flags].map((flag) => (
-                <li key={flag}>{`${FLAG_LABELS[flag]} (${FLAG_HINTS[flag]})`}</li>
-              ))}
-            </ul>
-          ) : null}
-          {files.length > 0 ? <p>{`แนบไฟล์ ${files.length} ไฟล์`}</p> : null}
+          <section id="section-lines" aria-labelledby="panel-bill">
+            <PanelHead id="panel-bill" icon={Receipt} tone="blue" title="บิลรายจ่าย" aside={`${form.lines.length} รายการ`} />
+            <LinesStep {...stepProps} categories={categories} />
+          </section>
+          <div className={styles.recap}>
+            <h3>สรุปก่อนส่ง</h3>
+            <dl className={styles.summary}>
+              <div className={styles.summaryRow}>
+                <dt>ผู้รับเงิน</dt>
+                <dd>{form.payee.trim() || "ยังไม่ระบุ"}</dd>
+              </div>
+              <div className={styles.summaryRow}>
+                <dt>วันที่</dt>
+                <dd>{form.expenseDate ? thaiDay(form.expenseDate) : "ยังไม่ระบุ"}</dd>
+              </div>
+              <div className={styles.summaryRow}>
+                <dt>จำนวนบรรทัด</dt>
+                <dd>{form.lines.length}</dd>
+              </div>
+            </dl>
+            {flags.size > 0 ? (
+              <ul className={styles.flagList}>
+                {[...flags].map((flag) => (
+                  <li key={flag}>{`${FLAG_LABELS[flag]} (${FLAG_HINTS[flag]})`}</li>
+                ))}
+              </ul>
+            ) : null}
+            {files.length > 0 ? <p>{`แนบไฟล์ ${files.length} ไฟล์`}</p> : null}
+          </div>
           {preview && preview.duplicates.length > 0 ? (
             <div>
               <Banner tone="warning">พบรายจ่ายที่อาจซ้ำกับรายการนี้ กรุณาตรวจสอบก่อนส่ง</Banner>
@@ -536,7 +619,6 @@ export function ExpenseWizard({ categories, purposes, draft }: Props) {
             </div>
           ) : null}
         </div>
-        <p className={styles.lead}>ส่งตรวจสอบแล้วแก้ไขรายการนี้ไม่ได้ ผู้ตรวจสอบจะตรวจต่อ</p>
         <div className={styles.ticketBar}>
           <p className={styles.ticketTotal} aria-live="polite">
             รวม {total} บาท
@@ -547,8 +629,24 @@ export function ExpenseWizard({ categories, purposes, draft }: Props) {
           <Button icon={Send} pending={pending || uploading} disabled={blocked || ackMissing} onClick={requestSubmit}>
             ส่งตรวจสอบ
           </Button>
+          <p className={styles.note}>ส่งตรวจสอบแล้วแก้ไขรายการนี้ไม่ได้ ผู้ตรวจสอบจะตรวจต่อ</p>
         </div>
       </aside>
+      </div>
+
+      {problemsOpen && problems.length > 0 ? (
+        <NoticeDialog title="ยังกรอกไม่ครบ" onClose={() => setProblemsOpen(false)}>
+          <ul className={styles.problemList}>
+            {problems.map((item) => (
+              <li key={`${item.id}-${item.message}`}>
+                <a href={`#${item.id}`} onClick={(event) => goToField(event, item.id)}>
+                  {item.message}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </NoticeDialog>
+      ) : null}
 
       <ConfirmDialog
         open={confirming}

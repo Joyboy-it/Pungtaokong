@@ -8,7 +8,6 @@ import { disconnect, withRollback } from "../helpers/db";
 import {
   actor,
   approvedExpense,
-  approver,
   cashPayment,
   checker,
   daysAgo,
@@ -31,9 +30,6 @@ async function expectCode(promise: Promise<unknown>, code: string, name = "Expen
   await expect(promise).rejects.toMatchObject({ name, code });
 }
 
-const purposeOf = async (tx: Tx, id: string) =>
-  (await treasury.listPurposes(tx, FINANCE)).find((p) => p.id === id);
-
 async function postedEntry(tx: Tx, expenseId: string) {
   const row = await tx.expense.findUniqueOrThrow({ where: { id: expenseId } });
   return tx.journalEntry.findUniqueOrThrow({
@@ -43,7 +39,7 @@ async function postedEntry(tx: Tx, expenseId: string) {
 }
 
 describe("expense approval", () => {
-  it("a user holding maker+checker+approver+finance_admin cannot review their own expense nor approve what they reviewed, but can pay their own", async () => {
+  it("the maker cannot review their own expense, and the reviewer cannot reject it after passing it, but can pay their own", async () => {
     await withRollback(async (tx) => {
       const w = await world(tx);
       const everything = actor(["maker", "checker", "approver", "finance_admin"], 3);
@@ -51,54 +47,36 @@ describe("expense approval", () => {
       const own = await draftExpense(tx, everything, w);
       await expenses.act(tx, everything, own, "submit");
       await expectCode(expenses.act(tx, everything, own, "review"), "SAME_AS_MAKER", "ApprovalError");
-      await expenses.act(tx, checker(), own, "review");
-      expect((await expenses.act(tx, everything, own, "approve")).status).toBe("approved");
+      expect((await expenses.act(tx, checker(), own, "review")).status).toBe("approved");
       expect((await expenses.act(tx, everything, own, "pay", cashPayment(w))).status).toBe("posted");
 
       const otherMaker = maker();
       const others = await draftExpense(tx, otherMaker, w);
       await expenses.act(tx, otherMaker, others, "submit");
-      await expenses.act(tx, everything, others, "review");
-      await expectCode(expenses.act(tx, everything, others, "approve"), "SAME_AS_REVIEWER", "ApprovalError");
+      expect((await expenses.act(tx, everything, others, "review")).status).toBe("approved");
+      await expectCode(expenses.act(tx, everything, others, "reject", { reason: "ไม่ควรจ่าย" }), "SAME_AS_REVIEWER", "ApprovalError");
     });
   });
 
-  it("approve to approved commits the purpose and available drops", async () => {
+  it("approve does not move money, even when the amount is larger than the account", async () => {
     await withRollback(async (tx) => {
       const w = await world(tx);
-      expect(await purposeOf(tx, w.purposeId)).toMatchObject({ balance: "40000.00", committed: "0.00", available: "40000.00" });
-      await approvedExpense(tx, maker(), w, { purposeId: w.purposeId, amount: "12500.00" });
-      expect(await purposeOf(tx, w.purposeId)).toMatchObject({ balance: "40000.00", committed: "12500.00", available: "27500.00" });
+      const balance = async () =>
+        (await treasury.listFinancialAccounts(tx, FINANCE)).find((account) => account.id === w.financialAccountId)?.balance;
+      expect(await balance()).toBe("50000.00");
+      await approvedExpense(tx, maker(), w, { amount: "60000.00" });
+      expect(await balance()).toBe("50000.00");
     });
   });
 
-  it("approve fails and rolls back when the purpose cannot cover it (the case stays pending_approval)", async () => {
-    await withRollback(async (tx) => {
-      const w = await world(tx);
-      await approvedExpense(tx, maker(), w, { purposeId: w.purposeId, amount: "30000.00" });
-
-      const owner = maker();
-      const id = await draftExpense(tx, owner, w, { purposeId: w.purposeId, amount: "20000.00" });
-      await expenses.act(tx, owner, id, "submit");
-      await expenses.act(tx, checker(), id, "review");
-      await expect(expenses.act(tx, approver(), id, "approve")).rejects.toMatchObject({
-        name: "TreasuryError",
-        code: "PURPOSE_INSUFFICIENT",
-      });
-      expect((await expenses.get(tx, owner, id)).status).toBe("pending_approval");
-      expect(await purposeOf(tx, w.purposeId)).toMatchObject({ committed: "30000.00" });
-    });
-  });
-
-  it("reject from approved releases the commitment, and a reject with no reason is refused", async () => {
+  it("reject from approved needs a reason and then the expense cannot be paid", async () => {
     await withRollback(async (tx) => {
       const w = await world(tx);
       const owner = maker();
-      const id = await approvedExpense(tx, owner, w, { purposeId: w.purposeId, amount: "12500.00" });
-      await expectCode(expenses.act(tx, approver(), id, "reject"), "REASON_REQUIRED", "ApprovalError");
-      expect((await purposeOf(tx, w.purposeId))?.available).toBe("27500.00");
-      expect((await expenses.act(tx, approver(), id, "reject", { reason: "ผู้ขายยกเลิกการขาย" })).status).toBe("rejected");
-      expect((await purposeOf(tx, w.purposeId))?.available).toBe("40000.00");
+      const id = await approvedExpense(tx, owner, w, { amount: "12500.00" });
+      const otherChecker = checker();
+      await expectCode(expenses.act(tx, otherChecker, id, "reject"), "REASON_REQUIRED", "ApprovalError");
+      expect((await expenses.act(tx, otherChecker, id, "reject", { reason: "ผู้ขายยกเลิกการขาย" })).status).toBe("rejected");
       await expectCode(expenses.act(tx, owner, id, "pay", cashPayment(w)), "ILLEGAL_TRANSITION", "ApprovalError");
     });
   });
@@ -107,7 +85,7 @@ describe("expense approval", () => {
     await withRollback(async (tx) => {
       const w = await world(tx);
       const owner = maker();
-      const id = await draftExpense(tx, owner, w, { purposeId: w.purposeId });
+      const id = await draftExpense(tx, owner, w);
       await expenses.act(tx, owner, id, "submit");
       await expenses.act(tx, checker(), id, "sendBack", { reason: "ขอใบเสร็จตัวจริง" });
       const detail = await expenses.get(tx, owner, id);
@@ -118,19 +96,17 @@ describe("expense approval", () => {
       ]);
       await expenses.saveDraft(tx, owner, id, { description: "แก้ไขแล้ว" });
       await expenses.act(tx, owner, id, "submit");
-      await expenses.act(tx, checker(), id, "reject", { reason: "ไม่อนุมัติ" });
-      expect((await purposeOf(tx, w.purposeId))?.committed).toBe("0.00");
+      expect((await expenses.act(tx, checker(), id, "reject", { reason: "ไม่อนุมัติ" })).status).toBe("rejected");
     });
   });
 });
 
 describe("expense payment", () => {
-  it("pay posts Dr category accounts and Cr CASH with financialAccountId and purposeId, issues EXP-YYYY-NNNN, journal date = paidOn", async () => {
+  it("pay posts Dr category accounts and Cr CASH with financialAccountId, issues EXP-YYYY-NNNN, journal date = paidOn", async () => {
     await withRollback(async (tx) => {
       const w = await world(tx);
       const owner = maker();
       const id = await approvedExpense(tx, owner, w, {
-        purposeId: w.purposeId,
         expenseDate: daysAgo(3),
         lines: [
           { categoryId: w.categoryId, description: "ก", amount: "600.00" },
@@ -151,14 +127,15 @@ describe("expense payment", () => {
       expect(debit(w.categoryAccountKey)?.debit.toFixed(2)).toBe("600.00");
       expect(debit(w.secondAccountKey)?.debit.toFixed(2)).toBe("400.00");
       const credit = entry.lines.find((l) => Number(l.credit) > 0);
-      expect(credit).toMatchObject({ financialAccountId: w.financialAccountId, purposeId: w.purposeId });
+      expect(credit).toMatchObject({ financialAccountId: w.financialAccountId });
       expect(credit?.account.key).toBe("CASH");
       expect(credit?.credit.toFixed(2)).toBe("1000.00");
 
       const detail = await expenses.get(tx, owner, id);
       expect(detail.docNumber).toMatch(/^EXP-\d{4}-\d{4}$/);
       expect(detail.payment).toMatchObject({ paidOn, financialAccountId: w.financialAccountId, method: "cash", journalEntryId: entry.id });
-      expect(await purposeOf(tx, w.purposeId)).toMatchObject({ balance: "39000.00", committed: "0.00", available: "39000.00" });
+      const account = (await treasury.listFinancialAccounts(tx, FINANCE)).find((a) => a.id === w.financialAccountId);
+      expect(account?.balance).toBe("49000.00");
     });
   });
 
@@ -192,7 +169,6 @@ describe("expense payment", () => {
       const credit = (await postedEntry(tx, id)).lines.find((l) => Number(l.credit) > 0);
       expect(credit?.account.key).toBe("BANK");
       expect(credit?.financialAccountId).toBe(w.bankAccountId);
-      expect(credit?.purposeId).toBeNull();
     });
   });
 
@@ -301,12 +277,11 @@ describe("expense payment", () => {
     });
   });
 
-  it("pay fails when other spending has used the purpose below this expense, and nothing is written", async () => {
+  it("pay still posts with a warning when other spending has left the account short", async () => {
     await withRollback(async (tx) => {
       const w = await world(tx);
       const owner = maker();
-      const id = await approvedExpense(tx, owner, w, { purposeId: w.purposeId, amount: "30000.00" });
-      // มีการใช้เงินของวัตถุประสงค์นี้ไปอีก 20,000 นอกรายการนี้ ทำให้เหลือ 20,000 แต่รายการนี้ขอ 30,000
+      const id = await approvedExpense(tx, owner, w, { amount: "30000.00" });
       await ledger.postEntry(
         tx,
         {
@@ -314,21 +289,14 @@ describe("expense payment", () => {
           sourceId: randomUUID(),
           occurredOn: today(),
           lines: [
-            { accountKey: "OPENING_BALANCE_EQUITY", debit: "20000.00" },
-            { accountKey: "CASH", credit: "20000.00", financialAccountId: w.financialAccountId, purposeId: w.purposeId },
+            { accountKey: "OPENING_BALANCE_EQUITY", debit: "25000.00" },
+            { accountKey: "CASH", credit: "25000.00", financialAccountId: w.financialAccountId },
           ],
         },
         randomUUID(),
       );
-      await expect(expenses.act(tx, owner, id, "pay", cashPayment(w))).rejects.toMatchObject({
-        name: "TreasuryError",
-        code: "PURPOSE_INSUFFICIENT",
-      });
-      const detail = await expenses.get(tx, owner, id);
-      expect(detail.status).toBe("approved");
-      expect(detail.payment).toBeNull();
-      // ภาระผูกพันยังอยู่ (การปล่อยถูกย้อนกลับพร้อมคำสั่ง)
-      expect((await purposeOf(tx, w.purposeId))?.committed).toBe("30000.00");
+      const result = await expenses.act(tx, owner, id, "pay", cashPayment(w));
+      expect(result).toEqual({ status: "posted", warnings: ["ACCOUNT_BALANCE_LOW"] });
     });
   });
 
@@ -340,7 +308,7 @@ describe("expense payment", () => {
       const result = await expenses.act(tx, owner, id, "pay", cashPayment(w));
       expect(result).toEqual({ status: "posted", warnings: ["ACCOUNT_BALANCE_LOW"] });
       const account = (await treasury.listFinancialAccounts(tx, FINANCE)).find((a) => a.id === w.financialAccountId);
-      expect(account?.balance).toBe("30000.00");
+      expect(account?.balance).toBe("-10000.00");
     });
   });
 

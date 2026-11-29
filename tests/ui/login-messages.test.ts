@@ -23,7 +23,7 @@ describe("errorKind", () => {
 
 describe("loginMessage", () => {
   it("uses the agreed generic text for invalid credentials", () => {
-    expect(loginMessage("invalid_credentials")).toBe("อีเมลหรือรหัสผ่านไม่ถูกต้อง กรุณาลองอีกครั้ง");
+    expect(loginMessage("invalid_credentials")).toBe("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง กรุณาลองอีกครั้ง");
   });
 
   it("never mentions whether an email exists", () => {

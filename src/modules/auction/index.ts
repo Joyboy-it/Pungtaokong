@@ -1,4 +1,6 @@
 import * as bidders from "./internal/bidders";
+import * as products from "./internal/products";
+import * as reports from "./internal/reports";
 import * as events from "./internal/events";
 import * as followUps from "./internal/follow-ups";
 import * as receivables from "./internal/receivables";
@@ -14,6 +16,16 @@ export const auction = {
     get: events.get,
     list: events.list,
     summary: events.summary,
+  },
+  products: {
+    create: products.create,
+    update: products.update,
+    get: products.get,
+    list: products.list,
+    remove: products.remove,
+  },
+  reports: {
+    summary: reports.summary,
   },
   bidders: {
     create: bidders.create,
@@ -80,6 +92,10 @@ export type {
   BidderInput,
   BidderKind,
   BidderRow,
+  ProductInput,
+  ProductRow,
+  ProductStatus,
+  Settlement,
   ChequeRow,
   ClearingAction,
   ClearingDetail,

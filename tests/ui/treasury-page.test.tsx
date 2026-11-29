@@ -11,8 +11,6 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   createFinancialAccountAction: vi.fn(),
   deactivateFinancialAccountAction: vi.fn(),
-  createPurposeAction: vi.fn(),
-  deactivatePurposeAction: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -33,13 +31,10 @@ vi.mock("@/modules/identity/server", () => ({ requireActor: mocks.requireActor }
 vi.mock("@/app/(app)/app/(guarded)/treasury/actions", () => ({
   createFinancialAccountAction: mocks.createFinancialAccountAction,
   deactivateFinancialAccountAction: mocks.deactivateFinancialAccountAction,
-  createPurposeAction: mocks.createPurposeAction,
-  deactivatePurposeAction: mocks.deactivatePurposeAction,
 }));
 
 import TreasuryPage from "@/app/(app)/app/(guarded)/treasury/page";
 import { AccountForm } from "@/app/(app)/app/(guarded)/treasury/AccountForm";
-import { PurposeForm } from "@/app/(app)/app/(guarded)/treasury/PurposeForm";
 import { DeactivateButton } from "@/app/(app)/app/(guarded)/treasury/DeactivateButton";
 import { prisma } from "@/lib/db";
 import type { Actor } from "@/modules/identity";
@@ -66,9 +61,7 @@ const as = (roles: Actor["roles"], approverTier?: number): Actor => ({ id: rando
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.createFinancialAccountAction.mockResolvedValue({ ok: true });
-  mocks.createPurposeAction.mockResolvedValue({ ok: true });
   mocks.deactivateFinancialAccountAction.mockResolvedValue({ ok: true });
-  mocks.deactivatePurposeAction.mockResolvedValue({ ok: true });
 });
 afterEach(cleanup);
 
@@ -89,25 +82,27 @@ describe("treasury page", () => {
     expect(mocks.withTransaction).not.toHaveBeenCalled();
   });
 
-  it("maker sees purpose names without amounts and no management forms", async () => {
-    const name = `โครงการ ${tag()}`;
+  it("maker sees account balances without management forms and can open ยอดยกมา", async () => {
+    const name = `บัญชี ${tag()}`;
     await renderAs(as(["maker"]), async (tx) => {
-      const { id } = await treasury.createPurpose(tx, FINANCE, { name });
-      await putMoney(tx, { financialAccountId: (await treasury.createFinancialAccount(tx, FINANCE, { name: `บัญชี ${tag()}`, type: "cash" })).id, amount: "1234.50", purposeId: id });
+      await treasury.createFinancialAccount(tx, FINANCE, { name, type: "cash" });
     });
     const row = screen.getByText(name).closest("li") as HTMLElement;
     expect(row.textContent).not.toContain("บาท");
-    expect(row.textContent).not.toContain("1,234.50");
     expect(screen.queryByRole("button", { name: "เพิ่มบัญชีเงิน" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "เพิ่มวัตถุประสงค์" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "บันทึกยอดยกมา" })).toBeNull();
+    const user = userEvent.setup();
+    expect(screen.queryByRole("heading", { name: "ยอดยกมา" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "ยอดยกมา" }));
+    expect(screen.getByRole("heading", { name: "ยอดยกมา" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "บันทึกยอดยกมา" })).toBeTruthy();
   });
 
-  it("checker sees balances, committed and available amounts", async () => {
-    const name = `โครงการ ${tag()}`;
+  it("checker sees balances and cannot record an opening", async () => {
+    const name = `บัญชี ${tag()}`;
     await renderAs(as(["checker"]), async (tx) => {
-      const { id } = await treasury.createPurpose(tx, FINANCE, { name });
-      await putMoney(tx, { financialAccountId: (await treasury.createFinancialAccount(tx, FINANCE, { name: `บัญชี ${tag()}`, type: "cash" })).id, amount: "1234.50", purposeId: id });
+      const { id } = await treasury.createFinancialAccount(tx, FINANCE, { name, type: "cash" });
+      await putMoney(tx, { financialAccountId: id, amount: "1234.50" });
     });
     const row = screen.getByText(name).closest("li") as HTMLElement;
     expect(row.textContent).toContain("1,234.50");
@@ -139,7 +134,6 @@ describe("treasury page", () => {
       await treasury.deactivateFinancialAccount(tx, FINANCE, id, "ไม่ใช้แล้ว");
     });
     expect(screen.getByRole("button", { name: "เพิ่มบัญชีเงิน" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "เพิ่มวัตถุประสงค์" })).toBeTruthy();
     const closedRow = screen.getByText(closed).closest("li") as HTMLElement;
     expect(within(closedRow).getByText("ปิดใช้งาน")).toBeTruthy();
     expect(within(closedRow).queryByRole("button")).toBeNull();
@@ -149,13 +143,15 @@ describe("treasury page", () => {
   });
 });
 
-describe("AccountForm and PurposeForm", () => {
+describe("AccountForm", () => {
   it("a bank account asks for the bank name and validates before calling the action", async () => {
     const user = userEvent.setup();
     render(<AccountForm />);
     expect(screen.queryByLabelText("ชื่อธนาคาร")).toBeNull();
-    await user.click(screen.getByRole("radio", { name: /ธนาคาร/ }));
     await user.click(screen.getByRole("button", { name: "เพิ่มบัญชีเงิน" }));
+    expect(screen.queryByLabelText("ชื่อธนาคาร")).toBeNull();
+    await user.click(screen.getByRole("radio", { name: /ธนาคาร/ }));
+    await user.click(screen.getByRole("button", { name: "บันทึกบัญชีเงิน" }));
     expect(mocks.createFinancialAccountAction).not.toHaveBeenCalled();
     expect(screen.getByLabelText("ชื่อบัญชี").getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByLabelText("ชื่อธนาคาร").getAttribute("aria-invalid")).toBe("true");
@@ -164,7 +160,7 @@ describe("AccountForm and PurposeForm", () => {
     await user.type(screen.getByLabelText("ชื่อบัญชี"), "ออมทรัพย์");
     await user.type(screen.getByLabelText("ชื่อธนาคาร"), "ธนาคารทดสอบ");
     await user.type(screen.getByLabelText("เลขที่บัญชี"), "123-4-56789-0");
-    await user.click(screen.getByRole("button", { name: "เพิ่มบัญชีเงิน" }));
+    await user.click(screen.getByRole("button", { name: "บันทึกบัญชีเงิน" }));
     await waitFor(() =>
       expect(mocks.createFinancialAccountAction).toHaveBeenCalledWith({
         name: "ออมทรัพย์",
@@ -181,46 +177,34 @@ describe("AccountForm and PurposeForm", () => {
     const user = userEvent.setup();
     mocks.createFinancialAccountAction.mockResolvedValueOnce({ ok: false, message: "ชื่อนี้ถูกใช้แล้ว กรุณาใช้ชื่ออื่น" });
     render(<AccountForm />);
-    await user.type(screen.getByLabelText("ชื่อบัญชี"), "เงินสดย่อย");
     await user.click(screen.getByRole("button", { name: "เพิ่มบัญชีเงิน" }));
+    await user.type(screen.getByLabelText("ชื่อบัญชี"), "เงินสดย่อย");
+    await user.click(screen.getByRole("button", { name: "บันทึกบัญชีเงิน" }));
     expect((await screen.findByRole("alert")).textContent).toContain("ชื่อนี้ถูกใช้แล้ว");
     expect(mocks.createFinancialAccountAction).toHaveBeenCalledWith({ name: "เงินสดย่อย", type: "cash" });
     expect((screen.getByLabelText("ชื่อบัญชี") as HTMLInputElement).value).toBe("เงินสดย่อย");
   });
 
-  it("the purpose form needs a name", async () => {
-    const user = userEvent.setup();
-    render(<PurposeForm />);
-    await user.click(screen.getByRole("button", { name: "เพิ่มวัตถุประสงค์" }));
-    expect(mocks.createPurposeAction).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("ชื่อวัตถุประสงค์").getAttribute("aria-invalid")).toBe("true");
-    await user.type(screen.getByLabelText("ชื่อวัตถุประสงค์"), "ทุนการศึกษา");
-    await user.type(screen.getByLabelText("คำอธิบาย (ไม่บังคับ)"), "ทุนนักเรียน");
-    await user.click(screen.getByRole("button", { name: "เพิ่มวัตถุประสงค์" }));
-    await waitFor(() =>
-      expect(mocks.createPurposeAction).toHaveBeenCalledWith({ name: "ทุนการศึกษา", description: "ทุนนักเรียน" }),
-    );
-  });
 });
 
 describe("DeactivateButton", () => {
   it("needs a reason in the confirm dialog, then refreshes", async () => {
     const user = userEvent.setup();
-    render(<DeactivateButton kind="purpose" id="p1" name="ทุนการศึกษา" />);
-    await user.click(screen.getByRole("button", { name: "ปิดใช้งานวัตถุประสงค์ ทุนการศึกษา" }));
+    render(<DeactivateButton id="a1" name="เงินสดย่อย" />);
+    await user.click(screen.getByRole("button", { name: "ปิดใช้งานบัญชี เงินสดย่อย" }));
     const dialog = screen.getByRole("alertdialog");
     const confirm = within(dialog).getByRole("button", { name: "ยืนยันการปิดใช้งาน" }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
     await user.type(within(dialog).getByLabelText("เหตุผล"), "จบโครงการ");
     await user.click(confirm);
-    await waitFor(() => expect(mocks.deactivatePurposeAction).toHaveBeenCalledWith({ id: "p1", reason: "จบโครงการ" }));
+    await waitFor(() => expect(mocks.deactivateFinancialAccountAction).toHaveBeenCalledWith({ id: "a1", reason: "จบโครงการ" }));
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
   });
 
   it("shows the message from the action, such as a non-zero balance", async () => {
     const user = userEvent.setup();
     mocks.deactivateFinancialAccountAction.mockResolvedValueOnce({ ok: false, message: "ปิดใช้งานไม่ได้ เพราะยังมียอดคงเหลือ" });
-    render(<DeactivateButton kind="account" id="a1" name="เงินสดย่อย" />);
+    render(<DeactivateButton id="a1" name="เงินสดย่อย" />);
     await user.click(screen.getByRole("button", { name: "ปิดใช้งานบัญชี เงินสดย่อย" }));
     await user.type(screen.getByLabelText("เหตุผล"), "x");
     await user.click(screen.getByRole("button", { name: "ยืนยันการปิดใช้งาน" }));

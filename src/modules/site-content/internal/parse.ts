@@ -1,0 +1,391 @@
+import { z } from "zod";
+import { SiteContentError } from "./errors";
+import { KIND_SPECS, SETTING_SPECS } from "../kinds";
+import type { ContentKind, FieldSpec, SettingKey } from "../kinds";
+
+/** ค่าจากฟอร์ม: ทุกช่องเป็นข้อความ ช่องที่ไม่ส่งมานับเป็นค่าว่าง */
+export type FormValues = Record<string, string>;
+
+const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+const text = (label: string, max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1, `กรุณากรอก${label}`)
+    .max(max, `${label}ยาวเกิน ${max} ตัวอักษร`);
+
+const optionalText = (label: string, max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `${label}ยาวเกิน ${max} ตัวอักษร`)
+    .transform((value) => (value === "" ? null : value));
+
+const intIn = (label: string, min: number, max: number) =>
+  z
+    .string()
+    .trim()
+    .transform((value, ctx) => {
+      if (value === "") return 0;
+      const n = Number(value);
+      if (!/^-?\d+$/.test(value) || n < min || n > max) {
+        ctx.addIssue({ code: "custom", message: `${label}ต้องเป็นเลขจำนวนเต็มระหว่าง ${min} ถึง ${max}` });
+        return z.NEVER;
+      }
+      return n;
+    });
+
+const mediaId = (label: string) =>
+  z
+    .string()
+    .trim()
+    .transform((value, ctx) => {
+      if (value === "") return null;
+      if (!z.string().uuid().safeParse(value).success) {
+        ctx.addIssue({ code: "custom", message: `${label}ไม่ถูกต้อง กรุณาเลือกภาพใหม่` });
+        return z.NEVER;
+      }
+      return value;
+    });
+
+const checkbox = z
+  .string()
+  .trim()
+  .transform((value) => value === "true" || value === "on");
+
+const oneOf = (label: string, values: string[]) =>
+  z
+    .string()
+    .trim()
+    .refine((value) => values.includes(value), `กรุณาเลือก${label}`);
+
+/** วันที่แบบ YYYY-MM-DD ตามเวลาไทย: "start" = 00:00 น. "end" = 23:59:59.999 น. */
+const dateField = (label: string, edge: "start" | "end") =>
+  z
+    .string()
+    .trim()
+    .transform((value, ctx) => {
+      if (value === "") return null;
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+      const startUtc = match ? Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : NaN;
+      const valid =
+        match && !Number.isNaN(startUtc) && new Date(startUtc).toISOString().slice(0, 10) === value;
+      if (!valid) {
+        ctx.addIssue({ code: "custom", message: `${label}ไม่ถูกต้อง` });
+        return z.NEVER;
+      }
+      const dayStart = startUtc - BANGKOK_OFFSET_MS;
+      return new Date(edge === "start" ? dayStart : dayStart + 24 * 60 * 60 * 1000 - 1);
+    });
+
+/** วันที่ล้วนสำหรับคอลัมน์ DATE (เก็บเป็นเที่ยงคืน UTC ของวันนั้น ไม่เลื่อนตามเขตเวลา) */
+const plainDate = (label: string) =>
+  z
+    .string()
+    .trim()
+    .transform((value, ctx) => {
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+      const at = match ? Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : NaN;
+      if (!match || Number.isNaN(at) || new Date(at).toISOString().slice(0, 10) !== value) {
+        ctx.addIssue({ code: "custom", message: value === "" ? `กรุณากรอก${label}` : `${label}ไม่ถูกต้อง` });
+        return z.NEVER;
+      }
+      return new Date(at);
+    });
+
+const urlField =
+  (label: string) =>
+  z
+    .string()
+    .trim()
+    .max(300, `${label}ยาวเกิน 300 ตัวอักษร`)
+    .transform((value, ctx) => {
+      if (value === "") return null;
+      let url: URL | null = null;
+      try {
+        url = new URL(value);
+      } catch {
+        url = null;
+      }
+      if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) {
+        ctx.addIssue({ code: "custom", message: `${label}ต้องขึ้นต้นด้วย https:// หรือ http://` });
+        return z.NEVER;
+      }
+      return value;
+    });
+
+/** รายการที่ผู้ใช้พิมพ์บรรทัดละหนึ่งรายการ ช่องคั่นด้วย | */
+export function splitLines(value: string): string[] {
+  return value
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+}
+
+function parts(line: string): string[] {
+  return line.split("|").map((part) => part.trim());
+}
+
+function firstIssue(error: z.ZodError): string {
+  return error.issues[0]?.message ?? "ข้อมูลไม่ถูกต้อง";
+}
+
+function normalize(fields: FieldSpec[], values: FormValues): FormValues {
+  return Object.fromEntries(fields.map((f) => [f.name, (values[f.name] ?? "").toString()]));
+}
+
+function schemaFor(kind: ContentKind) {
+  switch (kind) {
+    case "projects":
+      return z
+        .object({
+          title: text("ชื่อโครงการ", 120),
+          summary: text("สรุปสั้น", 300),
+          body: text("รายละเอียด", 8000),
+          progress: intIn("ความคืบหน้า", 0, 100),
+          projectState: oneOf("สถานะโครงการ", ["ongoing", "done"]),
+          featured: checkbox,
+          coverMediaId: mediaId("ภาพปก"),
+          sortOrder: intIn("ลำดับแสดง", -9999, 9999),
+        })
+        .transform((v) => v as Record<string, unknown>);
+    case "news":
+      return z
+        .object({
+          title: text("หัวข้อข่าว", 150),
+          newsDate: plainDate("วันที่ของข่าว"),
+          summary: text("สรุปสั้น", 300),
+          body: text("เนื้อข่าว", 8000),
+          coverMediaId: mediaId("ภาพปก"),
+          sortOrder: intIn("ลำดับแสดง", -9999, 9999),
+        })
+        .transform((v) => v as Record<string, unknown>);
+    case "testimonials":
+      return z
+        .object({
+          quote: text("ข้อความ", 500),
+          who: text("ผู้พูด", 100),
+          consentNote: text("บันทึกความยินยอม", 300),
+          sortOrder: intIn("ลำดับแสดง", -9999, 9999),
+        })
+        .transform((v) => v as Record<string, unknown>);
+    case "sponsors":
+      return z
+        .object({
+          name: text("ชื่อผู้สนับสนุน", 120),
+          linkUrl: urlField("เว็บไซต์"),
+          logoMediaId: mediaId("โลโก้"),
+          showFrom: dateField("วันเริ่มแสดง", "start"),
+          showUntil: dateField("วันสิ้นสุดการแสดง", "end"),
+          sortOrder: intIn("ลำดับแสดง", -9999, 9999),
+        })
+        .transform((v) => v as Record<string, unknown>);
+    case "announcements":
+      return z
+        .object({
+          title: text("หัวข้อประกาศ", 150),
+          category: oneOf(
+            "หมวด",
+            (KIND_SPECS.announcements.fields.find((f) => f.name === "category")?.options ?? []).map((o) => o.value),
+          ),
+          details: text("รายละเอียด", 2000),
+          contact: optionalText("ช่องทางติดต่อ", 200),
+          imageMediaId: mediaId("ภาพประกอบ"),
+          showFrom: dateField("วันเริ่มแสดง", "start"),
+          showUntil: dateField("วันสิ้นสุดการแสดง", "end"),
+        })
+        .transform((v) => v as Record<string, unknown>);
+  }
+}
+
+/** ตรวจค่าจากฟอร์มของเนื้อหา แล้วคืนข้อมูลพร้อมบันทึกลงตาราง (ไม่รวมคอลัมน์สถานะ) */
+export function parseContent(kind: ContentKind, values: FormValues): Record<string, unknown> {
+  const result = schemaFor(kind).safeParse(normalize(KIND_SPECS[kind].fields, values));
+  if (!result.success) throw new SiteContentError("INVALID_INPUT", firstIssue(result.error));
+  const data = result.data;
+  const from = data.showFrom as Date | null | undefined;
+  const until = data.showUntil as Date | null | undefined;
+  if (from && until && from > until) {
+    throw new SiteContentError("INVALID_INPUT", "วันสิ้นสุดการแสดงต้องไม่ก่อนวันเริ่มแสดง");
+  }
+  return data;
+}
+
+/** ชื่อคอลัมน์ภาพของแต่ละประเภท (ใช้ตรวจว่าภาพมีอยู่จริง) */
+export const MEDIA_FIELDS: Record<ContentKind, string[]> = {
+  projects: ["coverMediaId"],
+  news: ["coverMediaId"],
+  testimonials: [],
+  sponsors: ["logoMediaId"],
+  announcements: ["imageMediaId"],
+};
+
+// ---------------------------------------------------------------------------
+// ค่าตั้งของหน้าเว็บ
+
+export type NoticeSetting = { enabled: boolean; text: string; linkLabel: string };
+export type HeroSetting = { heading: string; lead: string; imageMediaId: string | null; imageAlt: string };
+export type StatsSetting = { items: { value: string; unit: string; label: string }[] };
+export type ContactSetting = { address: string; phone: string; email: string; hours: string; lineOa: string };
+export type SocialSetting = { items: { label: string; href: string }[] };
+export type AboutSetting = {
+  history: string;
+  vision: string;
+  mission: string[];
+  board: string;
+  team: string;
+  license: string;
+};
+export type DonateSetting = { note: string; bankName: string; accountName: string; accountNo: string; promptPay: string };
+
+export type SettingValues = {
+  notice: NoticeSetting;
+  hero: HeroSetting;
+  stats: StatsSetting;
+  contact: ContactSetting;
+  social: SocialSetting;
+  about: AboutSetting;
+  donate: DonateSetting;
+};
+
+const optional = (label: string, max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `${label}ยาวเกิน ${max} ตัวอักษร`);
+
+const settingSchemas = {
+  notice: z
+    .object({ enabled: checkbox, text: optional("ข้อความประกาศ", 200), linkLabel: optional("ข้อความลิงก์", 60) })
+    .superRefine((v, ctx) => {
+      if (v.enabled && v.text === "") ctx.addIssue({ code: "custom", message: "กรุณากรอกข้อความประกาศ หรือเอาเครื่องหมายแสดงแถบออก" });
+    }),
+  hero: z
+    .object({
+      heading: text("หัวข้อใหญ่", 150),
+      lead: text("ข้อความนำ", 400),
+      imageMediaId: mediaId("ภาพ"),
+      imageAlt: optional("คำอธิบายภาพ", 200),
+    })
+    .superRefine((v, ctx) => {
+      if (v.imageMediaId && v.imageAlt === "") ctx.addIssue({ code: "custom", message: "กรุณากรอกคำอธิบายภาพ" });
+    }),
+  stats: z.object({ lines: optional("รายการตัวเลข", 1000) }).transform((v, ctx) => {
+    const items = splitLines(v.lines).map((line) => {
+      const [value = "", unit = "", label = ""] = parts(line);
+      return { value, unit, label };
+    });
+    if (items.length > 4) ctx.addIssue({ code: "custom", message: "ใส่ตัวเลขได้ไม่เกิน 4 รายการ" });
+    if (items.some((i) => i.value === "" || i.label === "" || i.value.length > 20 || i.unit.length > 20 || i.label.length > 80)) {
+      ctx.addIssue({ code: "custom", message: "แต่ละบรรทัดต้องมีตัวเลขและคำอธิบาย แบ่งด้วยเครื่องหมาย |" });
+    }
+    return { items };
+  }),
+  contact: z.object({
+    address: optional("ที่อยู่", 300),
+    phone: optional("โทรศัพท์", 50),
+    email: optional("อีเมล", 120),
+    hours: optional("เวลาทำการ", 120),
+    lineOa: optional("LINE OA", 120),
+  }),
+  social: z.object({ lines: optional("รายการลิงก์", 1000) }).transform((v, ctx) => {
+    const items = splitLines(v.lines).map((line) => {
+      const [label = "", href = ""] = parts(line);
+      return { label, href };
+    });
+    if (items.length > 6) ctx.addIssue({ code: "custom", message: "ใส่ลิงก์ได้ไม่เกิน 6 รายการ" });
+    for (const item of items) {
+      let ok = item.label !== "" && item.label.length <= 40;
+      try {
+        const url = new URL(item.href);
+        ok = ok && (url.protocol === "https:" || url.protocol === "http:");
+      } catch {
+        ok = false;
+      }
+      if (!ok) {
+        ctx.addIssue({ code: "custom", message: "แต่ละบรรทัดต้องเป็น ชื่อ | https://ที่อยู่ลิงก์" });
+        break;
+      }
+    }
+    return { items };
+  }),
+  about: z
+    .object({
+      history: optional("ประวัติ", 4000),
+      vision: optional("วิสัยทัศน์", 500),
+      mission: optional("พันธกิจ", 2000),
+      board: optional("คณะกรรมการ", 2000),
+      team: optional("ทีมงาน", 2000),
+      license: optional("เลขทะเบียน", 500),
+    })
+    .transform((v) => ({ ...v, mission: splitLines(v.mission) })),
+  donate: z.object({
+    note: optional("ข้อความแจ้งผู้บริจาค", 500),
+    bankName: optional("ธนาคาร", 120),
+    accountName: optional("ชื่อบัญชี", 120),
+    accountNo: optional("เลขที่บัญชี", 60),
+    promptPay: optional("พร้อมเพย์", 60),
+  }),
+} as const;
+
+export function parseSetting<K extends SettingKey>(key: K, values: FormValues): SettingValues[K] {
+  const result = settingSchemas[key].safeParse(normalize(SETTING_SPECS[key].fields, values));
+  if (!result.success) throw new SiteContentError("INVALID_INPUT", firstIssue(result.error));
+  return result.data as unknown as SettingValues[K];
+}
+
+/** ตรวจค่าที่เก็บไว้ในฐานข้อมูลก่อนนำไปแสดง ค่าที่รูปร่างผิดถือว่าไม่มี */
+export function readStoredSetting<K extends SettingKey>(key: K, stored: unknown): SettingValues[K] | null {
+  if (stored === null || typeof stored !== "object") return null;
+  const form = settingToForm(key, stored);
+  try {
+    return parseSetting(key, form);
+  } catch {
+    return null;
+  }
+}
+
+/** แปลงค่าที่เก็บไว้กลับเป็นค่าฟอร์ม */
+export function settingToForm(key: SettingKey, stored: unknown): FormValues {
+  const v = (stored ?? {}) as Record<string, unknown>;
+  const str = (name: string) => (typeof v[name] === "string" ? (v[name] as string) : "");
+  switch (key) {
+    case "notice":
+      return { enabled: v.enabled === true ? "true" : "", text: str("text"), linkLabel: str("linkLabel") };
+    case "hero":
+      return { heading: str("heading"), lead: str("lead"), imageMediaId: str("imageMediaId"), imageAlt: str("imageAlt") };
+    case "stats": {
+      const items = Array.isArray(v.items) ? (v.items as Record<string, string>[]) : [];
+      return { lines: items.map((i) => `${i.value ?? ""} | ${i.unit ?? ""} | ${i.label ?? ""}`).join("\n") };
+    }
+    case "social": {
+      const items = Array.isArray(v.items) ? (v.items as Record<string, string>[]) : [];
+      return { lines: items.map((i) => `${i.label ?? ""} | ${i.href ?? ""}`).join("\n") };
+    }
+    case "about":
+      return {
+        history: str("history"),
+        vision: str("vision"),
+        mission: Array.isArray(v.mission) ? (v.mission as string[]).join("\n") : "",
+        board: str("board"),
+        team: str("team"),
+        license: str("license"),
+      };
+    case "contact":
+      return { address: str("address"), phone: str("phone"), email: str("email"), hours: str("hours"), lineOa: str("lineOa") };
+    case "donate":
+      return {
+        note: str("note"),
+        bankName: str("bankName"),
+        accountName: str("accountName"),
+        accountNo: str("accountNo"),
+        promptPay: str("promptPay"),
+      };
+  }
+}
+
+/** วันที่ตามเวลาไทยในรูป YYYY-MM-DD */
+export function bangkokDate(value: Date): string {
+  return new Date(value.getTime() + BANGKOK_OFFSET_MS).toISOString().slice(0, 10);
+}

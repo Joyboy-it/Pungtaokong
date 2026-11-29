@@ -35,7 +35,7 @@ const LEDGER_KEY: Record<FinancialAccountType, "CASH" | "BANK"> = { cash: "CASH"
 
 export function requireManage(by: Actor): void {
   if (!can(by, "treasury.manage")) {
-    throw new TreasuryError("FORBIDDEN", "Only a finance administrator may manage financial accounts and purposes");
+    throw new TreasuryError("FORBIDDEN", "Only a finance administrator may manage financial accounts");
   }
 }
 

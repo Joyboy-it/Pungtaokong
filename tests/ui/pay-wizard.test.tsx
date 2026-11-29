@@ -189,14 +189,14 @@ describe("pay wizard step 2", () => {
   });
 
   it("shows a refused payment as a persistent error and stays on the step", async () => {
-    mocks.payExpenseAction.mockResolvedValue({ ok: false, message: "เงินในวัตถุประสงค์นี้ไม่พอ" });
+    mocks.payExpenseAction.mockResolvedValue({ ok: false, message: "จ่ายไม่ได้ในตอนนี้" });
     const user = userEvent.setup();
     renderWizard();
     await fillStepOne(user, /^เงินสด(?!หลัก)/, /เงินสดหลัก/);
     await next(user);
     await user.click(screen.getByRole("button", { name: "จ่ายเงิน" }));
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "ยืนยันจ่ายเงิน" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("เงินในวัตถุประสงค์นี้ไม่พอ");
+    expect((await screen.findByRole("alert")).textContent).toContain("จ่ายไม่ได้ในตอนนี้");
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(screen.getByText("ขั้นที่ 2 จาก 2")).toBeTruthy();
   });

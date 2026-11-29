@@ -60,7 +60,7 @@ export function openingActionSpecs(
               label: "ตรวจสอบแล้ว",
               question: "ยืนยันว่าตรวจสอบยอดยกมา",
               confirmLabel: "ยืนยันการตรวจสอบ",
-              done: "ตรวจสอบแล้ว ส่งต่อให้ผู้อนุมัติ",
+              done: "ตรวจสอบแล้ว พร้อมบันทึกบัญชี",
             },
             SEND_BACK,
             REJECT,
@@ -95,7 +95,7 @@ export function openingActionSpecs(
           done: "บันทึกบัญชีแล้ว",
         });
       }
-      if (!isMaker && !reviewed && can(actor, "record.approve")) specs.push(REJECT);
+      if (!isMaker && !reviewed && can(actor, "record.review")) specs.push(REJECT);
       return specs;
     }
     case "posted":
@@ -106,7 +106,7 @@ export function openingActionSpecs(
               label: "ขอกลับรายการ",
               question: "ขอกลับรายการยอดยกมา",
               confirmLabel: "ยืนยันขอกลับรายการ",
-              done: "ส่งคำขอกลับรายการแล้ว รอผู้ที่เกี่ยวข้องตรวจสอบและอนุมัติ",
+              done: "ส่งคำขอกลับรายการแล้ว รอผู้ตรวจสอบ",
               reason: true,
               variant: "secondary",
             },

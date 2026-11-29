@@ -1,8 +1,18 @@
-.toolbar {
-  margin-bottom: var(--space-md);
+.count {
+  margin: 0 0 var(--space-md);
+  color: var(--color-muted-foreground);
+  font-weight: 600;
 }
 
-.list {
+.empty {
+  margin: 0;
+  padding: 24px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+}
+
+.directory {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
@@ -11,13 +21,17 @@
   list-style: none;
 }
 
-.row {
-  display: flex;
+.person {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 28px;
+  grid-template-areas:
+    "avatar identity chevron"
+    "avatar roles chevron";
+  column-gap: var(--space-md);
+  row-gap: var(--space-xs);
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
   min-height: 64px;
-  padding: var(--space-sm) var(--space-md);
+  padding: var(--space-md);
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-card);
   background: var(--color-card);
@@ -25,15 +39,53 @@
   text-decoration: none;
 }
 
-.row:hover {
+.person:hover {
   background: var(--color-muted);
 }
 
-.main {
+.person:focus-visible {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .person {
+    transition: background-color 180ms ease, transform 180ms ease;
+  }
+
+  .person:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.avatar {
+  display: grid;
+  grid-area: avatar;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--tile-violet-to);
+  color: var(--color-on-primary);
+  font-weight: 700;
+}
+
+.identity {
   display: flex;
+  grid-area: identity;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+}
+
+.handle {
+  width: fit-content;
+  max-width: 100%;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--color-muted);
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .email {
@@ -43,16 +95,31 @@
 
 .roles {
   display: flex;
+  grid-area: roles;
   flex-wrap: wrap;
   gap: var(--space-xs);
+  min-width: 0;
+}
+
+.chevron {
+  grid-area: chevron;
 }
 
 .badge {
   padding: 2px var(--space-sm);
   border: 1px solid var(--color-border-control);
   border-radius: 999px;
+  background: var(--color-card);
   font-size: var(--fs-small);
   font-weight: 600;
+}
+
+@media (min-width: 1024px) {
+  .person {
+    grid-template-columns: 48px minmax(14rem, 1.1fr) minmax(0, 1.6fr) 28px;
+    grid-template-areas: "avatar identity roles chevron";
+    min-height: 72px;
+  }
 }
 
 .roleCards {

@@ -6,7 +6,6 @@ import { expenses } from "@/modules/expenses";
 import { settings } from "@/modules/settings";
 import { disconnect, withRollback } from "../helpers/db";
 import {
-  approver,
   checker,
   daysAgo,
   draftExpense,
@@ -16,8 +15,6 @@ import {
   tempDocumentStorage,
   world,
 } from "../helpers/expenses";
-import { setTestLimits } from "../helpers/limits";
-
 tempDocumentStorage();
 
 afterAll(async () => {
@@ -44,13 +41,13 @@ describe("expense submit", () => {
     });
   });
 
-  it("submit moves to pending_review, locks the requirement and audits", async () => {
+  it("submit moves to pending_review without storing an approval requirement, and audits", async () => {
     await withRollback(async (tx) => {
       const w = await world(tx);
       const owner = maker();
       const id = await draftExpense(tx, owner, w, { amount: "4000.00" });
       expect(await expenses.act(tx, owner, id, "submit")).toEqual({ status: "pending_review", warnings: [] });
-      expect((await caseOf(tx, id)).requirement).toMatchObject({ minTier: 0, requiredApprovals: 1 });
+      expect((await caseOf(tx, id)).requirement).toBeNull();
       const audit = await listAudit(tx, { entityType: "expense", entityId: id });
       expect(audit.map((a) => a.action)).toContain("submit");
     });
@@ -125,33 +122,14 @@ describe("expense submit", () => {
     });
   });
 
-  it("after sendBack, raising the total moves the case to the higher approval range on resubmit", async () => {
+  it("submit does not lock an approval limit, and review makes the expense ready to pay", async () => {
     await withRollback(async (tx) => {
       const w = await world(tx);
       const owner = maker();
-      const id = await draftExpense(tx, owner, w, { amount: "4000.00" });
+      const id = await draftExpense(tx, owner, w, { amount: "90000.00" });
       await expenses.act(tx, owner, id, "submit");
-      expect((await caseOf(tx, id)).requirement).toMatchObject({ minTier: 0, requiredApprovals: 1 });
-
-      await expenses.act(tx, checker(), id, "sendBack", { reason: "ยอดไม่ครบ" });
-      await expenses.saveDraft(tx, owner, id, { lines: [{ categoryId: w.categoryId, description: "ค่าของ", amount: "90000.00" }] });
-      await expenses.act(tx, owner, id, "submit");
-      const row = await caseOf(tx, id);
-      expect(row.amount.toFixed(2)).toBe("90000.00");
-      expect(row.requirement).toMatchObject({ minTier: 2, requiredApprovals: 2 });
-    });
-  });
-
-  it("changing limits after submit does not change the case", async () => {
-    await withRollback(async (tx) => {
-      const w = await world(tx);
-      const owner = maker();
-      const id = await draftExpense(tx, owner, w, { amount: "4000.00" });
-      await expenses.act(tx, owner, id, "submit");
-      await setTestLimits(tx, [{ minAmount: "0.00", maxAmount: null, minTier: 3, requiredApprovals: 3 }]);
-      expect((await caseOf(tx, id)).requirement).toMatchObject({ minTier: 0, requiredApprovals: 1 });
-      await expenses.act(tx, checker(), id, "review");
-      expect((await expenses.act(tx, approver(1), id, "approve")).status).toBe("approved");
+      expect((await caseOf(tx, id)).requirement).toBeNull();
+      expect((await expenses.act(tx, checker(), id, "review")).status).toBe("approved");
     });
   });
 

@@ -62,18 +62,11 @@ export async function pay(
 
   const total = totalOf(row);
   const warnings: ExpenseWarning[] = [];
-  if (row.purposeId) {
-    // คืนภาระผูกพันของรายการนี้ก่อน แล้วตรวจว่ายอดที่ใช้ได้ของวัตถุประสงค์ยังพอจริง (ล็อกแถววัตถุประสงค์)
-    await treasury.release(tx, RECORD_TYPE, row.id, by.id);
-    await treasury.assertCovers(tx, row.purposeId, toDb(total));
-  } else {
-    const general = await ledger.balanceOf(tx, {
-      accountKey: checked.account.ledgerKey,
-      financialAccountId: checked.account.id,
-      purposeId: null,
-    });
-    if (general.lt(total)) warnings.push("ACCOUNT_BALANCE_LOW");
-  }
+  const balance = await ledger.balanceOf(tx, {
+    accountKey: checked.account.ledgerKey,
+    financialAccountId: checked.account.id,
+  });
+  if (balance.lt(total)) warnings.push("ACCOUNT_BALANCE_LOW");
 
   const [categories, accounts] = await Promise.all([
     settings.listCategories(tx, { kind: "expense" }),
@@ -102,7 +95,6 @@ export async function pay(
           accountKey: checked.account.ledgerKey,
           credit: toDb(total),
           financialAccountId: checked.account.id,
-          ...(row.purposeId ? { purposeId: row.purposeId } : {}),
         },
       ],
     },

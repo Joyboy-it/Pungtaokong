@@ -2,6 +2,7 @@ import { withTransaction } from "@/lib/db";
 import type { Tx } from "@/lib/db";
 import { approval, canView } from "@/modules/approval";
 import type { ApprovalCaseRow, Status } from "@/modules/approval";
+import { DonationError, donation } from "@/modules/donations";
 import { ExpenseError, expenses } from "@/modules/expenses";
 import { can, displayNames } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
@@ -32,6 +33,7 @@ type Item = {
 const EXPENSE = "expense";
 const OPENING = "opening_balance";
 const REVERSAL = "reversal";
+const DONATION = "donation";
 
 /** ชื่อและหน้ารายละเอียดของรายการต้นทาง (รายจ่ายหรือยอดยกมา) null = ผู้ใช้นี้เปิดดูไม่ได้ */
 async function sourceOf(
@@ -52,8 +54,13 @@ async function sourceOf(
       if (!detail) return null;
       return { href: `/app/treasury/opening/${id}`, title: `ยอดยกมา ${accountNames.get(detail.financialAccountId) ?? "บัญชีเงิน"}` };
     }
+    if (type === DONATION) {
+      const detail = await donation.get(tx, actor, id);
+      return { href: `/app/auction/donations/${id}`, title: `บริจาค ${detail.donorName}`, amount: detail.amount };
+    }
   } catch (error) {
     if (error instanceof ExpenseError && error.code === "NOT_FOUND") return null;
+    if (error instanceof DonationError && error.code === "NOT_FOUND") return null;
     throw error;
   }
   return null;
@@ -64,7 +71,7 @@ async function load(tx: Tx, actor: Actor, status: Status): Promise<Item[]> {
   const accountNames = new Map(accounts.map((a) => [a.id, a.name]));
   const cases = (await approval.listByStatus(tx, status)).filter(
     (row) =>
-      (isAuctionRecord(row.recordType) || [EXPENSE, OPENING, REVERSAL].includes(row.recordType)) &&
+      (isAuctionRecord(row.recordType) || [EXPENSE, OPENING, REVERSAL, DONATION].includes(row.recordType)) &&
       row.makerId !== actor.id &&
       canView(actor, row),
   );
@@ -80,7 +87,9 @@ async function load(tx: Tx, actor: Actor, status: Status): Promise<Item[]> {
       ? auctionTypeLabel(row.recordType)
       : row.recordType === EXPENSE
         ? "รายจ่าย"
-        : "ยอดยกมา";
+        : row.recordType === DONATION
+          ? "บริจาค"
+          : "ยอดยกมา";
     if (row.recordType === REVERSAL) {
       typeLabel = "ยกเลิกรายการ";
       const reversal = await reversals.get(tx, row.recordId);
@@ -120,28 +129,22 @@ function Section({ heading, empty, items }: { heading: string; empty: string; it
 
 export default async function QueuePage() {
   const actor = await requirePageActor();
-  const reviewer = can(actor, "record.review");
-  const approver = can(actor, "record.approve");
-  if (!reviewer && !approver) {
+  if (!can(actor, "record.review")) {
     return (
       <>
         <h1>คิวงาน</h1>
-        <Banner tone="error">คุณไม่มีสิทธิ์ตรวจสอบหรืออนุมัติรายการ หากต้องการใช้งาน กรุณาติดต่อผู้ดูแลระบบ</Banner>
+        <Banner tone="error">คุณไม่มีสิทธิ์ตรวจสอบรายการ หากต้องการใช้งาน กรุณาติดต่อผู้ดูแลระบบ</Banner>
       </>
     );
   }
 
-  const { review, approve } = await withTransaction(async (tx) => ({
-    review: reviewer ? await load(tx, actor, "pending_review") : [],
-    approve: approver ? await load(tx, actor, "pending_approval") : [],
-  }));
+  const review = await withTransaction((tx) => load(tx, actor, "pending_review"));
 
   return (
     <>
       <h1>คิวงาน</h1>
-      <p>รายการที่รอคุณดำเนินการ เรียงจากเก่าสุดก่อน รายการที่คุณบันทึกเองจะไม่แสดงที่นี่</p>
-      {reviewer ? <Section heading="รอตรวจสอบ" empty="ไม่มีรายการรอตรวจสอบ" items={review} /> : null}
-      {approver ? <Section heading="รออนุมัติ" empty="ไม่มีรายการรออนุมัติ" items={approve} /> : null}
+      <p>รายการที่รอคุณตรวจสอบ เรียงจากเก่าสุดก่อน รายการที่คุณบันทึกเองจะไม่แสดงที่นี่</p>
+      <Section heading="รอตรวจสอบ" empty="ไม่มีรายการรอตรวจสอบ" items={review} />
     </>
   );
 }

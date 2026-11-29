@@ -62,7 +62,7 @@ async function renderOpening(viewer: Actor, owner: Actor, requested: boolean) {
     mocks.withTransaction.mockImplementation(async (fn: (tx: Tx) => unknown) => fn(tx));
     await world(tx);
     const { id } = await treasury.openingBalances.createDraft(tx, owner, { financialAccountId: await newCashAccount(tx) });
-    await treasury.openingBalances.saveDraft(tx, owner, id, { asOf: "2026-11-01", lines: [{ purposeId: null, amount: "700.00" }] });
+    await treasury.openingBalances.saveDraft(tx, owner, id, { asOf: "2026-11-01", lines: [{ amount: "700.00" }] });
     await treasury.openingBalances.act(tx, owner, id, "submit");
     await reviewAndApprove((by, action) => treasury.openingBalances.act(tx, by, id, action));
     await treasury.openingBalances.act(tx, owner, id, "post");

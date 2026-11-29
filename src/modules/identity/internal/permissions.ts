@@ -4,7 +4,9 @@ export type Role =
   | "approver"
   | "finance_admin"
   | "board"
-  | "system_admin";
+  | "system_admin"
+  | "content_editor"
+  | "content_publisher";
 
 export type Permission =
   | "record.create"
@@ -18,7 +20,9 @@ export type Permission =
   | "users.manage"
   | "chart.manage"
   | "treasury.manage"
-  | "account.view_full_number";
+  | "account.view_full_number"
+  | "content.manage"
+  | "content.publish";
 
 export type Actor = {
   id: string;
@@ -30,7 +34,7 @@ export type Actor = {
 const PERMISSIONS_BY_ROLE: Record<Role, readonly Permission[]> = {
   maker: ["record.create", "record.post", "report.view.limited"],
   checker: ["record.review", "report.view"],
-  approver: ["record.approve", "report.view"],
+  approver: ["report.view"],
   finance_admin: [
     "record.post",
     "report.view",
@@ -41,6 +45,9 @@ const PERMISSIONS_BY_ROLE: Record<Role, readonly Permission[]> = {
   board: ["report.view", "audit.view"],
   // ผู้ดูแลระบบไม่มีสิทธิ์ทำ ตรวจ หรืออนุมัติรายการการเงินโดยตำแหน่ง
   system_admin: ["users.manage", "settings.manage"],
+  // เนื้อหาเว็บสาธารณะ: คนเขียนกับคนเผยแพร่แยกบทบาทกัน และไม่มีสิทธิ์เกี่ยวกับรายการการเงิน
+  content_editor: ["content.manage"],
+  content_publisher: ["content.publish"],
 };
 
 export function can(actor: Actor, permission: Permission): boolean {

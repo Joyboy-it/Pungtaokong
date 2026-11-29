@@ -10,7 +10,7 @@ export const FLAG_LABELS: Record<ExpenseFlag, string> = {
 export const FLAG_HINTS: Record<ExpenseFlag, string> = {
   backdated: "วันที่ของรายจ่ายห่างจากวันที่บันทึกเกิน 7 วัน",
   no_evidence: "ไม่ได้แนบไฟล์หลักฐาน",
-  duplicate: "มีรายจ่ายอื่นที่เลขที่ใบเสร็จ ผู้รับเงิน วันที่ และยอดรวมตรงกัน",
+  duplicate: "มีรายจ่ายอื่นที่หมายเหตุ ผู้รับเงิน วันที่ และยอดรวมตรงกัน",
 };
 
 /** สถานะที่ใช้กรองรายการ (ชื่อตรงกับป้ายสถานะ) */
@@ -29,12 +29,3 @@ export const PAYMENT_METHODS: { value: PaymentMethod; label: string; hint: strin
   { value: "transfer", label: "โอนเงิน", hint: "ต้องแนบสลิปหรือหลักฐานการโอน" },
   { value: "cheque", label: "เช็ค", hint: "ต้องกรอกเลขที่เช็คและแนบหลักฐาน" },
 ];
-
-export const DOCUMENT_KINDS = [
-  { value: "receipt", label: "ใบเสร็จ" },
-  { value: "invoice", label: "ใบแจ้งหนี้" },
-  { value: "quote", label: "ใบเสนอราคา" },
-  { value: "other", label: "เอกสารอื่น" },
-] as const;
-
-export const GENERAL_PURPOSE = "เงินทั่วไป";

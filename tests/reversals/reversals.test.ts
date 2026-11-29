@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import Decimal from "decimal.js";
 import { afterAll, describe, expect, it } from "vitest";
 import type { Tx } from "@/lib/db";
+import { approval } from "@/modules/approval";
 import { list as listAudit } from "@/modules/audit";
 import type { Actor } from "@/modules/identity";
 import { ledger } from "@/modules/ledger";
@@ -114,12 +115,11 @@ describe("reversals", () => {
       await setTestLimits(tx);
       const maker = actor(["maker"]);
       const checker = actor(["checker"]);
-      const approver = actor(["approver"], 1);
       const source = await sourceEntry(tx);
       const { id } = await request(tx, maker, source);
+      expect((await approval.statusOf(tx, "reversal", id))?.path).toBe("C");
 
-      expect(await reversals.act(tx, checker, id, "review")).toEqual({ status: "pending_approval" });
-      expect(await reversals.act(tx, approver, id, "approve")).toEqual({ status: "approved" });
+      expect(await reversals.act(tx, checker, id, "review")).toEqual({ status: "approved" });
       expect(await reversals.act(tx, maker, id, "post")).toEqual({ status: "posted" });
 
       const row = await reversals.get(tx, id);
@@ -151,7 +151,6 @@ describe("reversals", () => {
       const source = await sourceEntry(tx);
       const { id } = await request(tx, maker, source);
       await reversals.act(tx, actor(["checker"]), id, "review");
-      await reversals.act(tx, actor(["approver"], 1), id, "approve");
       expect(await reversals.act(tx, maker, id, "post")).toEqual({ status: "posted" });
     });
   });
@@ -192,7 +191,7 @@ describe("reversals", () => {
       const source = await sourceEntry(tx);
       const { id } = await request(tx, actor(["maker"]), source);
       await reversals.act(tx, actor(["checker"]), id, "review");
-      await reversals.act(tx, actor(["approver"], 1), id, "reject", { reason: "ไม่เห็นด้วย" });
+      await reversals.act(tx, actor(["checker"]), id, "reject", { reason: "ไม่เห็นด้วย" });
       expect((await reversals.get(tx, id))?.status).toBe("rejected");
       const again = await request(tx, actor(["maker"]), source);
       expect(again.id).not.toBe(id);
@@ -207,7 +206,6 @@ describe("reversals", () => {
       const source = await sourceEntry(tx);
       const { id } = await request(tx, maker, source);
       await reversals.act(tx, actor(["checker"]), id, "review");
-      await reversals.act(tx, actor(["approver"], 1), id, "approve");
       await reversals.act(tx, maker, id, "post");
       await expectCode(request(tx, maker, source), "ReversalError", "ALREADY_REVERSED");
     });
@@ -225,9 +223,9 @@ describe("reversals", () => {
 
       const bySource = await reversals.list(tx, { sourceType: "test", sourceId: first.sourceId });
       expect(bySource.map((r) => r.id)).toEqual([a.id]);
-      const pendingApproval = await reversals.list(tx, { sourceType: "test", status: ["pending_approval"] });
-      expect(pendingApproval.map((r) => r.id)).toContain(b.id);
-      expect(pendingApproval.map((r) => r.id)).not.toContain(a.id);
+      const readyToPost = await reversals.list(tx, { sourceType: "test", status: ["approved"] });
+      expect(readyToPost.map((r) => r.id)).toContain(b.id);
+      expect(readyToPost.map((r) => r.id)).not.toContain(a.id);
     });
   });
 
@@ -253,7 +251,6 @@ describe("reversals", () => {
       const source = await sourceEntry(tx);
       const { id } = await request(tx, maker, source);
       await reversals.act(tx, actor(["checker"]), id, "review");
-      await reversals.act(tx, actor(["approver"], 1), id, "approve");
       await reversals.act(tx, maker, id, "post");
       await expect(tx.$executeRawUnsafe("UPDATE reversals SET reason = 'tamper'")).rejects.toThrow(/posted and cannot be changed/);
     });

@@ -24,7 +24,6 @@ import { reversals } from "@/modules/reversals";
 import { disconnect } from "../helpers/db";
 import {
   approvedExpense,
-  approver,
   cashPayment,
   checker,
   draftExpense,
@@ -129,10 +128,6 @@ describe("work actions against the database", () => {
       expect((await actOnExpenseAction({ id, action: "review" })).ok).toBe(false); // ผู้บันทึกตรวจเองไม่ได้
       as(checker());
       expect(await actOnExpenseAction({ id, action: "review" })).toEqual({ ok: true });
-      for (let i = 0; i < 3 && (await expenses.get(tx, owner, id)).status !== "approved"; i++) {
-        as(approver());
-        expect(await actOnExpenseAction({ id, action: "approve" })).toEqual({ ok: true });
-      }
       expect((await expenses.get(tx, owner, id)).status).toBe("approved");
 
       as(owner);
@@ -174,7 +169,7 @@ describe("work actions against the database", () => {
           warnings: ["ACCOUNT_BALANCE_LOW"],
         });
       },
-      { general: "500.00" },
+      { cash: "500.00" },
     );
   });
 

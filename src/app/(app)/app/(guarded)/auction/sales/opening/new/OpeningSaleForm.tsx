@@ -27,7 +27,7 @@ type Errors = { bidder?: string; amount?: string; asOf?: string; dueOn?: string 
 type Props = { bidders: BidderChoice[]; initialBidder?: BidderChoice };
 
 const FAILED = "เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง";
-const ADD_HREF = `/app/auction/bidders/new?return=${encodeURIComponent("/app/auction/sales/opening/new")}`;
+const ADD_HREF = `/app/parties/new?return=${encodeURIComponent("/app/auction/sales/opening/new")}`;
 
 /** ฟอร์มยอดขายยกมา (ลูกหนี้เดิมก่อนใช้ระบบ) ส่งตรวจแล้วต้องผ่านผู้ตรวจและผู้อนุมัติก่อนบันทึกบัญชี */
 export function OpeningSaleForm({ bidders, initialBidder }: Props) {

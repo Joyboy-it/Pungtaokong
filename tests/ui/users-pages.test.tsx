@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   assignRolesAction: vi.fn(),
   resetPasswordAction: vi.fn(),
   createUserAction: vi.fn(),
+  setUsernameAction: vi.fn(),
   push: vi.fn(),
   refresh: vi.fn(),
 }));
@@ -30,6 +31,7 @@ vi.mock("@/app/(app)/app/(guarded)/settings/users/actions", () => ({
   assignRolesAction: mocks.assignRolesAction,
   resetPasswordAction: mocks.resetPasswordAction,
   createUserAction: mocks.createUserAction,
+  setUsernameAction: mocks.setUsernameAction,
 }));
 
 import UsersPage from "@/app/(app)/app/(guarded)/settings/users/page";
@@ -37,13 +39,20 @@ import NewUserPage from "@/app/(app)/app/(guarded)/settings/users/new/page";
 import { NewUserForm } from "@/app/(app)/app/(guarded)/settings/users/new/NewUserForm";
 import { RoleEditor } from "@/app/(app)/app/(guarded)/settings/users/[id]/RoleEditor";
 
-const USER = { id: "11111111-1111-4111-8111-111111111111", name: "สมชาย ใจดี", email: "somchai@example.test", roles: [] };
+const USER = {
+  id: "11111111-1111-4111-8111-111111111111",
+  name: "สมชาย ใจดี",
+  email: "somchai@example.test",
+  username: "somchai",
+  roles: [] as { role: "approver"; approverTier: number | null }[],
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.assignRolesAction.mockResolvedValue({ ok: true });
   mocks.resetPasswordAction.mockResolvedValue({ ok: true });
   mocks.createUserAction.mockResolvedValue({ ok: true, userId: "new-id" });
+  mocks.setUsernameAction.mockResolvedValue({ ok: true });
 });
 afterEach(cleanup);
 
@@ -60,13 +69,14 @@ describe("users list page", () => {
     mocks.requireActor.mockResolvedValue({ id: "a", roles: ["system_admin"] });
     mocks.listUsers.mockResolvedValue([
       { ...USER, roles: [{ role: "approver", approverTier: 2 }], createdAt: new Date() },
-      { id: "2", name: "สมหญิง", email: "somying@example.test", roles: [], createdAt: new Date() },
+      { id: "2", name: "สมหญิง", email: "somying@example.test", username: "somying", roles: [], createdAt: new Date() },
     ]);
     render(await UsersPage());
 
     expect(screen.getByRole("link", { name: "เพิ่มผู้ใช้" }).getAttribute("href")).toBe("/app/settings/users/new");
     const row = screen.getByRole("link", { name: /สมชาย ใจดี/ });
     expect(row.getAttribute("href")).toBe(`/app/settings/users/${USER.id}`);
+    expect(row.textContent).toContain("somchai");
     expect(row.textContent).toContain("ผู้อนุมัติ ระดับ 2");
     expect(row.textContent).not.toContain("ยืนยันตัวตนสองชั้น");
     expect(screen.getByRole("link", { name: /สมหญิง/ }).textContent).toContain("ยังไม่มีบทบาท");
@@ -89,6 +99,7 @@ describe("NewUserForm", () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("ชื่อ-นามสกุล")));
 
     await user.type(screen.getByLabelText("ชื่อ-นามสกุล"), "สมศรี");
+    await user.type(screen.getByLabelText("ชื่อผู้ใช้"), "somsri");
     await user.type(screen.getByLabelText("อีเมล"), "somsri@example.test");
     await user.type(screen.getByLabelText("รหัสผ่านเริ่มต้น"), "a-long-enough-password");
     await user.click(screen.getByRole("button", { name: "เพิ่มผู้ใช้" }));
@@ -96,6 +107,7 @@ describe("NewUserForm", () => {
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/app/settings/users/new-id"));
     expect(mocks.createUserAction).toHaveBeenCalledWith({
       name: "สมศรี",
+      username: "somsri",
       email: "somsri@example.test",
       password: "a-long-enough-password",
     });
@@ -106,6 +118,7 @@ describe("NewUserForm", () => {
     mocks.createUserAction.mockResolvedValueOnce({ ok: false, message: "อีเมลนี้ถูกใช้แล้ว กรุณาใช้อีเมลอื่น" });
     render(<NewUserForm />);
     await user.type(screen.getByLabelText("ชื่อ-นามสกุล"), "สมศรี");
+    await user.type(screen.getByLabelText("ชื่อผู้ใช้"), "somsri");
     await user.type(screen.getByLabelText("อีเมล"), "dup@example.test");
     await user.type(screen.getByLabelText("รหัสผ่านเริ่มต้น"), "a-long-enough-password");
     await user.click(screen.getByRole("button", { name: "เพิ่มผู้ใช้" }));
@@ -117,31 +130,24 @@ describe("NewUserForm", () => {
 });
 
 describe("RoleEditor", () => {
-  it("choosing approver without a tier blocks saving and shows the error under the tier field", async () => {
-    const user = userEvent.setup();
+  it("does not offer the approver role or a tier field", () => {
     render(<RoleEditor user={USER} />);
-    await user.click(screen.getByRole("checkbox", { name: /ผู้อนุมัติ/ }));
-    await user.click(screen.getByRole("button", { name: "บันทึกบทบาท" }));
-
-    const tier = screen.getByLabelText("ระดับผู้อนุมัติ");
-    expect(tier.getAttribute("aria-invalid")).toBe("true");
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(mocks.assignRolesAction).not.toHaveBeenCalled();
+    expect(screen.queryByRole("checkbox", { name: /ผู้อนุมัติ/ })).toBeNull();
+    expect(screen.queryByLabelText("ระดับผู้อนุมัติ")).toBeNull();
   });
 
   it("saving roles opens the confirm dialog naming the user and every chosen role, and requires a reason", async () => {
     const user = userEvent.setup();
     render(<RoleEditor user={USER} />);
     await user.click(screen.getByRole("checkbox", { name: /ผู้บันทึกรายการ/ }));
-    await user.click(screen.getByRole("checkbox", { name: /ผู้อนุมัติ/ }));
-    await user.type(screen.getByLabelText("ระดับผู้อนุมัติ"), "2");
+    await user.click(screen.getByRole("checkbox", { name: /ผู้ตรวจสอบ/ }));
     await user.click(screen.getByRole("button", { name: "บันทึกบทบาท" }));
 
     const dialog = screen.getByRole("alertdialog");
     expect(dialog.textContent).toContain("สมชาย ใจดี");
     expect(dialog.textContent).toContain("ผู้บันทึกรายการ");
-    expect(dialog.textContent).toContain("ผู้อนุมัติ ระดับ 2");
-    expect(dialog.textContent).not.toContain("ผู้ตรวจสอบ");
+    expect(dialog.textContent).toContain("ผู้ตรวจสอบ");
+    expect(dialog.textContent).not.toContain("ผู้อนุมัติ");
 
     const confirm = within(dialog).getByRole("button", { name: "ยืนยันการบันทึก" }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
@@ -151,7 +157,7 @@ describe("RoleEditor", () => {
     await waitFor(() => expect(mocks.assignRolesAction).toHaveBeenCalledTimes(1));
     expect(mocks.assignRolesAction).toHaveBeenCalledWith({
       userId: USER.id,
-      roles: [{ role: "maker" }, { role: "approver", approverTier: 2 }],
+      roles: [{ role: "maker" }, { role: "checker" }],
       reason: "เริ่มงานใหม่",
     });
     expect((await screen.findByRole("status")).textContent).toContain("บันทึกบทบาทแล้ว");
@@ -166,9 +172,9 @@ describe("RoleEditor", () => {
       />,
     );
     expect((screen.getByRole("checkbox", { name: /ผู้ตรวจสอบ/ }) as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByRole("checkbox", { name: /ผู้อนุมัติ/ }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByRole("checkbox", { name: /ผู้อนุมัติ/ })).toBeNull();
     expect((screen.getByRole("checkbox", { name: /กรรมการ/ }) as HTMLInputElement).checked).toBe(false);
-    expect((screen.getByLabelText("ระดับผู้อนุมัติ") as HTMLInputElement).value).toBe("3");
+    expect(screen.queryByLabelText("ระดับผู้อนุมัติ")).toBeNull();
   });
 
   it("shows the message from the action when saving is refused and keeps the page editable", async () => {

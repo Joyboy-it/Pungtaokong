@@ -33,11 +33,6 @@ const ACCOUNTS = [
   { id: "a1", name: "ออมทรัพย์ A" },
   { id: "a2", name: "เงินสดย่อย" },
 ];
-const PURPOSES = [
-  { id: "p1", name: "ทุนการศึกษา" },
-  { id: "p2", name: "ค่าอาหาร" },
-];
-
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.createOpeningDraftAction.mockResolvedValue({ ok: true, id: DRAFT_ID });
@@ -57,7 +52,7 @@ async function toStep2(user: ReturnType<typeof userEvent.setup>) {
 describe("OpeningWizard", () => {
   it("step 1 requires an account and a date, shows both errors and focuses the first invalid field", async () => {
     const user = userEvent.setup();
-    render(<OpeningWizard accounts={ACCOUNTS} purposes={PURPOSES} />);
+    render(<OpeningWizard accounts={ACCOUNTS} />);
     expect(screen.getByText("ขั้นที่ 1 จาก 3")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "ถัดไป" }));
     expect(screen.getByText("กรุณาเลือกบัญชีเงิน")).toBeTruthy();
@@ -68,7 +63,7 @@ describe("OpeningWizard", () => {
 
   it("rejects a future date without calling the server", async () => {
     const user = userEvent.setup();
-    render(<OpeningWizard accounts={ACCOUNTS} purposes={PURPOSES} />);
+    render(<OpeningWizard accounts={ACCOUNTS} />);
     await user.selectOptions(screen.getByLabelText("บัญชีเงิน"), "a1");
     const future = new Date(Date.now() + 3 * 86_400_000);
     const day = bangkokDate(future);
@@ -80,19 +75,18 @@ describe("OpeningWizard", () => {
 
   it("creates the draft, saves the date, moves on and shows 'บันทึกร่างแล้ว'", async () => {
     const user = userEvent.setup();
-    render(<OpeningWizard accounts={ACCOUNTS} purposes={PURPOSES} />);
+    render(<OpeningWizard accounts={ACCOUNTS} />);
     await toStep2(user);
     expect(mocks.createOpeningDraftAction).toHaveBeenCalledWith({ financialAccountId: "a1" });
     expect(mocks.saveOpeningDraftAction).toHaveBeenCalledWith({ id: DRAFT_ID, asOf: bangkokDate(new Date()) });
     expect(screen.getByText("บันทึกร่างแล้ว")).toBeTruthy();
-    expect(screen.getByLabelText("เงินทั่วไป")).toBeTruthy();
-    expect(screen.getByLabelText("ทุนการศึกษา")).toBeTruthy();
+    expect(screen.getByLabelText("ยอดยกมา (บาท)")).toBeTruthy();
   });
 
   it("stays on step 1 and keeps a persistent message when the server refuses", async () => {
     const user = userEvent.setup();
     mocks.createOpeningDraftAction.mockResolvedValueOnce({ ok: false, message: "บัญชีนี้มียอดยกมาอยู่แล้ว" });
-    render(<OpeningWizard accounts={ACCOUNTS} purposes={PURPOSES} />);
+    render(<OpeningWizard accounts={ACCOUNTS} />);
     await user.selectOptions(screen.getByLabelText("บัญชีเงิน"), "a1");
     await user.click(screen.getByRole("button", { name: "เมื่อวาน" }));
     await user.click(screen.getByRole("button", { name: "ถัดไป" }));
@@ -101,47 +95,41 @@ describe("OpeningWizard", () => {
     expect(screen.queryByText("บันทึกร่างแล้ว")).toBeNull();
   });
 
-  it("step 2 needs at least one amount and flags a malformed amount", async () => {
+  it("step 2 needs an amount and flags a malformed amount", async () => {
     const user = userEvent.setup();
-    render(<OpeningWizard accounts={ACCOUNTS} purposes={PURPOSES} />);
+    render(<OpeningWizard accounts={ACCOUNTS} />);
     await toStep2(user);
     await user.click(screen.getByRole("button", { name: "ถัดไป" }));
-    expect(screen.getByText("กรุณากรอกยอดอย่างน้อย 1 รายการ")).toBeTruthy();
+    expect(screen.getByText("กรุณากรอกยอดยกมา")).toBeTruthy();
     expect(mocks.saveOpeningDraftAction).toHaveBeenCalledTimes(1);
 
-    await user.type(screen.getByLabelText("ทุนการศึกษา"), "12ab");
+    await user.type(screen.getByLabelText("ยอดยกมา (บาท)"), "12ab");
     await user.click(screen.getByRole("button", { name: "ถัดไป" }));
     expect(screen.getByText(/จำนวนเงินไม่ถูกต้อง/)).toBeTruthy();
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("ทุนการศึกษา")));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("ยอดยกมา (บาท)")));
     expect(mocks.saveOpeningDraftAction).toHaveBeenCalledTimes(1);
   });
 
-  it("the summary lists each line and the total, and the confirm dialog states the account and total", async () => {
+  it("the summary shows the amount, and the confirm dialog states the account and total", async () => {
     const user = userEvent.setup();
-    render(<OpeningWizard accounts={ACCOUNTS} purposes={PURPOSES} />);
+    render(<OpeningWizard accounts={ACCOUNTS} />);
     await toStep2(user);
-    await user.type(screen.getByLabelText("เงินทั่วไป"), "1000");
-    await user.type(screen.getByLabelText("ทุนการศึกษา"), "2,500.50");
+    await user.type(screen.getByLabelText("ยอดยกมา (บาท)"), "2,500.50");
     await user.click(screen.getByRole("button", { name: "ถัดไป" }));
     await screen.findByText("ขั้นที่ 3 จาก 3");
 
     expect(mocks.saveOpeningDraftAction).toHaveBeenLastCalledWith({
       id: DRAFT_ID,
-      lines: [
-        { purposeId: null, amount: "1000.00" },
-        { purposeId: "p1", amount: "2500.50" },
-      ],
+      lines: [{ amount: "2500.50" }],
     });
     expect(screen.getByRole("heading", { name: "ตรวจสอบก่อนยืนยัน" })).toBeTruthy();
     expect(screen.getByText("ออมทรัพย์ A")).toBeTruthy();
-    expect(screen.getByText("1,000.00 บาท")).toBeTruthy();
     expect(screen.getByText("2,500.50 บาท")).toBeTruthy();
-    expect(screen.getByText("3,500.50 บาท")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "ส่งตรวจสอบ" }));
     const dialog = screen.getByRole("alertdialog");
     expect(dialog.textContent).toContain("ออมทรัพย์ A");
-    expect(dialog.textContent).toContain("3,500.50 บาท");
+    expect(dialog.textContent).toContain("2,500.50 บาท");
     expect(mocks.actOnOpeningAction).not.toHaveBeenCalled();
 
     await user.click(within(dialog).getByRole("button", { name: "ยืนยันส่งตรวจสอบ" }));
@@ -154,15 +142,14 @@ describe("OpeningWizard", () => {
     render(
       <OpeningWizard
         accounts={ACCOUNTS}
-        purposes={PURPOSES}
-        draft={{ id: DRAFT_ID, financialAccountId: "a2", asOf: "2026-01-31", lines: [{ purposeId: "p2", amount: "750.00" }] }}
+        draft={{ id: DRAFT_ID, financialAccountId: "a2", asOf: "2026-01-31", lines: [{ amount: "750.00" }] }}
       />,
     );
     expect((screen.getByLabelText("บัญชีเงิน") as HTMLSelectElement).disabled).toBe(true);
     await user.click(screen.getByRole("button", { name: "ถัดไป" }));
     await screen.findByText("ขั้นที่ 2 จาก 3");
     expect(mocks.createOpeningDraftAction).not.toHaveBeenCalled();
-    expect((screen.getByLabelText("ค่าอาหาร") as HTMLInputElement).value).toBe("750.00");
+    expect((screen.getByLabelText("ยอดยกมา (บาท)") as HTMLInputElement).value).toBe("750.00");
   });
 });
 
@@ -179,11 +166,11 @@ describe("openingActionSpecs", () => {
     expect(names(checker, "draft")).toEqual([]);
     expect(names(checker, "pending_review")).toEqual(["review", "sendBack", "reject"]);
     expect(names(maker, "pending_review")).toEqual([]);
-    expect(names(approver, "pending_approval")).toEqual(["approve", "sendBack", "reject"]);
+    expect(names(approver, "pending_approval")).toEqual([]);
     expect(names(checker, "pending_approval")).toEqual([]);
     expect(names(poster, "approved")).toContain("post");
     expect(names(maker, "approved")).toEqual(["post"]);
-    expect(names(checker, "approved")).toEqual([]);
+    expect(names(checker, "approved")).toEqual(["reject"]);
     expect(names(maker, "posted")).toEqual(["reverse"]);
     expect(names(checker, "posted")).toEqual([]);
     expect(names(maker, "rejected")).toEqual([]);

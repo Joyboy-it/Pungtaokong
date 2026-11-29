@@ -33,7 +33,6 @@ import { disconnect } from "../helpers/db";
 import {
   actor,
   approvedExpense,
-  approver,
   cashPayment,
   checker,
   daysAgo,
@@ -92,6 +91,21 @@ describe("expense detail page: buttons by role and status", () => {
     expect(buttons()).toEqual(["ยกเลิกร่าง"]);
   });
 
+  it("shows quantity times unit price under a line that has more than one unit, and nothing extra for a single unit", async () => {
+    const me = maker();
+    await renderDetail(me, (tx, w) =>
+      draftExpense(tx, me, w, {
+        payee,
+        lines: [
+          { categoryId: w.categoryId, description: "ทราย", quantity: "2.5", unitPrice: "120.00", amount: "300.00" },
+          { categoryId: w.secondCategoryId, description: "ค่าแรง", amount: "80.00" },
+        ],
+      }),
+    );
+    expect(screen.getByText("2.5 × 120.00 บาท")).toBeTruthy();
+    expect(screen.getAllByText(/×/)).toHaveLength(1);
+  });
+
   it("lets a checker review, send back or reject a pending-review expense, but not its maker", async () => {
     const owner = maker();
     const seed = async (tx: Tx, w: World) => {
@@ -107,7 +121,7 @@ describe("expense detail page: buttons by role and status", () => {
     expect(buttons()).toEqual([]);
   });
 
-  it("lets an approver approve, send back or reject a pending-approval expense, but not the maker", async () => {
+  it("lets another checker reject a ready-to-pay expense, but not the maker", async () => {
     const owner = maker();
     const seed = async (tx: Tx, w: World) => {
       const id = await draftExpense(tx, owner, w, { payee });
@@ -115,17 +129,17 @@ describe("expense detail page: buttons by role and status", () => {
       await expenses.act(tx, checker(), id, "review");
       return id;
     };
-    await renderDetail(approver(), seed);
-    expect(buttons()).toEqual(["อนุมัติ", "ส่งกลับให้แก้ไข", "ไม่อนุมัติ"]);
+    await renderDetail(checker(), seed);
+    expect(buttons()).toEqual(["ไม่อนุมัติ"]);
     cleanup();
 
     await renderDetail(owner, seed);
     expect(buttons()).toEqual([]);
   });
 
-  it("hides approve and reject from the person who reviewed it, even when they hold both roles", async () => {
+  it("hides reject from the person who reviewed it", async () => {
     const owner = maker();
-    const both = actor(["checker", "approver"], 3);
+    const both = actor(["checker"], 3);
     const seed = async (tx: Tx, w: World) => {
       const id = await draftExpense(tx, owner, w, { payee });
       await expenses.act(tx, owner, id, "submit");
@@ -136,8 +150,8 @@ describe("expense detail page: buttons by role and status", () => {
     expect(buttons()).toEqual([]);
     cleanup();
 
-    await renderDetail(approver(), seed);
-    expect(buttons()).toEqual(["อนุมัติ", "ส่งกลับให้แก้ไข", "ไม่อนุมัติ"]);
+    await renderDetail(checker(), seed);
+    expect(buttons()).toEqual(["ไม่อนุมัติ"]);
   });
 
   it("puts a labelled back button at the top that returns to the list", async () => {
@@ -265,10 +279,10 @@ describe("expense detail page: confirm dialog", () => {
   };
 
   it("restates the action, payee and amount, and an outside tap does not close it", async () => {
-    await renderDetail(approver(), pendingApproval);
-    await userEvent.click(screen.getByRole("button", { name: "อนุมัติ" }));
+    await renderDetail(checker(), pendingApproval);
+    await userEvent.click(screen.getByRole("button", { name: "ไม่อนุมัติ" }));
     const dialog = screen.getByRole("alertdialog");
-    expect(dialog.textContent).toContain("อนุมัติรายจ่าย");
+    expect(dialog.textContent).toContain("ไม่อนุมัติรายจ่าย");
     expect(dialog.textContent).toContain(payee);
     expect(dialog.textContent).toContain("12,500.00");
 
@@ -277,7 +291,12 @@ describe("expense detail page: confirm dialog", () => {
   });
 
   it("will not send back without a reason", async () => {
-    await renderDetail(approver(), pendingApproval);
+    const owner = maker();
+    await renderDetail(checker(), async (tx, w) => {
+      const id = await draftExpense(tx, owner, w, { payee, amount: "12500.00" });
+      await expenses.act(tx, owner, id, "submit");
+      return id;
+    });
     await userEvent.click(screen.getByRole("button", { name: "ส่งกลับให้แก้ไข" }));
     const confirm = screen.getByRole("button", { name: "ยืนยันส่งกลับแก้ไข" }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);

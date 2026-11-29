@@ -1,7 +1,7 @@
 import { can } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
 
-export type Path = "A" | "B";
+export type Path = "A" | "B" | "C";
 
 export type Status =
   | "draft"
@@ -33,7 +33,7 @@ export type DecideInput = {
   makerId: string;
   /** ขั้นตอนที่เกิดขึ้นแล้วในรอบปัจจุบัน */
   roundSteps: { action: Action; actorId: string }[];
-  /** เงื่อนไขอนุมัติที่บันทึกไว้ตอนเปิดรายการ (เส้นทาง B) */
+  /** เงื่อนไขอนุมัติที่บันทึกไว้ตอนส่งตรวจ (เส้นทาง B เท่านั้น) */
   requirement: Requirement | null;
   reason?: string;
 };
@@ -60,6 +60,15 @@ function checkApprover(input: DecideInput): ApprovalErrorCode | null {
   return null;
 }
 
+/** ผู้ตรวจคนที่ไม่ได้ตรวจรอบนี้ (เส้นทาง C ก่อนจ่าย) */
+function checkAnotherReviewer(input: DecideInput): ApprovalErrorCode | null {
+  const problem = checkReviewer(input);
+  if (problem) return problem;
+  const reviewer = input.roundSteps.find((s) => s.action === "review");
+  if (reviewer && reviewer.actorId === input.actor.id) return "SAME_AS_REVIEWER";
+  return null;
+}
+
 const hasReason = (reason?: string) => typeof reason === "string" && reason.trim().length > 0;
 
 /**
@@ -80,7 +89,8 @@ export function decide(input: DecideInput): DecideResult {
       if (status !== "pending_review") return fail("ILLEGAL_TRANSITION");
       const problem = checkReviewer(input);
       if (problem) return fail(problem);
-      return ok(path === "A" ? "posted" : "pending_approval");
+      if (path === "A") return ok("posted");
+      return ok("approved");
     }
 
     case "approve": {
@@ -94,18 +104,22 @@ export function decide(input: DecideInput): DecideResult {
     }
 
     case "post": {
-      if (status !== "approved" || path !== "B") return fail("ILLEGAL_TRANSITION");
+      if (status !== "approved" || (path !== "B" && path !== "C")) return fail("ILLEGAL_TRANSITION");
       if (!can(actor, "record.post")) return fail("NOT_PERMITTED");
       return ok("posted");
     }
 
     case "sendBack":
     case "reject": {
+      if (action === "sendBack" && status === "pending_review" && actor.id === input.makerId && can(actor, "record.create")) {
+        if (!hasReason(input.reason)) return fail("REASON_REQUIRED");
+        return ok("draft");
+      }
       let problem: ApprovalErrorCode | null;
       if (status === "pending_review") problem = checkReviewer(input);
       else if (status === "pending_approval" && path === "B") problem = checkApprover(input);
       // รายการที่อนุมัติแล้วแต่ยังไม่จ่าย ปฏิเสธได้อย่างเดียว (ไม่ส่งกลับ) เช่น ผู้ขายยกเลิกการขาย
-      else if (status === "approved" && path === "B" && action === "reject") problem = checkApprover(input);
+      else if (status === "approved" && (path === "B" || path === "C") && action === "reject") problem = checkAnotherReviewer(input);
       else return fail("ILLEGAL_TRANSITION");
       if (problem) return fail(problem);
       if (!hasReason(input.reason)) return fail("REASON_REQUIRED");

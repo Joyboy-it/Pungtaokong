@@ -39,9 +39,16 @@ export type EventSummary = {
 };
 
 export type SaleKind = "sale" | "opening";
+export type Settlement = "cash" | "installment";
 export type SaleAction = "submit" | "review" | "approve" | "sendBack" | "reject" | "post";
-export type SaleItemInput = { description: string; price: string };
-export type SaleDraftPatch = { items?: SaleItemInput[]; dueOn?: string; note?: string };
+export type SaleItemInput = { productId: string; price: string; quantity: number; note?: string };
+export type SaleDraftPatch = {
+  items?: SaleItemInput[];
+  dueOn?: string;
+  note?: string;
+  settlement?: Settlement;
+  cashAccountId?: string | null;
+};
 export type OpeningSaleInput = { bidderId: string; amount: string; asOf: string; dueOn: string; note?: string };
 
 export type SaleRow = {
@@ -57,6 +64,8 @@ export type SaleRow = {
   bidderName: string;
   dueOn: string;
   total: string;
+  settlement: Settlement | null;
+  seasonKey: string | null;
   status: Status;
   round: number;
   createdAt: Date;
@@ -68,7 +77,23 @@ export type SaleDetail = SaleRow & {
   /** วันที่ลงสมุดรายวัน: วันประมูล (ยอดขายปกติ) หรือวันยกมา */
   occurredOn: string | null;
   note: string | null;
-  items: { id: string; description: string; price: string }[];
+  settlement: Settlement | null;
+  cashAccountId: string | null;
+  cashPaymentId: string | null;
+  seasonKey: string | null;
+  seasonLabel: string | null;
+  items: {
+    id: string;
+    productId: string | null;
+    description: string;
+    location: string | null;
+    unit: string | null;
+    note: string | null;
+    quantity: number;
+    price: string;
+    cost: string;
+    lineTotal: string;
+  }[];
   history: { round: number; action: string; actorId: string; actorName: string; reason: string | null; at: Date }[];
   journalEntryId: string | null;
   paid: string;
@@ -189,6 +214,8 @@ export type ChequeRow = {
   paymentDocNumber: string | null;
   saleId: string;
   bidderName: string;
+  /** หน้ารายการต้นทางของเช็ค (รับชำระประมูลหรือบริจาค) */
+  sourceHref: string;
 };
 
 export type ClearingAction = "submit" | "review" | "sendBack" | "reject";
@@ -212,6 +239,31 @@ export type ClearingDetail = {
   history: { round: number; action: string; actorId: string; actorName: string; reason: string | null; at: Date }[];
   reversed: boolean;
   reversal: { id: string; status: Status; reason: string; docNumber: string | null } | null;
+};
+
+export type ProductStatus = "active" | "inactive";
+export type ProductInput = {
+  code: string;
+  name: string;
+  location?: string;
+  salePrice: string;
+  cost?: string;
+  stockQty?: number;
+  unit?: string;
+  status?: ProductStatus;
+  note?: string;
+};
+export type ProductRow = {
+  id: string;
+  code: string;
+  name: string;
+  location: string | null;
+  salePrice: string;
+  cost: string;
+  stockQty: number;
+  unit: string;
+  status: ProductStatus;
+  note: string | null;
 };
 
 export type BidderKind = "person" | "company";

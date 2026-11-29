@@ -51,7 +51,7 @@ describe("user administration actions without a session", () => {
   it("each returns ok false and never opens a transaction", async () => {
     state.requireActor.mockRejectedValue(new IdentityError("UNAUTHENTICATED", "Sign-in required"));
     const results = [
-      await createUserAction({ name: "x", email: "a@b.co", password: GOOD_PASSWORD }),
+      await createUserAction({ name: "x", username: "userx", email: "a@b.co", password: GOOD_PASSWORD }),
       await assignRolesAction({ userId: randomUUID(), roles: [{ role: "maker" }], reason: "x" }),
       await resetPasswordAction({ userId: randomUUID(), newPassword: GOOD_PASSWORD, reason: "x" }),
     ];
@@ -71,7 +71,7 @@ describe("user administration actions with the wrong role", () => {
 
   it("a maker cannot create users or reset passwords either", async () => {
     state.requireActor.mockResolvedValue({ id: randomUUID(), roles: ["maker"] });
-    expect(await createUserAction({ name: "x", email: "a@b.co", password: GOOD_PASSWORD })).toMatchObject({ ok: false });
+    expect(await createUserAction({ name: "x", username: "userx", email: "a@b.co", password: GOOD_PASSWORD })).toMatchObject({ ok: false });
     expect(await resetPasswordAction({ userId: randomUUID(), newPassword: GOOD_PASSWORD, reason: "x" })).toMatchObject({
       ok: false,
     });
@@ -119,11 +119,11 @@ describe("against the database", () => {
     await withRollback(async (tx) => {
       state.withTransaction.mockImplementation(async (fn: (tx: Tx) => unknown) => fn(tx));
       const email = `${randomUUID()}@actions-test.invalid`;
-      const first = await createUserAction({ name: "คนแรก", email, password: GOOD_PASSWORD });
+      const first = await createUserAction({ name: "คนแรก", username: "firstuser", email, password: GOOD_PASSWORD });
       expect(first.ok).toBe(true);
       expect(first.ok && first.userId).toBeTruthy();
 
-      const second = await createUserAction({ name: "คนที่สอง", email, password: GOOD_PASSWORD });
+      const second = await createUserAction({ name: "คนที่สอง", username: "seconduser", email, password: GOOD_PASSWORD });
       expect(second).toEqual({ ok: false, message: "อีเมลนี้ถูกใช้แล้ว กรุณาใช้อีเมลอื่น" });
     });
   });
@@ -135,13 +135,14 @@ describe("against the database", () => {
       state.withTransaction.mockImplementation(async (fn: (tx: Tx) => unknown) => fn(tx));
       const result = await createUserAction({
         name: "x",
+        username: "secretuser",
         email: `${randomUUID()}@actions-test.invalid`,
         password: GOOD_PASSWORD,
       });
       expect(JSON.stringify(result)).not.toContain(GOOD_PASSWORD);
     });
     state.withTransaction.mockRejectedValueOnce(new Error(`boom ${GOOD_PASSWORD}`));
-    const failed = await createUserAction({ name: "x", email: "a@b.co", password: GOOD_PASSWORD });
+    const failed = await createUserAction({ name: "x", username: "secretuser", email: "a@b.co", password: GOOD_PASSWORD });
     expect(failed.ok).toBe(false);
     expect(JSON.stringify(failed)).not.toContain(GOOD_PASSWORD);
     expect(JSON.stringify(logged.mock.calls)).not.toContain(GOOD_PASSWORD);

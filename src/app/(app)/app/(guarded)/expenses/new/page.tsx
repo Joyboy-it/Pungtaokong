@@ -17,11 +17,6 @@ export default async function NewExpensePage() {
       </>
     );
   }
-  const options = await withTransaction((tx) => loadWizardOptions(tx, actor));
-  return (
-    <>
-      <BackLink href="/app/expenses" />
-      <ExpenseWizard categories={options.categories} purposes={options.purposes} />
-    </>
-  );
+  const options = await withTransaction((tx) => loadWizardOptions(tx));
+  return <ExpenseWizard categories={options.categories} />;
 }

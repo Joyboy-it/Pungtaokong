@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { list as listAudit } from "@/modules/audit";
 import { expenses } from "@/modules/expenses";
-import { treasury } from "@/modules/treasury";
 import { settings } from "@/modules/settings";
 import { disconnect, withRollback } from "../helpers/db";
 import { FINANCE } from "../helpers/treasury";
@@ -41,10 +40,9 @@ describe("expense drafts", () => {
       const { id } = await expenses.createDraft(tx, owner, {
         payee: "  ร้านก  ",
         expenseDate: today(),
-        purposeId: w.purposeId,
         lines: [{ categoryId: w.categoryId, description: "ค่าทราย", amount: "250.00" }],
       });
-      expect(await expenses.get(tx, owner, id)).toMatchObject({ payee: "ร้านก", purposeId: w.purposeId, total: "250.00" });
+      expect(await expenses.get(tx, owner, id)).toMatchObject({ payee: "ร้านก", total: "250.00" });
     });
   });
 
@@ -103,19 +101,6 @@ describe("expense drafts", () => {
     });
   });
 
-  it("an inactive or unknown purpose is PURPOSE_INVALID", async () => {
-    await withRollback(async (tx) => {
-      await world(tx);
-      const owner = maker();
-      const { id } = await expenses.createDraft(tx, owner);
-      const emptyPurpose = (await treasury.createPurpose(tx, FINANCE, { name: `ว่าง ${randomUUID().slice(0, 6)}` })).id;
-      await treasury.deactivatePurpose(tx, FINANCE, emptyPurpose, "เลิก");
-      await expectCode(expenses.saveDraft(tx, owner, id, { purposeId: emptyPurpose }), "PURPOSE_INVALID");
-      await expectCode(expenses.saveDraft(tx, owner, id, { purposeId: randomUUID() }), "PURPOSE_INVALID");
-      await expenses.saveDraft(tx, owner, id, { purposeId: null });
-    });
-  });
-
   it('amounts reject "1e3", "-5", "0.00", "12.345" and non-strings', async () => {
     await withRollback(async (tx) => {
       const w = await world(tx);
@@ -162,6 +147,117 @@ describe("expense drafts", () => {
       await expectCode(expenses.saveDraft(tx, owner, id, { expenseDate: "yesterday" }), "DATE_INVALID");
       await expenses.saveDraft(tx, owner, id, { expenseDate: today() });
       await expenses.saveDraft(tx, owner, id, { expenseDate: daysAgo(3) });
+    });
+  });
+
+  describe("quantity and unit price", () => {
+    const line = (categoryId: string, extra: { amount: string; quantity?: string; unitPrice?: string }) => ({
+      categoryId,
+      description: "x",
+      ...extra,
+    });
+
+    it("stores quantity and unit price and totals the derived amount", async () => {
+      await withRollback(async (tx) => {
+        const w = await world(tx);
+        const owner = maker();
+        const { id } = await expenses.createDraft(tx, owner, {
+          lines: [line(w.categoryId, { quantity: "2.5", unitPrice: "120.00", amount: "300.00" })],
+        });
+        const detail = await expenses.get(tx, owner, id);
+        expect(detail.lines[0]).toMatchObject({ quantity: "2.5", unitPrice: "120.00", amount: "300.00" });
+        expect(detail.total).toBe("300.00");
+      });
+    });
+
+    it("a line without quantity and unit price is quantity 1 at the amount", async () => {
+      await withRollback(async (tx) => {
+        const w = await world(tx);
+        const owner = maker();
+        const { id } = await expenses.createDraft(tx, owner, { lines: [line(w.categoryId, { amount: "250.50" })] });
+        expect((await expenses.get(tx, owner, id)).lines[0]).toMatchObject({ quantity: "1", unitPrice: "250.50", amount: "250.50" });
+      });
+    });
+
+    it("rejects an amount that is not quantity times unit price, or only one of the two", async () => {
+      await withRollback(async (tx) => {
+        const w = await world(tx);
+        const owner = maker();
+        const { id } = await expenses.createDraft(tx, owner);
+        for (const extra of [
+          { quantity: "2", unitPrice: "10.00", amount: "25.00" },
+          { quantity: "2", amount: "20.00" },
+          { unitPrice: "10.00", amount: "10.00" },
+          { quantity: "0", unitPrice: "10.00", amount: "0.00" },
+          { quantity: "1.0001", unitPrice: "10.00", amount: "10.00" },
+          { quantity: "1", unitPrice: "0.00", amount: "0.00" },
+        ]) {
+          await expectCode(expenses.saveDraft(tx, owner, id, { lines: [line(w.categoryId, extra)] }), "AMOUNT_INVALID");
+        }
+      });
+    });
+
+    it("rejects a line whose amount rounds to zero", async () => {
+      await withRollback(async (tx) => {
+        const w = await world(tx);
+        const owner = maker();
+        const { id } = await expenses.createDraft(tx, owner);
+        await expectCode(
+          expenses.saveDraft(tx, owner, id, { lines: [line(w.categoryId, { quantity: "0.001", unitPrice: "0.01", amount: "0.00" })] }),
+          "AMOUNT_INVALID",
+        );
+      });
+    });
+
+    it("rounds half up to two decimals", async () => {
+      await withRollback(async (tx) => {
+        const w = await world(tx);
+        const owner = maker();
+        const { id } = await expenses.createDraft(tx, owner, {
+          lines: [
+            line(w.categoryId, { quantity: "0.5", unitPrice: "0.03", amount: "0.02" }),
+            line(w.categoryId, { quantity: "1.005", unitPrice: "1.00", amount: "1.01" }),
+          ],
+        });
+        expect((await expenses.get(tx, owner, id)).total).toBe("1.03");
+      });
+    });
+
+    it("audits quantity and unit price", async () => {
+      await withRollback(async (tx) => {
+        const w = await world(tx);
+        const owner = maker();
+        const { id } = await expenses.createDraft(tx, owner);
+        await expenses.saveDraft(tx, owner, id, { lines: [line(w.categoryId, { quantity: "3", unitPrice: "10.00", amount: "30.00" })] });
+        const audit = await listAudit(tx, { entityType: "expense", entityId: id });
+        expect(audit[audit.length - 1]).toMatchObject({
+          after: { lines: [{ quantity: "3", unitPrice: "10.00", amount: "30.00" }] },
+        });
+      });
+    });
+
+    it("a legacy row without unit price reads as quantity 1 at its amount", async () => {
+      await withRollback(async (tx) => {
+        const w = await world(tx);
+        const owner = maker();
+        const { id } = await expenses.createDraft(tx, owner);
+        await tx.$executeRaw`INSERT INTO expense_lines (id, expense_id, category_id, description, amount, position)
+          VALUES (${randomUUID()}::uuid, ${id}::uuid, ${w.categoryId}::uuid, 'เก่า', 80.00, 0)`;
+        expect((await expenses.get(tx, owner, id)).lines[0]).toMatchObject({ quantity: "1", unitPrice: "80.00", amount: "80.00" });
+        await expenses.saveDraft(tx, owner, id, { payee: "ร้านเก่า" });
+      });
+    });
+
+    it("the database refuses an amount that is not quantity times unit price", async () => {
+      await withRollback(async (tx) => {
+        const w = await world(tx);
+        const owner = maker();
+        const { id } = await expenses.createDraft(tx, owner);
+        await expect(
+          tx.$executeRaw`INSERT INTO expense_lines (id, expense_id, category_id, description, quantity, unit_price, amount, position)
+            VALUES (${randomUUID()}::uuid, ${id}::uuid, ${w.categoryId}::uuid, 'ผิด', 2, 10.00, 25.00, 0)`,
+        ).rejects.toThrow(/expense_lines_unit_check/);
+      });
     });
   });
 

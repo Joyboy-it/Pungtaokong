@@ -102,27 +102,25 @@ describe("work queue page", () => {
     cleanup();
 
     await renderQueue(approver(), seed);
+    expect(screen.getByRole("alert").textContent).toContain("ไม่มีสิทธิ์");
     expect(screen.queryByRole("heading", { name: /^รอตรวจสอบ/ })).toBeNull();
-    expect(screen.getByRole("heading", { name: /^รออนุมัติ/ })).toBeTruthy();
-    expect(screen.getByText(waitingApproval)).toBeTruthy();
-    expect(screen.queryByText(waitingReview)).toBeNull();
+    expect(screen.queryByRole("heading", { name: /^รออนุมัติ/ })).toBeNull();
   });
 
-  it("does not offer an approver the records they reviewed themselves", async () => {
-    const both = actor(["checker", "approver"], 3);
-    const reviewedByMe = tag();
-    const reviewedByOther = tag();
-    await renderQueue(both, async (tx, w) => {
+  it("drops a record from the review queue once this checker has reviewed it", async () => {
+    const reviewer = checker();
+    const stillWaiting = tag();
+    const reviewed = tag();
+    await renderQueue(reviewer, async (tx, w) => {
       const owner = maker();
-      const mine = await draftExpense(tx, owner, w, { payee: reviewedByMe });
-      await expenses.act(tx, owner, mine, "submit");
-      await expenses.act(tx, both, mine, "review");
-      const theirs = await draftExpense(tx, owner, w, { payee: reviewedByOther });
-      await expenses.act(tx, owner, theirs, "submit");
-      await expenses.act(tx, checker(), theirs, "review");
+      const done = await draftExpense(tx, owner, w, { payee: reviewed });
+      await expenses.act(tx, owner, done, "submit");
+      await expenses.act(tx, reviewer, done, "review");
+      const open = await draftExpense(tx, owner, w, { payee: stillWaiting });
+      await expenses.act(tx, owner, open, "submit");
     });
-    expect(screen.getByText(reviewedByOther)).toBeTruthy();
-    expect(screen.queryByText(reviewedByMe)).toBeNull();
+    expect(screen.getByText(stillWaiting)).toBeTruthy();
+    expect(screen.queryByText(reviewed)).toBeNull();
   });
 
   it("hides the viewer's own records (separation of duties) and drafts", async () => {
@@ -162,7 +160,7 @@ describe("work queue page", () => {
 
       const created = await treasury.openingBalances.createDraft(tx, owner, { financialAccountId: await newCashAccount(tx) });
       openingId = created.id;
-      await treasury.openingBalances.saveDraft(tx, owner, openingId, { asOf: "2026-11-01", lines: [{ purposeId: null, amount: "700.00" }] });
+      await treasury.openingBalances.saveDraft(tx, owner, openingId, { asOf: "2026-11-01", lines: [{ amount: "700.00" }] });
       await treasury.openingBalances.act(tx, owner, openingId, "submit");
     });
 

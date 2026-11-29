@@ -3,7 +3,7 @@ import { verifyPassword } from "better-auth/crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import type { Tx } from "@/lib/db";
 import { list as listAudit } from "@/modules/audit";
-import { bootstrapAdmin, createUser, listUsers, resetPassword } from "@/modules/identity";
+import { bootstrapAdmin, createUser, listUsers, resetPassword, setUsername } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
 import { disconnect, withRollback } from "../helpers/db";
 
@@ -36,6 +36,8 @@ describe("createUser", () => {
       expect(user.email).toBe(email.toLowerCase());
       expect(user.emailVerified).toBe(true);
       expect(user.name).toBe("สมชาย");
+      expect(user.username).toBeTruthy();
+      expect(user.username).not.toContain("@");
 
       const hash = await storedHash(tx, userId);
       expect(hash).not.toContain(PASSWORD);
@@ -85,6 +87,54 @@ describe("createUser", () => {
       const before = await tx.user.count();
       await expectCode(createUser(tx, ADMIN, { name: "x", email: newEmail(), password: "short" }), "WEAK_PASSWORD");
       expect(await tx.user.count()).toBe(before);
+    });
+  });
+});
+
+describe("username", () => {
+  it("stores a chosen name in lowercase and rejects a duplicate or an unusable one", async () => {
+    await withRollback(async (tx) => {
+      const stem = randomUUID().replace(/-/g, "").slice(0, 10);
+      const { userId } = await createUser(tx, ADMIN, {
+        name: "สมชาย",
+        email: newEmail("named"),
+        password: PASSWORD,
+        username: `  U${stem}  `,
+      });
+      expect((await tx.user.findUniqueOrThrow({ where: { id: userId } })).username).toBe(`u${stem}`);
+
+      await expectCode(
+        createUser(tx, ADMIN, { name: "คนที่สอง", email: newEmail(), password: PASSWORD, username: `U${stem}` }),
+        "USERNAME_TAKEN",
+      );
+      await expectCode(
+        createUser(tx, ADMIN, { name: "คนที่สาม", email: newEmail(), password: PASSWORD, username: "สมชาย" }),
+        "INVALID_USERNAME",
+      );
+    });
+  });
+
+  it("setUsername audits the new name and does not touch the password", async () => {
+    await withRollback(async (tx) => {
+      const stem = randomUUID().replace(/-/g, "").slice(0, 10);
+      const { userId } = await createUser(tx, ADMIN, { name: "สมหญิง", email: newEmail(), password: PASSWORD, username: `a${stem}` });
+      const before = await storedHash(tx, userId);
+      await setUsername(tx, ADMIN, userId, `b${stem}`, "เปลี่ยนเป็นชื่อที่พิมพ์สั้นลง");
+
+      expect((await tx.user.findUniqueOrThrow({ where: { id: userId } })).username).toBe(`b${stem}`);
+      expect(await storedHash(tx, userId)).toBe(before);
+      const rows = await listAudit(tx, { entityType: "user", entityId: userId });
+      const change = rows.find((row) => row.action === "set_username");
+      expect(change).toMatchObject({
+        actorId: ADMIN.id,
+        reason: "เปลี่ยนเป็นชื่อที่พิมพ์สั้นลง",
+        before: { username: `a${stem}` },
+        after: { username: `b${stem}` },
+      });
+      expect(JSON.stringify(change)).not.toContain(PASSWORD);
+
+      await expectCode(setUsername(tx, MAKER, userId, "othername", "ไม่มีสิทธิ์"), "FORBIDDEN");
+      await expectCode(setUsername(tx, ADMIN, userId, "another", "   "), "REASON_REQUIRED");
     });
   });
 });

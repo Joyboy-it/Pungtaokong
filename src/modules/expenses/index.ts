@@ -17,6 +17,7 @@ export const expenses = {
   requestReversal,
 };
 
+export { PAGE_SIZE } from "./internal/types";
 export { ExpenseError } from "./internal/errors";
 export type { ExpenseErrorCode } from "./internal/errors";
 export type {

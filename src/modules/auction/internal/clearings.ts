@@ -5,6 +5,7 @@ import { record } from "@/modules/audit";
 import { displayNames } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
 import { ledger } from "@/modules/ledger";
+import { nameOnRecord } from "@/modules/parties";
 import { reversals } from "@/modules/reversals";
 import { treasury } from "@/modules/treasury";
 import { assertMaker, canSeeAuction } from "./access";
@@ -13,6 +14,8 @@ import { parsePastOrToday, toDate, toDay } from "./days";
 import { AuctionError } from "./errors";
 import { CLEARING, PAYMENT, UNKNOWN_NAME } from "./types";
 import type { ChequeRow, ClearingAction, ClearingDetail } from "./types";
+
+const DONATION = "donation";
 
 type DbClearing = NonNullable<Awaited<ReturnType<typeof loadClearing>>>;
 
@@ -43,11 +46,22 @@ async function checkAccount(tx: Tx, accountId: string, clearedOn: string) {
   return account;
 }
 
-/** รับชำระของเช็คต้องยังใช้งานอยู่: ไม่ถูกกลับรายการ และไม่มีคำขอกลับรายการค้างอยู่ */
-async function assertPaymentActive(tx: Tx, paymentId: string): Promise<void> {
-  const state = await reversalState(tx, PAYMENT, paymentId);
-  if (state === "reversed") throw new AuctionError("INVALID", "The payment of this cheque has been reversed");
-  if (state === "pending") throw new AuctionError("REVERSAL_PENDING", "A reversal of the payment is awaiting approval");
+/** รับชำระหรือบริจาคที่เป็นต้นทางของเช็คต้องยังใช้งานอยู่ */
+async function assertSourceActive(tx: Tx, sourceType: string, sourceId: string): Promise<void> {
+  const state = await reversalState(tx, sourceType, sourceId);
+  if (state === "reversed") throw new AuctionError("INVALID", "The source of this cheque has been reversed");
+  if (state === "pending") throw new AuctionError("REVERSAL_PENDING", "A reversal of the source is awaiting approval");
+}
+
+async function receivedOnOf(tx: Tx, sourceType: string, sourceId: string): Promise<string> {
+  if (sourceType === DONATION) {
+    const donation = await tx.donation.findUnique({ where: { id: sourceId }, select: { receivedOn: true } });
+    if (!donation?.receivedOn) throw new AuctionError("NOT_FOUND", `Donation ${sourceId} not found`);
+    return toDay(donation.receivedOn) as string;
+  }
+  const payment = await tx.auctionPayment.findUnique({ where: { id: sourceId }, select: { paidOn: true } });
+  if (!payment?.paidOn) throw new AuctionError("NOT_FOUND", `Payment ${sourceId} not found`);
+  return toDay(payment.paidOn) as string;
 }
 
 export async function listPending(tx: Tx, actor: Actor): Promise<ChequeRow[]> {
@@ -55,14 +69,23 @@ export async function listPending(tx: Tx, actor: Actor): Promise<ChequeRow[]> {
   const cheques = await tx.cheque.findMany({ orderBy: [{ chequeDate: "asc" }, { createdAt: "asc" }] });
   if (cheques.length === 0) return [];
 
-  const paymentIds = cheques.map((c) => c.sourceId);
-  const [payments, paymentReversals, clearings] = await Promise.all([
+  const paymentIds = cheques.filter((c) => c.sourceType === PAYMENT).map((c) => c.sourceId);
+  const donationIds = cheques.filter((c) => c.sourceType === DONATION).map((c) => c.sourceId);
+  const [payments, donations, paymentReversals, donationReversals, clearings] = await Promise.all([
     tx.auctionPayment.findMany({
       where: { id: { in: paymentIds } },
-      select: { id: true, docNumber: true, saleId: true, sale: { select: { bidder: { select: { name: true } } } } },
+      select: { id: true, docNumber: true, saleId: true, sale: { select: { postedAt: true, partyName: true, party: { select: { name: true } } } } },
+    }),
+    tx.donation.findMany({
+      where: { id: { in: donationIds } },
+      select: { id: true, docNumber: true, postedAt: true, partyName: true, party: { select: { name: true } } },
     }),
     tx.reversal.findMany({
       where: { sourceType: PAYMENT, sourceId: { in: paymentIds }, postedAt: { not: null } },
+      select: { sourceId: true },
+    }),
+    tx.reversal.findMany({
+      where: { sourceType: DONATION, sourceId: { in: donationIds }, postedAt: { not: null } },
       select: { sourceId: true },
     }),
     tx.chequeClearing.findMany({
@@ -74,14 +97,34 @@ export async function listPending(tx: Tx, actor: Actor): Promise<ChequeRow[]> {
     where: { sourceType: CLEARING, sourceId: { in: clearings.map((c) => c.id) }, postedAt: { not: null } },
     select: { sourceId: true },
   });
-  const reversedPayments = new Set(paymentReversals.map((r) => r.sourceId));
+  const reversedPayments = new Set([...paymentReversals, ...donationReversals].map((r) => r.sourceId));
   const reversedClearings = new Set(clearingReversals.map((r) => r.sourceId));
   const cleared = new Set(clearings.filter((c) => !reversedClearings.has(c.id)).map((c) => c.chequeId));
   const paymentById = new Map(payments.map((p) => [p.id, p]));
+  const donationById = new Map(donations.map((d) => [d.id, d]));
 
   return cheques.flatMap((cheque) => {
+    if (cleared.has(cheque.id) || reversedPayments.has(cheque.sourceId)) return [];
+    if (cheque.sourceType === DONATION) {
+      const donation = donationById.get(cheque.sourceId);
+      if (!donation) return [];
+      return [
+        {
+          id: cheque.id,
+          chequeNo: cheque.chequeNo,
+          bank: cheque.bank,
+          chequeDate: toDay(cheque.chequeDate) as string,
+          amount: cheque.amount.toFixed(2),
+          paymentId: donation.id,
+          paymentDocNumber: donation.docNumber,
+          saleId: donation.id,
+          bidderName: nameOnRecord(donation.postedAt, donation.partyName, donation.party?.name ?? "ไม่ระบุชื่อ"),
+          sourceHref: `/app/auction/donations/${donation.id}`,
+        },
+      ];
+    }
     const payment = paymentById.get(cheque.sourceId);
-    if (!payment || reversedPayments.has(payment.id) || cleared.has(cheque.id)) return [];
+    if (!payment) return [];
     return [
       {
         id: cheque.id,
@@ -92,7 +135,8 @@ export async function listPending(tx: Tx, actor: Actor): Promise<ChequeRow[]> {
         paymentId: payment.id,
         paymentDocNumber: payment.docNumber,
         saleId: payment.saleId,
-        bidderName: payment.sale.bidder.name,
+        bidderName: nameOnRecord(payment.sale.postedAt, payment.sale.partyName, payment.sale.party.name),
+        sourceHref: `/app/auction/payments/${payment.id}`,
       },
     ];
   });
@@ -106,17 +150,17 @@ export async function createClearing(
   assertMaker(by, "record a cheque clearing");
   const cheque = await tx.cheque.findUnique({ where: { id: i.chequeId } });
   if (!cheque) throw new AuctionError("NOT_FOUND", `Cheque ${i.chequeId} not found`);
-  const payment = await tx.auctionPayment.findUniqueOrThrow({ where: { id: cheque.sourceId }, select: { paidOn: true } });
+  const receivedOn = await receivedOnOf(tx, cheque.sourceType, cheque.sourceId);
 
   const clearedOn = parsePastOrToday(i.clearedOn ?? "");
-  if (clearedOn < (toDay(payment.paidOn) as string)) {
+  if (clearedOn < receivedOn) {
     throw new AuctionError("DATE_ORDER", "The clearing date cannot be before the date the cheque was received");
   }
   await checkAccount(tx, i.financialAccountId, clearedOn);
   if ((await activeClearingOf(tx, cheque.id)) !== null) {
     throw new AuctionError("ALREADY_CLEARED", "This cheque has already been cleared");
   }
-  await assertPaymentActive(tx, cheque.sourceId);
+  await assertSourceActive(tx, cheque.sourceType, cheque.sourceId);
 
   const created = await tx.chequeClearing.create({
     data: { chequeId: cheque.id, financialAccountId: i.financialAccountId, clearedOn: toDate(clearedOn), makerId: by.id },
@@ -149,7 +193,7 @@ async function postClearing(tx: Tx, by: Actor, row: DbClearing, caseId: string):
   if ((await activeClearingOf(tx, row.chequeId)) !== null) {
     throw new AuctionError("ALREADY_CLEARED", "This cheque has already been cleared");
   }
-  await assertPaymentActive(tx, row.cheque.sourceId);
+  await assertSourceActive(tx, row.cheque.sourceType, row.cheque.sourceId);
   const clearedOn = toDay(row.clearedOn) as string;
   const account = await checkAccount(tx, row.financialAccountId, clearedOn);
 

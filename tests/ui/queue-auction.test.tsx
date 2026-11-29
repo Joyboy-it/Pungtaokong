@@ -90,7 +90,7 @@ describe("work queue page with auction records", () => {
     expect(paymentRow?.textContent).toContain("1,000.00");
   });
 
-  it("lists a reviewed write-off only for an approver, not for a checker, and never drafts", async () => {
+  it("does not keep a reviewed write-off in the checker's queue, and an approver has no queue", async () => {
     let writeOffId = "";
     let draftId = "";
     const seed = async (tx: import("@/lib/db").Tx, w: AuctionWorld) => {
@@ -102,16 +102,13 @@ describe("work queue page with auction records", () => {
     };
 
     await renderQueue(approver(), seed);
-    const list = section(/^รออนุมัติ/);
-    const row = linkTo(list, `/app/auction/write-offs/${writeOffId}`);
-    expect(row?.textContent).toContain("ตัดหนี้สูญ");
-    expect(row?.textContent).toContain("500.00");
-    expect(linkTo(list, `/app/auction/write-offs/${draftId}`)).toBeUndefined();
+    expect(screen.getByRole("alert").textContent).toContain("ไม่มีสิทธิ์");
     cleanup();
 
     await renderQueue(checker(), seed);
     expect(screen.queryByRole("heading", { name: /^รออนุมัติ/ })).toBeNull();
     expect(linkTo(section(/^รอตรวจสอบ/), `/app/auction/write-offs/${writeOffId}`)).toBeUndefined();
+    expect(linkTo(section(/^รอตรวจสอบ/), `/app/auction/write-offs/${draftId}`)).toBeUndefined();
   });
 
   it("shows a cancellation request of a posted payment with its auction page and the cancel prefix", async () => {

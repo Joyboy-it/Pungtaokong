@@ -5,12 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   signInEmail: vi.fn(),
+  signInUsername: vi.fn(),
   push: vi.fn(),
 }));
 
 vi.mock("@/lib/auth-client", () => ({
   authClient: {
-    signIn: { email: mocks.signInEmail },
+    signIn: { email: mocks.signInEmail, username: mocks.signInUsername },
   },
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push, refresh: vi.fn() }) }));
@@ -26,8 +27,8 @@ import { LoginForm } from "@/app/(public)/login/LoginForm";
 
 const never = () => new Promise<never>(() => {});
 
-async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>, email = "a@b.co", password = "secret-password") {
-  await user.type(screen.getByLabelText("อีเมล"), email);
+async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>, identifier = "a@b.co", password = "secret-password") {
+  await user.type(screen.getByLabelText("ชื่อผู้ใช้"), identifier);
   await user.type(screen.getByLabelText("รหัสผ่าน"), password);
   await user.click(screen.getByRole("button", { name: "เข้าสู่ระบบ" }));
 }
@@ -47,15 +48,15 @@ describe("LoginForm", () => {
     const wrongPassword = (await screen.findByRole("alert")).textContent;
 
     mocks.signInEmail.mockResolvedValueOnce({ data: null, error: { status: 400, message: "User not found" } });
-    await user.clear(screen.getByLabelText("อีเมล"));
-    await user.type(screen.getByLabelText("อีเมล"), "unknown@b.co");
+    await user.clear(screen.getByLabelText("ชื่อผู้ใช้"));
+    await user.type(screen.getByLabelText("ชื่อผู้ใช้"), "unknown@b.co");
     await user.click(screen.getByRole("button", { name: "เข้าสู่ระบบ" }));
     await waitFor(() => expect(mocks.signInEmail).toHaveBeenCalledTimes(2));
     const unknownEmail = (await screen.findByRole("alert")).textContent;
 
     expect(wrongPassword).toBeTruthy();
     expect(unknownEmail).toBe(wrongPassword);
-    expect(wrongPassword).toContain("อีเมลหรือรหัสผ่านไม่ถูกต้อง กรุณาลองอีกครั้ง");
+    expect(wrongPassword).toContain("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง กรุณาลองอีกครั้ง");
   });
 
   it("disables the button while submitting and ignores a second click", async () => {
@@ -74,7 +75,7 @@ describe("LoginForm", () => {
   it("has no fingerprint or face sign-in", () => {
     render(<LoginForm />);
     expect(screen.queryByRole("button", { name: /ลายนิ้วมือหรือใบหน้า/ })).toBeNull();
-    expect(screen.getByLabelText("อีเมล")).toBeTruthy();
+    expect(screen.getByLabelText("ชื่อผู้ใช้")).toBeTruthy();
     expect(screen.getByLabelText("รหัสผ่าน")).toBeTruthy();
   });
 
@@ -93,13 +94,22 @@ describe("LoginForm", () => {
   it("uses the right autocomplete hints and allows pasting", async () => {
     const user = userEvent.setup();
     render(<LoginForm />);
-    expect(screen.getByLabelText("อีเมล").getAttribute("autocomplete")).toBe("username");
+    expect(screen.getByLabelText("ชื่อผู้ใช้").getAttribute("autocomplete")).toBe("username");
     const password = screen.getByLabelText("รหัสผ่าน");
     expect(password.getAttribute("autocomplete")).toBe("current-password");
 
     await user.click(password);
     await user.paste("pasted-secret-123");
     expect((password as HTMLInputElement).value).toBe("pasted-secret-123");
+  });
+
+  it("signs in with a short username, and uses email only when the value contains @", async () => {
+    const user = userEvent.setup();
+    mocks.signInUsername.mockResolvedValueOnce({ data: { user: {} }, error: null });
+    render(<LoginForm />);
+    await fillAndSubmit(user, "SomChai");
+    await waitFor(() => expect(mocks.signInUsername).toHaveBeenCalledWith({ username: "SomChai", password: "secret-password" }));
+    expect(mocks.signInEmail).not.toHaveBeenCalled();
   });
 
   it("navigates to /app after a successful sign-in", async () => {

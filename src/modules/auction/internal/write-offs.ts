@@ -9,6 +9,7 @@ import { can, displayNames } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
 import { ledger } from "@/modules/ledger";
 import { numbering } from "@/modules/numbering";
+import { nameOnRecord } from "@/modules/parties";
 import { reversals } from "@/modules/reversals";
 import { assertMaker, clean, pageOf } from "./access";
 import { assertSaleOpen, figuresOf } from "./balance";
@@ -17,7 +18,7 @@ import { access as accessSale } from "./sales";
 import { PAGE_SIZE, SALE, UNKNOWN_NAME, WRITE_OFF } from "./types";
 import type { WriteOffAction, WriteOffDetail, WriteOffInput, WriteOffRow } from "./types";
 
-const include = { sale: { select: { docNumber: true, bidder: { select: { name: true } } } } };
+const include = { sale: { select: { docNumber: true, postedAt: true, partyName: true, party: { select: { name: true } } } } };
 
 async function loadWriteOff(tx: Tx, id: string) {
   return tx.auctionWriteOff.findUnique({ where: { id }, include });
@@ -76,7 +77,7 @@ export async function createDraft(tx: Tx, by: Actor, i: WriteOffInput): Promise<
   const { caseId } = await approval.open(tx, {
     recordType: WRITE_OFF,
     recordId: created.id,
-    path: "B",
+    path: "C",
     amount: toDb(amount),
     makerId: by.id,
   });
@@ -224,7 +225,7 @@ function toRow(row: DbWriteOff, state: CaseSummary, names: Map<string, string>):
     id: row.id,
     saleId: row.saleId,
     saleDocNumber: row.sale.docNumber,
-    bidderName: row.sale.bidder.name,
+    bidderName: nameOnRecord(row.sale.postedAt, row.sale.partyName, row.sale.party.name),
     amount: row.amount.toFixed(2),
     reason: row.reason,
     makerId: row.makerId,

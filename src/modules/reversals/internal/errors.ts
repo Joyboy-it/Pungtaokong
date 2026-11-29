@@ -4,8 +4,7 @@ export type ReversalErrorCode =
   | "ALREADY_REQUESTED"
   | "ALREADY_REVERSED"
   | "NOT_FOUND"
-  | "INVALID"
-  | "PURPOSE_NEGATIVE";
+  | "INVALID";
 
 export class ReversalError extends Error {
   constructor(

@@ -1,6 +1,6 @@
 import Decimal from "decimal.js";
 import type { Tx } from "@/lib/db";
-import { MoneyError, parseMoney, toDb } from "@/lib/money";
+import { MoneyError, formatQuantity, lineAmount, parseMoney, parseQuantity, toDb } from "@/lib/money";
 import { approval } from "@/modules/approval";
 import { record } from "@/modules/audit";
 import { can } from "@/modules/identity";
@@ -19,15 +19,36 @@ const clean = (value: string | null | undefined): string | null => {
 
 async function validLines(tx: Tx, lines: NonNullable<ExpenseDraftInput["lines"]>) {
   const parsed = lines.map((line) => {
+    if ((line.quantity === undefined) !== (line.unitPrice === undefined)) {
+      throw new ExpenseError("AMOUNT_INVALID", "Quantity and unit price must be given together");
+    }
     let amount: Decimal;
+    let quantity: Decimal;
+    let unitPrice: Decimal;
     try {
       amount = parseMoney(line.amount);
+      if (line.quantity === undefined || line.unitPrice === undefined) {
+        quantity = new Decimal(1);
+        unitPrice = amount;
+      } else {
+        quantity = parseQuantity(line.quantity);
+        unitPrice = parseMoney(line.unitPrice);
+        if (unitPrice.lte(0) || !lineAmount(quantity, unitPrice).eq(amount)) {
+          throw new ExpenseError("AMOUNT_INVALID", "Line amount must equal quantity times unit price");
+        }
+      }
     } catch (error) {
       if (error instanceof MoneyError) throw new ExpenseError("AMOUNT_INVALID", "Invalid amount on an expense line");
       throw error;
     }
     if (amount.lte(0)) throw new ExpenseError("AMOUNT_INVALID", "Each line must be greater than zero");
-    return { categoryId: line.categoryId, description: (line.description ?? "").trim(), amount: toDb(amount) };
+    return {
+      categoryId: line.categoryId,
+      description: (line.description ?? "").trim(),
+      quantity: quantity.toFixed(3),
+      unitPrice: toDb(unitPrice),
+      amount: toDb(amount),
+    };
   });
 
   const ids = [...new Set(parsed.map((l) => l.categoryId))];
@@ -44,13 +65,6 @@ async function validLines(tx: Tx, lines: NonNullable<ExpenseDraftInput["lines"]>
     }
   }
   return parsed;
-}
-
-async function validPurpose(tx: Tx, purposeId: string | null): Promise<string | null> {
-  if (purposeId === null) return null;
-  const purpose = await tx.purpose.findUnique({ where: { id: purposeId }, select: { active: true } });
-  if (!purpose?.active) throw new ExpenseError("PURPOSE_INVALID", "The purpose does not exist or is inactive");
-  return purposeId;
 }
 
 /** เขียนเฉพาะฟิลด์ที่ส่งมา คืนค่าก่อน/หลังของฟิลด์ที่แตะ (ไว้ลง audit) */
@@ -78,7 +92,6 @@ async function applyPatch(
     const day = parsePastOrToday(p.expenseDate);
     set("expenseDate", toDay(row.expenseDate), day, new Date(`${day}T00:00:00.000Z`));
   }
-  if (p.purposeId !== undefined) set("purposeId", row.purposeId, await validPurpose(tx, p.purposeId));
 
   const lines = p.lines === undefined ? undefined : await validLines(tx, p.lines);
 
@@ -88,8 +101,20 @@ async function applyPatch(
     await tx.expenseLine.createMany({
       data: lines.map((l, position) => ({ expenseId: row.id, position, ...l })),
     });
-    before.lines = row.lines.map((l) => ({ categoryId: l.categoryId, description: l.description, amount: l.amount.toFixed(2) }));
-    after.lines = lines;
+    const audited = (l: { categoryId: string; description: string; quantity: string; unitPrice: string; amount: string }) => ({
+      ...l,
+      quantity: formatQuantity(new Decimal(l.quantity)),
+    });
+    before.lines = row.lines.map((l) =>
+      audited({
+        categoryId: l.categoryId,
+        description: l.description,
+        quantity: l.quantity.toString(),
+        unitPrice: (l.unitPrice ?? l.amount).toFixed(2),
+        amount: l.amount.toFixed(2),
+      }),
+    );
+    after.lines = lines.map(audited);
   }
   return { before, after };
 }
@@ -102,7 +127,7 @@ export async function createDraft(tx: Tx, by: Actor, i: ExpenseDraftInput = {}):
   const { caseId } = await approval.open(tx, {
     recordType: RECORD_TYPE,
     recordId: created.id,
-    path: "B",
+    path: "C",
     amount: "0.00",
     makerId: by.id,
   });

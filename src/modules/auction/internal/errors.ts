@@ -23,7 +23,9 @@ export type AuctionErrorCode =
   | "CLEARED_BEFORE_OPENING"
   | "SALE_REVERSED"
   | "REVERSAL_PENDING"
-  | "FILE_LIMIT";
+  | "FILE_LIMIT"
+  | "PRODUCT_CODE_TAKEN"
+  | "PRODUCT_IN_USE";
 
 export class AuctionError extends Error {
   constructor(

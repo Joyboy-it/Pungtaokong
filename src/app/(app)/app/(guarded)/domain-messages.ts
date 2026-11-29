@@ -2,10 +2,13 @@ import { ApprovalError } from "@/modules/approval";
 import { AuctionError } from "@/modules/auction";
 import type { AuctionErrorCode } from "@/modules/auction";
 import { DocumentError } from "@/modules/documents";
+import { DonationError } from "@/modules/donations";
+import type { DonationErrorCode } from "@/modules/donations";
 import { ExpenseError } from "@/modules/expenses";
 import { LedgerError } from "@/modules/ledger";
+import { PartyError } from "@/modules/parties";
+import type { PartyErrorCode } from "@/modules/parties";
 import { ReversalError } from "@/modules/reversals";
-import { SettingsError } from "@/modules/settings";
 import { TreasuryError } from "@/modules/treasury";
 import { FIELD_LABELS } from "./field-labels";
 
@@ -14,16 +17,23 @@ const REASON_REQUIRED = "กรุณากรอกเหตุผล";
 const NOT_FOUND = "ไม่พบรายการนี้ในระบบ";
 const INVALID = "ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบแล้วลองอีกครั้ง";
 
+const PARTY: Record<PartyErrorCode, string> = {
+  FORBIDDEN: "คุณไม่มีสิทธิ์จัดการบุคคลภายนอก หน้านี้สำหรับผู้บันทึกรายการ",
+  NOT_FOUND,
+  INVALID: "บุคคลนี้ลบข้อมูลส่วนตัวแล้ว จึงเลือกหรือแก้ไขไม่ได้",
+  INCOMPLETE: "กรุณากรอกชื่อ",
+  REASON_REQUIRED,
+  PARTY_IN_USE: "คนนี้มีรายการประมูลหรือบริจาคแล้ว ลบไม่ได้",
+};
+
 const TREASURY: Record<TreasuryError["code"], string> = {
-  FORBIDDEN: "คุณไม่มีสิทธิ์จัดการบัญชีเงินและวัตถุประสงค์ของเงิน ส่วนนี้สำหรับผู้ดูแลการเงิน",
+  FORBIDDEN: "คุณไม่มีสิทธิ์จัดการบัญชีเงิน ส่วนนี้สำหรับผู้ดูแลการเงิน",
   REASON_REQUIRED,
   DUPLICATE_NAME: "ชื่อนี้ถูกใช้แล้ว กรุณาใช้ชื่ออื่น",
   NOT_FOUND,
-  NOT_EMPTY: "ปิดใช้งานไม่ได้ เพราะยังมียอดคงเหลือหรือเงินที่กันไว้ กรุณาใช้หรือโอนให้หมดก่อน",
-  PURPOSE_INSUFFICIENT: "เงินของวัตถุประสงค์นี้ไม่พอ กรุณาตรวจยอดคงเหลือที่หน้า เงิน",
-  ALREADY_COMMITTED: "รายการนี้ถูกกันเงินไว้แล้ว",
+  NOT_EMPTY: "ปิดใช้งานไม่ได้ เพราะยังมียอดคงเหลือ กรุณาใช้หรือโอนให้หมดก่อน",
   INVALID,
-  INACTIVE: "บัญชีเงินหรือวัตถุประสงค์นี้ปิดใช้งานแล้ว",
+  INACTIVE: "บัญชีเงินนี้ปิดใช้งานแล้ว",
   OPENING_EXISTS: "บัญชีเงินนี้มียอดยกมาอยู่แล้ว หากต้องแก้ไขให้ยกเลิกรายการเดิมก่อน",
   NOT_DRAFT: "แก้ไขได้เฉพาะรายการที่ยังเป็นร่าง",
 };
@@ -47,7 +57,6 @@ const REVERSAL: Record<ReversalError["code"], string> = {
   ALREADY_REVERSED: "รายการนี้ถูกยกเลิกไปแล้ว",
   NOT_FOUND,
   INVALID,
-  PURPOSE_NEGATIVE: "ยกเลิกรายการไม่ได้ เพราะเงินของวัตถุประสงค์ถูกใช้ไปแล้ว ยอดจะติดลบ",
 };
 
 const DOCUMENT: Record<DocumentError["code"], string> = {
@@ -76,7 +85,6 @@ const EXPENSE: Record<Exclude<ExpenseError["code"], "INCOMPLETE">, string> = {
   EVIDENCE_REQUIRED: "กรุณาแนบหลักฐาน หรือเลือก ไม่มีหลักฐาน แล้วบอกเหตุผล",
   PAYMENT_PROOF_REQUIRED: "การโอนและเช็คต้องแนบหลักฐานการจ่ายก่อน",
   CATEGORY_INVALID: "หมวดที่เลือกใช้ไม่ได้ กรุณาเลือกหมวดใหม่",
-  PURPOSE_INVALID: "วัตถุประสงค์ที่เลือกใช้ไม่ได้ กรุณาเลือกใหม่",
   ACCOUNT_INVALID: "บัญชีเงินที่เลือกใช้ไม่ได้ กรุณาเลือกบัญชีอื่น",
   FILE_LIMIT: "แนบไฟล์ได้ไม่เกิน 10 ไฟล์ต่อรายการ",
   NOT_POSTED: "ยกเลิกรายการได้เฉพาะรายการที่จ่ายแล้ว",
@@ -107,6 +115,26 @@ const AUCTION: Record<Exclude<AuctionErrorCode, "INCOMPLETE">, string> = {
   SALE_REVERSED: "ยอดขายนี้ถูกยกเลิกแล้ว ทำรายการต่อไม่ได้",
   REVERSAL_PENDING: "มีคำขอยกเลิกยอดขายนี้ค้างอยู่ ทำรายการต่อไม่ได้จนกว่าคำขอจะเสร็จ",
   FILE_LIMIT: "แนบไฟล์ได้ไม่เกิน 10 ไฟล์ต่อรายการ",
+  PRODUCT_CODE_TAKEN: "รหัสสินค้านี้ถูกใช้แล้ว กรุณาใช้รหัสอื่น",
+  PRODUCT_IN_USE: "สินค้านี้ถูกใช้ในยอดขายแล้ว ลบไม่ได้ ให้ปิดใช้งานแทน",
+};
+
+const DONATION: Record<Exclude<DonationErrorCode, "INCOMPLETE">, string> = {
+  FORBIDDEN,
+  NOT_FOUND,
+  INVALID,
+  DATE_INVALID: "วันที่ไม่ถูกต้อง กรุณาเลือกวันที่ใหม่",
+  DATE_ORDER: "วันที่บนเช็คต้องไม่ก่อนวันที่ได้รับเช็ค",
+  AMOUNT_INVALID: "กรอกยอดเป็นตัวเลขที่มากกว่า 0 ทศนิยมไม่เกิน 2 ตำแหน่ง เช่น 1,500.00",
+  REASON_REQUIRED,
+  NOT_DRAFT: "แก้ไขได้เฉพาะรายการที่ยังเป็นร่าง",
+  NOT_POSTED: "ยกเลิกได้เฉพาะรายการที่บันทึกบัญชีแล้ว",
+  ACCOUNT_INVALID: "บัญชีเงินที่เลือกใช้ไม่ได้ กรุณาเลือกบัญชีอื่น",
+  PAID_BEFORE_OPENING: "วันที่รับเงินต้องไม่ก่อนวันที่ยกยอดของบัญชีเงินนี้ หรือบัญชีนี้ยังไม่ได้บันทึกยอดยกมา",
+  PAYMENT_PROOF_REQUIRED: "การโอนต้องแนบสลิปก่อนส่งตรวจสอบ",
+  FILE_LIMIT: "แนบไฟล์ได้ไม่เกิน 10 ไฟล์ต่อรายการ",
+  DONOR_IN_USE: "ผู้บริจาคนี้มีรายการบริจาคแล้ว ลบไม่ได้",
+  CHEQUE_CLEARED: "เช็คใบนี้เรียกเก็บแล้ว ยกเลิกการบริจาคไม่ได้จนกว่าจะยกเลิกการเรียกเก็บก่อน",
 };
 
 /**
@@ -122,13 +150,16 @@ export function domainErrorMessage(error: unknown): string | null {
     const names = (error.fields ?? []).map((field) => FIELD_LABELS[field] ?? field);
     return names.length > 0 ? `กรอกข้อมูลให้ครบก่อน ยังขาด: ${names.join(", ")}` : "กรอกข้อมูลให้ครบก่อน";
   }
+  if (error instanceof DonationError) {
+    if (error.code !== "INCOMPLETE") return DONATION[error.code];
+    const names = (error.fields ?? []).map((field) => FIELD_LABELS[field] ?? field);
+    return names.length > 0 ? `กรอกข้อมูลให้ครบก่อน ยังขาด: ${names.join(", ")}` : "กรอกข้อมูลให้ครบก่อน";
+  }
+  if (error instanceof PartyError) return PARTY[error.code];
   if (error instanceof AuctionError) {
     if (error.code !== "INCOMPLETE") return AUCTION[error.code];
     const names = (error.fields ?? []).map((field) => FIELD_LABELS[field] ?? field);
     return names.length > 0 ? `กรอกข้อมูลให้ครบก่อน ยังขาด: ${names.join(", ")}` : "กรอกข้อมูลให้ครบก่อน";
-  }
-  if (error instanceof SettingsError && error.code === "NO_LIMITS") {
-    return "ยังไม่ได้ตั้งวงเงินอนุมัติ กรุณาแจ้งผู้ดูแลระบบ";
   }
   if (error instanceof LedgerError && (error.code === "ACCOUNT_NOT_FOUND" || error.code === "ACCOUNT_INACTIVE")) {
     return "ผังบัญชียังไม่มีบัญชีที่ระบบต้องใช้ (เงินสด เงินฝากธนาคาร หรือยอดยกมา) กรุณาติดต่อผู้ดูแลการเงิน";

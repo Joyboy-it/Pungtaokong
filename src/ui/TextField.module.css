@@ -61,3 +61,10 @@
     border: 0;
   }
 }
+
+.textarea {
+  min-height: 0;
+  padding: var(--space-sm);
+  line-height: 1.5;
+  resize: vertical;
+}

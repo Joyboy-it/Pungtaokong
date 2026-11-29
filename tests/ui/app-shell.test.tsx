@@ -1,23 +1,25 @@
-﻿// @vitest-environment jsdom
+// @vitest-environment jsdom
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   signOut: vi.fn(),
+  revokeSessions: vi.fn(),
   getSession: vi.fn(),
   push: vi.fn(),
   setTextSizeAction: vi.fn(),
   setLanguageAction: vi.fn(),
   refresh: vi.fn(),
+  pathname: vi.fn(() => "/app"),
 }));
 
 vi.mock("@/lib/auth-client", () => ({
-  authClient: { signOut: mocks.signOut, getSession: mocks.getSession },
+  authClient: { signOut: mocks.signOut, revokeSessions: mocks.revokeSessions, getSession: mocks.getSession },
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
-  usePathname: () => "/app",
+  usePathname: () => mocks.pathname(),
 }));
 vi.mock("@/app/(app)/app/actions", () => ({
   setTextSizeAction: mocks.setTextSizeAction,
@@ -27,6 +29,7 @@ vi.mock("@/i18n/actions", () => ({ setPublicLanguageAction: vi.fn(async () => ({
 
 import { translate } from "@/i18n";
 import { AppShell } from "@/app/(app)/app/AppShell";
+import shellStyles from "@/app/(app)/app/AppShell.module.css";
 import { IdleGuard } from "@/app/(app)/app/IdleGuard";
 import { TextSizeControl } from "@/app/(app)/app/TextSizeControl";
 
@@ -38,7 +41,9 @@ const ITEMS = [
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.pathname.mockReturnValue("/app");
   mocks.signOut.mockResolvedValue({});
+  mocks.revokeSessions.mockResolvedValue({});
   mocks.getSession.mockResolvedValue({});
   mocks.setTextSizeAction.mockResolvedValue({ ok: true });
   mocks.setLanguageAction.mockResolvedValue({ ok: true });
@@ -72,6 +77,50 @@ describe("AppShell", () => {
     expect(screen.getByRole("link", { name: "ภาพรวม" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: "บัญชีของฉัน" }).getAttribute("aria-current")).toBeNull();
     expect(screen.getByRole("main").textContent).toContain("เนื้อหา");
+    expect(screen.queryByRole("link", { name: "กลับเมนู" })).toBeNull();
+  });
+
+  it("widens expense entry and does not render the bottom nav there", () => {
+    const { container, rerender } = render(
+      <AppShell name="สมชาย ใจดี" items={ITEMS} initialTextSize="normal">
+        <p>เนื้อหา</p>
+      </AppShell>,
+    );
+    mocks.pathname.mockReturnValue("/app/expenses/new");
+    rerender(
+      <AppShell name="สมชาย ใจดี" items={ITEMS} initialTextSize="normal">
+        <p>เนื้อหา</p>
+      </AppShell>,
+    );
+    expect(container.firstElementChild?.className.split(" ")).toContain(shellStyles.wide);
+    expect(screen.queryByRole("navigation", { name: "เมนูหลัก" })).toBeNull();
+
+    mocks.pathname.mockReturnValue("/app/expenses/abc/edit");
+    rerender(
+      <AppShell name="สมชาย ใจดี" items={ITEMS} initialTextSize="normal">
+        <p>เนื้อหา</p>
+      </AppShell>,
+    );
+    expect(container.firstElementChild?.className.split(" ")).toContain(shellStyles.wide);
+
+    mocks.pathname.mockReturnValue("/app/expenses");
+    rerender(
+      <AppShell name="สมชาย ใจดี" items={ITEMS} initialTextSize="normal">
+        <p>เนื้อหา</p>
+      </AppShell>,
+    );
+    expect(container.firstElementChild?.className.split(" ")).not.toContain(shellStyles.wide);
+    expect(screen.getByRole("navigation", { name: "เมนูหลัก" })).toBeTruthy();
+  });
+
+  it("does not show a back-to-menu link on inner pages", () => {
+    mocks.pathname.mockReturnValue("/app/auction/donations");
+    render(
+      <AppShell name="สมชาย ใจดี" items={ITEMS} initialTextSize="normal">
+        <p>เนื้อหา</p>
+      </AppShell>,
+    );
+    expect(screen.queryByRole("link", { name: "กลับเมนู" })).toBeNull();
   });
 
   it("tags every side-menu link with its icon name so each icon can have its own color", () => {
@@ -176,6 +225,7 @@ describe("AppShell", () => {
     await openUserMenu(user);
     await user.click(screen.getByRole("button", { name: "ออกจากระบบ" }));
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/login"));
+    expect(mocks.revokeSessions).toHaveBeenCalledTimes(1);
     expect(mocks.signOut).toHaveBeenCalledTimes(1);
   });
 });

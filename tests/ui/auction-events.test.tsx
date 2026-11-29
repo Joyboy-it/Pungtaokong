@@ -148,7 +148,7 @@ describe("auction event pages", () => {
     expect(screen.getByRole("link", { name: /ประมูลทดสอบ/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /ลูกหนี้ค้างชำระ/ }).getAttribute("href")).toBe("/app/auction/receivables");
     expect(screen.getByRole("link", { name: /เช็คที่รอเรียกเก็บ/ }).getAttribute("href")).toBe("/app/auction/cheques");
-    expect(screen.getByRole("link", { name: /ผู้ประมูล/ }).getAttribute("href")).toBe("/app/auction/bidders");
+    expect(screen.getByRole("link", { name: /บุคคลภายนอก/ }).getAttribute("href")).toBe("/app/parties");
     expect(screen.getByRole("link", { name: "เพิ่มรอบประมูล" })).toBeTruthy();
   });
 

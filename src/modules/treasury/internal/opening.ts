@@ -14,13 +14,13 @@ import { TreasuryError } from "./errors";
 
 const RECORD_TYPE = "opening_balance";
 
-export type OpeningLineInput = { purposeId: string | null; amount: string };
+export type OpeningLineInput = { amount: string };
 
 export type OpeningBalanceDetail = {
   id: string;
   financialAccountId: string;
   asOf: string | null;
-  lines: { purposeId: string | null; amount: string }[];
+  lines: { amount: string }[];
   makerId: string;
   docNumber: string | null;
   status: Status;
@@ -60,7 +60,7 @@ async function toDetails(tx: Tx, rows: OpeningRow[]): Promise<OpeningBalanceDeta
         id: row.id,
         financialAccountId: row.financialAccountId,
         asOf: toDay(row.asOf),
-        lines: row.lines.map((l) => ({ purposeId: l.purposeId, amount: l.amount.toFixed(2) })),
+        lines: row.lines.map((l) => ({ amount: l.amount.toFixed(2) })),
         makerId: row.makerId,
         docNumber: row.docNumber,
         status: state.status,
@@ -115,7 +115,7 @@ export async function createDraft(tx: Tx, by: Actor, i: { financialAccountId: st
   const { caseId } = await approval.open(tx, {
     recordType: RECORD_TYPE,
     recordId: created.id,
-    path: "B",
+    path: "C",
     amount: "0.00",
     makerId: by.id,
   });
@@ -141,9 +141,9 @@ function validAsOf(value: string): string {
   return value;
 }
 
-async function validLines(tx: Tx, lines: OpeningLineInput[]): Promise<{ purposeId: string | null; amount: string }[]> {
-  const seen = new Set<string>();
-  const parsed = lines.map((line) => {
+function validLines(lines: OpeningLineInput[]): { amount: string }[] {
+  if (lines.length > 1) throw new TreasuryError("INVALID", "An opening balance has a single amount");
+  return lines.map((line) => {
     let amount: Decimal;
     try {
       amount = parseMoney(line.amount);
@@ -152,21 +152,8 @@ async function validLines(tx: Tx, lines: OpeningLineInput[]): Promise<{ purposeI
       throw error;
     }
     if (amount.lte(0)) throw new TreasuryError("INVALID", "Each line must be greater than zero");
-    const key = line.purposeId ?? "general";
-    if (seen.has(key)) throw new TreasuryError("INVALID", "Each purpose may appear only once");
-    seen.add(key);
-    return { purposeId: line.purposeId, amount: toDb(amount) };
+    return { amount: toDb(amount) };
   });
-
-  const purposeIds = parsed.flatMap((l) => (l.purposeId ? [l.purposeId] : []));
-  if (purposeIds.length > 0) {
-    const found = await tx.purpose.findMany({ where: { id: { in: purposeIds } }, select: { id: true, active: true } });
-    const ok = new Set(found.filter((p) => p.active).map((p) => p.id));
-    if (purposeIds.some((id) => !ok.has(id))) {
-      throw new TreasuryError("INVALID", "A line uses a purpose that does not exist or is inactive");
-    }
-  }
-  return parsed;
 }
 
 export async function saveDraft(
@@ -182,7 +169,7 @@ export async function saveDraft(
   if (state?.status !== "draft") throw new TreasuryError("NOT_DRAFT", "Only a draft can be edited");
 
   const asOf = p.asOf === undefined ? undefined : validAsOf(p.asOf);
-  const lines = p.lines === undefined ? undefined : await validLines(tx, p.lines);
+  const lines = p.lines === undefined ? undefined : validLines(p.lines);
 
   if (asOf !== undefined) {
     await tx.openingBalance.update({ where: { id }, data: { asOf: new Date(`${asOf}T00:00:00.000Z`) } });
@@ -190,7 +177,7 @@ export async function saveDraft(
   if (lines !== undefined) {
     await tx.openingBalanceLine.deleteMany({ where: { openingBalanceId: id } });
     await tx.openingBalanceLine.createMany({
-      data: lines.map((l) => ({ openingBalanceId: id, purposeId: l.purposeId, amount: l.amount })),
+      data: lines.map((l) => ({ openingBalanceId: id, amount: l.amount })),
     });
   }
   await record(tx, {
@@ -198,7 +185,7 @@ export async function saveDraft(
     entityType: "opening_balance",
     entityId: id,
     action: "update",
-    before: { asOf: toDay(row.asOf), lines: row.lines.map((l) => ({ purposeId: l.purposeId, amount: l.amount.toFixed(2) })) },
+    before: { asOf: toDay(row.asOf), lines: row.lines.map((l) => ({ amount: l.amount.toFixed(2) })) },
     after: { ...(asOf !== undefined ? { asOf } : {}), ...(lines !== undefined ? { lines } : {}) },
   });
 }
@@ -232,12 +219,10 @@ export async function act(
     return { status: result.status };
   }
 
-  // Post: ตรวจก่อนว่าบัญชีเงินและวัตถุประสงค์ยังใช้งานอยู่ แล้วให้ approval ตัดสินสิทธิ์
+  // Post: ตรวจก่อนว่าบัญชีเงินยังใช้งานอยู่ แล้วให้ approval ตัดสินสิทธิ์
   const account = await tx.financialAccount.findUniqueOrThrow({ where: { id: row.financialAccountId } });
-  const purposeIds = row.lines.flatMap((l) => (l.purposeId ? [l.purposeId] : []));
-  const purposes = await tx.purpose.findMany({ where: { id: { in: purposeIds } }, select: { active: true } });
-  if (!account.active || purposes.some((p) => !p.active)) {
-    throw new TreasuryError("INACTIVE", "The financial account or a purpose on this record is inactive");
+  if (!account.active) {
+    throw new TreasuryError("INACTIVE", "This financial account is inactive");
   }
   const result = await approval.act(tx, { caseId: state.caseId, action, actor });
 
@@ -257,7 +242,6 @@ export async function act(
           accountKey,
           debit: l.amount.toFixed(2),
           financialAccountId: row.financialAccountId,
-          ...(l.purposeId ? { purposeId: l.purposeId } : {}),
         })),
         { accountKey: "OPENING_BALANCE_EQUITY", credit: sum },
       ],

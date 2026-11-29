@@ -1,5 +1,5 @@
 import type Decimal from "decimal.js";
-import { MoneyError, formatThb, parseMoney } from "@/lib/money";
+import { MoneyError, formatThb, parseMoney, parseQuantity } from "@/lib/money";
 
 const GROUPED_AMOUNT = /^\d{1,3}(,\d{3})+(\.\d{1,2})?$/;
 /** numeric(18,2) เก็บได้ไม่เกิน 16 หลักก่อนจุดทศนิยม */
@@ -25,4 +25,14 @@ export function parseMoneyInput(input: string): Decimal | null {
 export function formatMoneyInput(input: string): string {
   const value = parseMoneyInput(input);
   return value === null ? input : formatThb(value);
+}
+
+/** แปลงข้อความจำนวนที่ผู้ใช้พิมพ์ (ตัวแปลงเดียวกับตอนบันทึก) ไม่ถูกรูปแบบ = null */
+export function parseQuantityInput(input: string): Decimal | null {
+  try {
+    return parseQuantity(input.trim());
+  } catch (error) {
+    if (error instanceof MoneyError) return null;
+    throw error;
+  }
 }

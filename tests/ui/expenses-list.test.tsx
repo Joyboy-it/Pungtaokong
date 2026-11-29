@@ -88,12 +88,12 @@ describe("expenses list page", () => {
     await renderList(me, async (tx, w) => {
       id = await draftExpense(tx, me, w, { payee, amount: "12500.00", withFile: false });
     });
-    const row = screen.getByText(payee).closest("a") as HTMLElement;
+    const row = screen.getByText(payee).closest("tr") as HTMLElement;
     expect(row.textContent).toContain(String(bangkokYear(new Date()) + 543));
     expect(row.textContent).toContain("12,500.00");
     expect(row.textContent).toContain("บาท");
     expect(within(row).getByText("ร่าง")).toBeTruthy();
-    expect(row.getAttribute("href")).toBe(`/app/expenses/${id}/edit`);
+    expect(within(row).getByRole("link", { name: payee }).getAttribute("href")).toBe(`/app/expenses/${id}/edit`);
   });
 
   it("a maker sees only their own rows while a checker sees everyone's submitted ones", async () => {
@@ -111,9 +111,9 @@ describe("expenses list page", () => {
     cleanup();
 
     await renderList(reviewer, seed);
-    const row = screen.getByText(payee).closest("a") as HTMLElement;
+    const row = screen.getByText(payee).closest("tr") as HTMLElement;
     expect(within(row).getByText("รอตรวจสอบ")).toBeTruthy();
-    expect(row.getAttribute("href")).toMatch(/^\/app\/expenses\/[0-9a-f-]{36}$/);
+    expect(within(row).getByRole("link", { name: payee }).getAttribute("href")).toMatch(/^\/app\/expenses\/[0-9a-f-]{36}$/);
   });
 
   it("filters by status from the query string", async () => {
@@ -139,14 +139,14 @@ describe("expenses list page", () => {
       for (let i = 0; i < 12; i++) await draftExpense(tx, me, w, { payee: `ร้าน ${i}`, withFile: false });
     };
     await renderList(me, seed);
-    expect(screen.getAllByRole("link", { name: /ร้าน \d/ })).toHaveLength(10);
+    expect(screen.getAllByRole("link", { name: /ร้าน \d+/ })).toHaveLength(10);
     expect(screen.getByRole("link", { name: "ถัดไป" }).getAttribute("href")).toBe("/app/expenses?page=2");
     expect(screen.queryByRole("link", { name: "ก่อนหน้า" })).toBeNull();
     expect(screen.getByText("หน้า 1 จาก 2")).toBeTruthy();
     cleanup();
 
     await renderList(me, seed, { page: "2" });
-    expect(screen.getAllByRole("link", { name: /ร้าน \d/ })).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: /ร้าน \d+/ })).toHaveLength(2);
     expect(screen.getByRole("link", { name: "ก่อนหน้า" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "ถัดไป" })).toBeNull();
   });
@@ -171,17 +171,16 @@ describe("expenses list page", () => {
     expect(screen.queryByRole("link", { name: "บันทึกรายจ่ายใหม่" })).toBeNull();
   });
 
-  it("tells the user when nothing matches and offers the filter sheet as a plain GET form", async () => {
+  it("tells the user when nothing matches and keeps that status on the tab", async () => {
     const user = userEvent.setup();
     await renderList(maker(), async () => {}, { status: "posted" });
     expect(screen.getByText(/ไม่พบรายจ่ายตามตัวกรอง/)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "กรองรายการ (เปิดอยู่)" }));
+    expect(screen.getByRole("link", { name: /จ่ายแล้ว/ }).getAttribute("aria-current")).toBe("page");
+    await user.click(screen.getByRole("button", { name: "ค้นหา" }));
     const dialog = screen.getByRole("dialog");
     expect(dialog.querySelector("form")?.getAttribute("method")).toBe("get");
-    expect((within(dialog).getByRole("checkbox", { name: "จ่ายแล้ว" }) as HTMLInputElement).checked).toBe(true);
-    expect((within(dialog).getByRole("checkbox", { name: "ร่าง" }) as HTMLInputElement).checked).toBe(false);
-    expect(within(dialog).getByRole("link", { name: "ล้างตัวกรอง" })).toBeTruthy();
-    await user.click(within(dialog).getByRole("button", { name: "ปิดโดยไม่กรอง" }));
+    expect((dialog.querySelector('input[name="status"]') as HTMLInputElement).value).toBe("posted");
+    await user.click(within(dialog).getByRole("button", { name: "ปิด" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

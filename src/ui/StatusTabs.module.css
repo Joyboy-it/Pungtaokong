@@ -1,0 +1,152 @@
+/* แท็บแฟ้มวางบนเส้นสีน้ำเงิน ตัวหนังสือบนแท็บที่เลือก: ขาวบน #1d4ed8 ความชัด 6.7:1 */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+  border-bottom: 3px solid var(--tile-blue-to);
+}
+
+/* เส้นล่างของแท็บคือขอบบนของตาราง ไม่เว้นช่องว่าง */
+.attached {
+  margin-bottom: 0;
+}
+
+.tabs {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  padding-top: 4px;
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap-min);
+  margin-right: -14px;
+  padding: 0 36px 0 18px;
+  border-radius: 16px 0 0 0;
+  /* ปลายขวาเอียงเหมือนแท็บแฟ้ม */
+  clip-path: polygon(0 0, calc(100% - 34px) 0, calc(100% - 27px) 3px, calc(100% - 22px) 10px, 100% 100%, 0 100%);
+  background: rgb(255 255 255 / 0.72);
+  color: var(--color-foreground);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tab:hover {
+  background: #fff;
+}
+
+.tab[aria-current="page"] {
+  z-index: 2;
+  background: var(--tile-blue-to);
+  color: #fff;
+}
+
+/* clip-path ตัดเส้นโฟกัสด้านนอก จึงวาดเส้นไว้ด้านในแทน */
+.tab:focus-visible {
+  z-index: 3;
+  clip-path: none;
+  outline: 3px solid var(--color-ring);
+  outline-offset: -3px;
+}
+
+.count {
+  min-width: 1.75rem;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--color-muted);
+  color: var(--color-foreground);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.tab[aria-current="page"] .count {
+  background: #fff;
+  color: var(--tile-blue-to);
+}
+
+.tool {
+  margin-left: auto;
+  padding-bottom: 6px;
+}
+
+.search {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-end;
+  gap: var(--space-sm);
+  margin-left: auto;
+  padding-bottom: 6px;
+}
+
+.search summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap-min);
+  padding: 0 18px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-control);
+  background: #fff;
+  box-shadow: 0 4px 12px rgb(30 41 59 / 0.08);
+  color: var(--color-primary);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.search summary::-webkit-details-marker {
+  display: none;
+}
+
+.search summary:focus-visible {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-sm);
+}
+
+.field {
+  width: min(280px, 70vw);
+}
+
+.field > div {
+  margin-bottom: 0;
+}
+
+@media (forced-colors: active) {
+  .tab {
+    clip-path: none;
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .tab[aria-current="page"] {
+    text-decoration: underline;
+    border-width: 3px;
+  }
+
+  .search summary,
+  .count {
+    border: 1px solid CanvasText;
+  }
+}

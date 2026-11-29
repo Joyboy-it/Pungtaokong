@@ -9,7 +9,6 @@ export type LedgerLine = {
   debit?: string;
   credit?: string;
   financialAccountId?: string;
-  purposeId?: string;
 };
 
 export type PostEntryInput = {
@@ -90,7 +89,6 @@ export async function postEntry(
           debit: toDb(line.debitAmount),
           credit: toDb(line.creditAmount),
           financialAccountId: line.financialAccountId,
-          purposeId: line.purposeId,
         })),
       },
     },
@@ -152,7 +150,6 @@ export async function reverseEntry(
           debit: line.credit,
           credit: line.debit,
           financialAccountId: line.financialAccountId,
-          purposeId: line.purposeId,
         })),
       },
     },

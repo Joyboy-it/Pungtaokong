@@ -9,6 +9,7 @@ import { can, displayNames } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
 import { ledger } from "@/modules/ledger";
 import { numbering } from "@/modules/numbering";
+import { nameOnRecord } from "@/modules/parties";
 import { reversals } from "@/modules/reversals";
 import { treasury } from "@/modules/treasury";
 import { assertMaker, clean, pageOf } from "./access";
@@ -21,7 +22,7 @@ import type { PaymentAction, PaymentDetail, PaymentDraftPatch, PaymentMethod, Pa
 
 const METHODS: readonly PaymentMethod[] = ["cash", "transfer", "cheque"];
 
-const include = { sale: { select: { docNumber: true, bidder: { select: { name: true } } } } };
+const include = { sale: { select: { docNumber: true, postedAt: true, partyName: true, party: { select: { name: true } } } } };
 
 async function loadPayment(tx: Tx, id: string) {
   return tx.auctionPayment.findUnique({ where: { id }, include });
@@ -49,6 +50,31 @@ function money(value: string): Decimal {
   }
   if (amount.lte(0)) throw new AuctionError("AMOUNT_INVALID", "The amount must be greater than zero", ["amount"]);
   return amount;
+}
+
+/**
+ * รับชำระคู่ของยอดขายเงินสด สร้างได้ตอนยอดขายยังเป็นร่าง
+ * รับชำระที่ผู้ใช้กดเองยังต้องผ่าน createDraft ซึ่งบังคับให้ยอดขาย Post แล้ว
+ */
+export async function openCashDraft(tx: Tx, by: Actor, saleId: string): Promise<{ id: string }> {
+  assertMaker(by, "create a payment");
+  const created = await tx.auctionPayment.create({ data: { saleId, makerId: by.id }, select: { id: true } });
+  const { caseId } = await approval.open(tx, {
+    recordType: PAYMENT,
+    recordId: created.id,
+    path: "A",
+    amount: "0.00",
+    makerId: by.id,
+  });
+  await record(tx, {
+    actorId: by.id,
+    entityType: PAYMENT,
+    entityId: created.id,
+    action: "create",
+    after: { saleId, companion: true },
+    approvalCaseId: caseId,
+  });
+  return created;
 }
 
 export async function createDraft(tx: Tx, by: Actor, i: { saleId: string }): Promise<{ id: string }> {
@@ -291,7 +317,7 @@ function toRow(row: DbPayment, state: CaseSummary, names: Map<string, string>): 
     id: row.id,
     saleId: row.saleId,
     saleDocNumber: row.sale.docNumber,
-    bidderName: row.sale.bidder.name,
+    bidderName: nameOnRecord(row.sale.postedAt, row.sale.partyName, row.sale.party.name),
     makerId: row.makerId,
     makerName: names.get(row.makerId) ?? UNKNOWN_NAME,
     amount: row.amount?.toFixed(2) ?? null,

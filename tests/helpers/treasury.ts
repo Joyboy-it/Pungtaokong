@@ -17,10 +17,10 @@ export async function newCashAccount(tx: Tx, type: "cash" | "bank" = "cash"): Pr
   return id;
 }
 
-/** บันทึกเงินเข้าบัญชีเงิน (ไม่ผูกวัตถุประสงค์ = เงินทั่วไป) หรือผูกวัตถุประสงค์ที่บรรทัดเงินสดเท่านั้น */
+/** บันทึกเงินเข้าบัญชีเงิน */
 export async function putMoney(
   tx: Tx,
-  o: { financialAccountId: string; amount: string; purposeId?: string; type?: "cash" | "bank"; occurredOn?: string },
+  o: { financialAccountId: string; amount: string; type?: "cash" | "bank"; occurredOn?: string },
 ): Promise<void> {
   await ensureSystemChart(tx);
   await ledger.postEntry(
@@ -34,18 +34,10 @@ export async function putMoney(
           accountKey: o.type === "bank" ? "BANK" : "CASH",
           debit: o.amount,
           financialAccountId: o.financialAccountId,
-          purposeId: o.purposeId,
         },
         { accountKey: "OPENING_BALANCE_EQUITY", credit: o.amount },
       ],
     },
     randomUUID(),
   );
-}
-
-/** ให้วัตถุประสงค์มียอด (สร้างบัญชีเงินสดใหม่ให้) */
-export async function fundPurpose(tx: Tx, purposeId: string, amount: string): Promise<string> {
-  const financialAccountId = await newCashAccount(tx);
-  await putMoney(tx, { financialAccountId, amount, purposeId });
-  return financialAccountId;
 }

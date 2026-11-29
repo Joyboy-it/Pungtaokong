@@ -1,6 +1,7 @@
 import Decimal from "decimal.js";
 import type { Tx } from "@/lib/db";
 import { MoneyError, parseMoney, sumMoney, toDb } from "@/lib/money";
+import { bangkokDate } from "@/lib/time";
 import { approval, canView } from "@/modules/approval";
 import type { CaseSummary, Status } from "@/modules/approval";
 import { record } from "@/modules/audit";
@@ -8,12 +9,14 @@ import { can, displayNames } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
 import { ledger } from "@/modules/ledger";
 import { numbering } from "@/modules/numbering";
+import { nameOnRecord } from "@/modules/parties";
 import { reversals } from "@/modules/reversals";
 import { assertMaker, clean, pageOf } from "./access";
-import { figuresOf } from "./balance";
+import { figuresOf, lineAmount } from "./balance";
 import { addDays, parseDay, parsePastOrToday, toDate, toDay } from "./days";
 import { AuctionError } from "./errors";
-import { DEFAULT_DUE_DAYS, PAGE_SIZE, SALE, UNKNOWN_NAME } from "./types";
+import { seasonOf } from "./season";
+import { DEFAULT_DUE_DAYS, PAGE_SIZE, PAYMENT, SALE, UNKNOWN_NAME } from "./types";
 import type {
   OpeningSaleInput,
   SaleAction,
@@ -22,12 +25,13 @@ import type {
   SaleItemInput,
   SaleKind,
   SaleRow,
+  Settlement,
 } from "./types";
 
 const include = {
   items: { orderBy: { position: "asc" as const } },
   event: { select: { name: true, heldOn: true } },
-  bidder: { select: { code: true, name: true, anonymizedAt: true } },
+  party: { select: { code: true, name: true, anonymizedAt: true } },
 };
 
 export async function loadSale(tx: Tx, id: string) {
@@ -38,11 +42,24 @@ export type DbSale = NonNullable<Awaited<ReturnType<typeof loadSale>>>;
 const dec = (value: { toString(): string }) => new Decimal(value.toString());
 
 function totalOf(row: DbSale): Decimal {
-  return row.kind === "opening" ? dec(row.openingAmount ?? 0) : sumMoney(row.items.map((item) => dec(item.price)));
+  return row.kind === "opening" ? dec(row.openingAmount ?? 0) : sumMoney(row.items.map((item) => lineAmount(item.price, item.quantity)));
+}
+
+async function paymentsApi() {
+  return import("./payments");
 }
 
 /** วันที่ลงสมุดรายวัน: วันประมูล หรือวันยกมา */
 export const occurredOnOf = (row: DbSale): string | null => toDay(row.kind === "opening" ? row.asOf : (row.event?.heldOn ?? null));
+
+const seasonKeyOf = (row: DbSale): string | null => {
+  const day = occurredOnOf(row);
+  return day ? seasonOf(day).key : null;
+};
+const seasonLabelOf = (row: DbSale): string | null => {
+  const day = occurredOnOf(row);
+  return day ? seasonOf(day).label : null;
+};
 
 const viewCheck = (actor: Actor, row: Pick<DbSale, "makerId">, state: Pick<CaseSummary, "status" | "round">) =>
   canView(actor, { makerId: row.makerId, status: state.status, round: state.round });
@@ -67,16 +84,85 @@ function money(value: string, field: string): Decimal {
   return amount;
 }
 
-function validItems(items: SaleItemInput[]) {
+async function validItems(tx: Tx, items: SaleItemInput[]) {
+  const products = await tx.auctionProduct.findMany({ where: { id: { in: items.map((item) => item.productId) } } });
+  const byId = new Map(products.map((product) => [product.id, product]));
   return items.map((item) => {
-    const description = clean(item.description);
-    if (description === null) throw new AuctionError("INCOMPLETE", "Each item needs a description", ["items"]);
-    return { description, price: toDb(money(item.price, "items")) };
+    if (!Number.isInteger(item.quantity) || item.quantity < 1) {
+      throw new AuctionError("AMOUNT_INVALID", "Quantity must be a whole number of at least 1", ["quantity"]);
+    }
+    const product = byId.get(item.productId);
+    if (!product) throw new AuctionError("NOT_FOUND", `Product ${item.productId} not found`, ["productId"]);
+    if (product.status !== "active") throw new AuctionError("INVALID", "An inactive product cannot be sold", ["productId"]);
+    return {
+      productId: product.id,
+      description: product.name,
+      location: product.location,
+      unit: product.unit,
+      note: clean(item.note),
+      quantity: item.quantity,
+      price: toDb(money(item.price, "items")),
+      cost: product.cost,
+    };
   });
 }
 
+/** คัดลอกชื่อ สถานที่ หน่วย และต้นทุนจากทะเบียนตอน Post ราคา จำนวน และหมายเหตุคงค่าที่ผู้ทำกรอก */
+async function snapshotItems(tx: Tx, row: DbSale): Promise<void> {
+  if (row.kind !== "sale") return;
+  for (const item of row.items) {
+    if (!item.productId) continue;
+    const product = await tx.auctionProduct.findUnique({ where: { id: item.productId } });
+    if (!product || product.status !== "active") {
+      throw new AuctionError("INVALID", "An inactive product cannot be sold", ["productId"]);
+    }
+    await tx.auctionSaleItem.update({
+      where: { id: item.id },
+      data: { description: product.name, location: product.location, unit: product.unit, cost: product.cost },
+    });
+  }
+}
+
+/** ยอดขายเงินสดมีรับชำระคู่ที่ยอดเท่ากับยอดขาย วันรับเป็นวันประมูล และบันทึกพร้อมกันตอนผู้ตรวจยืนยัน */
+async function syncCash(tx: Tx, by: Actor, row: DbSale): Promise<DbSale> {
+  const payments = await paymentsApi();
+  if (row.settlement !== "cash") {
+    if (row.cashPaymentId) {
+      const state = (await approval.statusOfMany(tx, PAYMENT, [row.cashPaymentId])).get(row.cashPaymentId);
+      if (state?.status === "draft") {
+        await approval.act(tx, { caseId: state.caseId, action: "cancel", actor: by, reason: "เปลี่ยนเป็นผ่อนชำระ" });
+      }
+      await tx.auctionSale.update({ where: { id: row.id }, data: { cashPaymentId: null, cashAccountId: null } });
+    }
+    return (await loadSale(tx, row.id)) ?? row;
+  }
+
+  const heldOn = toDay(row.event?.heldOn ?? null);
+  if (!heldOn) throw new AuctionError("INCOMPLETE", "A cash sale needs an auction date", ["settlement"]);
+  if (heldOn > bangkokDate(new Date())) throw new AuctionError("DATE_FUTURE", "Cash cannot be taken for an auction date in the future", ["settlement"]);
+  if (!row.cashAccountId) return row;
+
+  const total = totalOf(row);
+  if (total.lte(0)) return row;
+
+  let paymentId = row.cashPaymentId;
+  if (!paymentId) {
+    const created = await payments.openCashDraft(tx, by, row.id);
+    paymentId = created.id;
+    await tx.auctionSale.update({ where: { id: row.id }, data: { cashPaymentId: paymentId } });
+  }
+  await payments.saveDraft(tx, by, paymentId, {
+    amount: toDb(total),
+    paidOn: heldOn,
+    method: "cash",
+    financialAccountId: row.cashAccountId,
+    note: "รับเงินสดเต็มจำนวน",
+  });
+  return (await loadSale(tx, row.id)) ?? row;
+}
+
 async function usableBidder(tx: Tx, bidderId: string) {
-  const bidder = await tx.bidder.findUnique({ where: { id: bidderId }, select: { anonymizedAt: true } });
+  const bidder = await tx.party.findUnique({ where: { id: bidderId }, select: { anonymizedAt: true } });
   if (!bidder) throw new AuctionError("NOT_FOUND", `Bidder ${bidderId} not found`);
   if (bidder.anonymizedAt) throw new AuctionError("INVALID", "A sale cannot be made to an anonymized bidder", ["bidderId"]);
 }
@@ -89,7 +175,7 @@ export async function createDraft(tx: Tx, by: Actor, i: { eventId: string; bidde
 
   const dueOn = addDays(toDay(event.heldOn) as string, DEFAULT_DUE_DAYS);
   const created = await tx.auctionSale.create({
-    data: { kind: "sale", eventId: i.eventId, bidderId: i.bidderId, dueOn: toDate(dueOn), makerId: by.id },
+    data: { kind: "sale", eventId: i.eventId, partyId: i.bidderId, dueOn: toDate(dueOn), settlement: "installment", makerId: by.id },
     select: { id: true },
   });
   const { caseId } = await approval.open(tx, {
@@ -121,7 +207,7 @@ export async function createOpening(tx: Tx, by: Actor, i: OpeningSaleInput): Pro
   const created = await tx.auctionSale.create({
     data: {
       kind: "opening",
-      bidderId: i.bidderId,
+      partyId: i.bidderId,
       asOf: toDate(asOf),
       openingAmount: amount,
       dueOn: toDate(dueOn),
@@ -133,7 +219,7 @@ export async function createOpening(tx: Tx, by: Actor, i: OpeningSaleInput): Pro
   const { caseId } = await approval.open(tx, {
     recordType: SALE,
     recordId: created.id,
-    path: "B",
+    path: "C",
     amount,
     makerId: by.id,
   });
@@ -157,9 +243,9 @@ export async function saveDraft(tx: Tx, by: Actor, id: string, p: SaleDraftPatch
 
   const before: Record<string, unknown> = {};
   const after: Record<string, unknown> = {};
-  const data: { dueOn?: Date; note?: string | null } = {};
+  const data: { dueOn?: Date; note?: string | null; settlement?: Settlement; cashAccountId?: string | null } = {};
 
-  const items = p.items === undefined ? undefined : validItems(p.items);
+  const items = p.items === undefined ? undefined : await validItems(tx, p.items);
   if (items !== undefined && row.kind === "opening") {
     throw new AuctionError("INVALID", "An opening sale has no items", ["items"]);
   }
@@ -176,17 +262,34 @@ export async function saveDraft(tx: Tx, by: Actor, id: string, p: SaleDraftPatch
     before.note = row.note;
     after.note = data.note;
   }
+  if (p.settlement !== undefined) {
+    if (row.kind !== "sale") throw new AuctionError("INVALID", "An opening sale has no settlement", ["settlement"]);
+    if (p.settlement !== "cash" && p.settlement !== "installment") {
+      throw new AuctionError("INVALID", "Unknown settlement", ["settlement"]);
+    }
+    data.settlement = p.settlement;
+    before.settlement = row.settlement;
+    after.settlement = p.settlement;
+    if (p.settlement === "installment") data.cashAccountId = null;
+  }
+  if (p.cashAccountId !== undefined && data.settlement !== "installment") {
+    data.cashAccountId = clean(p.cashAccountId);
+    before.cashAccountId = row.cashAccountId;
+    after.cashAccountId = data.cashAccountId;
+  }
 
   if (Object.keys(data).length > 0) await tx.auctionSale.update({ where: { id }, data });
   if (items !== undefined) {
     await tx.auctionSaleItem.deleteMany({ where: { saleId: id } });
     await tx.auctionSaleItem.createMany({ data: items.map((item, position) => ({ saleId: id, position, ...item })) });
-    before.items = row.items.map((item) => ({ description: item.description, price: item.price.toFixed(2) }));
-    after.items = items;
+    before.items = row.items.map((item) => ({ description: item.description, price: item.price.toFixed(2), quantity: item.quantity }));
+    after.items = items.map((item) => ({ productId: item.productId, price: item.price, quantity: item.quantity, note: item.note }));
   }
   if (Object.keys(after).length > 0) {
     await record(tx, { actorId: by.id, entityType: SALE, entityId: id, action: "update", before, after });
   }
+  const fresh = await loadSale(tx, id);
+  if (fresh && fresh.kind === "sale") await syncCash(tx, by, fresh);
 }
 
 async function submit(
@@ -208,7 +311,17 @@ async function submit(
   if (heldOn && (toDay(row.dueOn) as string) < heldOn) {
     throw new AuctionError("DATE_ORDER", "The due date cannot be before the auction date", ["dueOn"]);
   }
-  const total = toDb(totalOf(row));
+  let current = row;
+  if (row.kind === "sale") {
+    if (row.settlement === "cash") {
+      if (!row.cashAccountId) throw new AuctionError("INCOMPLETE", "Choose the cash account", ["financialAccountId"]);
+      current = await syncCash(tx, by, row);
+      if (!current.cashPaymentId) throw new AuctionError("INCOMPLETE", "The cash payment could not be prepared", ["settlement"]);
+      const payments = await paymentsApi();
+      await payments.act(tx, by, current.cashPaymentId, "submit");
+    }
+  }
+  const total = toDb(totalOf(current));
   const result = await approval.act(tx, {
     caseId: state.caseId,
     action: "submit",
@@ -238,7 +351,7 @@ async function postSale(tx: Tx, by: Actor, row: DbSale, caseId: string): Promise
       sourceType: SALE,
       sourceId: row.id,
       occurredOn: occurredOnOf(row) as string,
-      memo: `${issued.number} ${row.bidder.code}`,
+      memo: `${issued.number} ${row.party.name}`,
       lines: [
         { accountKey: "AUCTION_RECEIVABLE", debit: amount },
         { accountKey: opening ? "OPENING_BALANCE_EQUITY" : "AUCTION_REVENUE", credit: amount },
@@ -248,7 +361,7 @@ async function postSale(tx: Tx, by: Actor, row: DbSale, caseId: string): Promise
   );
   await tx.auctionSale.update({
     where: { id: row.id },
-    data: { docNumber: issued.number, journalEntryId: entryId, postedAt: at },
+    data: { docNumber: issued.number, journalEntryId: entryId, postedAt: at, partyName: row.party.name },
   });
   await record(tx, {
     actorId: by.id,
@@ -272,8 +385,19 @@ async function run(
   if (action === "submit") return submit(tx, actor, row, state);
 
   const result = await approval.act(tx, { caseId: state.caseId, action, actor, reason: i.reason });
+  if ((action === "sendBack" || action === "reject") && row.settlement === "cash" && row.cashPaymentId) {
+    const payments = await paymentsApi();
+    await payments.act(tx, actor, row.cashPaymentId, action, { reason: i.reason });
+  }
   if (result.status === "posted" && (action === "review" || action === "post")) {
-    return { status: result.status, docNumber: await postSale(tx, actor, row, state.caseId) };
+    await snapshotItems(tx, row);
+    const fresh = (await loadSale(tx, id)) ?? row;
+    const docNumber = await postSale(tx, actor, fresh, state.caseId);
+    if (fresh.settlement === "cash" && fresh.cashPaymentId) {
+      const payments = await paymentsApi();
+      await payments.act(tx, actor, fresh.cashPaymentId, "review");
+    }
+    return { status: result.status, docNumber };
   }
   return { status: result.status };
 }
@@ -309,11 +433,13 @@ function toRow(row: DbSale, state: CaseSummary, names: Map<string, string>): Sal
     makerName: names.get(row.makerId) ?? UNKNOWN_NAME,
     eventId: row.eventId,
     eventName: row.event?.name ?? null,
-    bidderId: row.bidderId,
-    bidderCode: row.bidder.code,
-    bidderName: row.bidder.name,
+    bidderId: row.partyId,
+    bidderCode: row.party.code,
+    bidderName: nameOnRecord(row.postedAt, row.partyName, row.party.name),
     dueOn: toDay(row.dueOn) as string,
     total: toDb(totalOf(row)),
+    settlement: (row.settlement as Settlement | null) ?? null,
+    seasonKey: seasonKeyOf(row),
     status: state.status,
     round: state.round,
     createdAt: row.createdAt,
@@ -336,7 +462,23 @@ export async function get(tx: Tx, actor: Actor, id: string): Promise<SaleDetail>
     asOf: toDay(row.asOf),
     occurredOn: occurredOnOf(row),
     note: row.note,
-    items: row.items.map((item) => ({ id: item.id, description: item.description, price: item.price.toFixed(2) })),
+    settlement: (row.settlement as Settlement | null) ?? null,
+    cashAccountId: row.cashAccountId,
+    cashPaymentId: row.cashPaymentId,
+    seasonKey: seasonKeyOf(row),
+    seasonLabel: seasonLabelOf(row),
+    items: row.items.map((item) => ({
+      id: item.id,
+      productId: item.productId,
+      description: item.description,
+      location: item.location,
+      unit: item.unit,
+      note: item.note,
+      quantity: item.quantity,
+      price: item.price.toFixed(2),
+      cost: item.cost.toFixed(2),
+      lineTotal: toDb(lineAmount(item.price, item.quantity)),
+    })),
     history: history.map((h) => ({
       round: h.round,
       action: h.action,
@@ -364,7 +506,7 @@ export async function get(tx: Tx, actor: Actor, id: string): Promise<SaleDetail>
 export async function list(
   tx: Tx,
   actor: Actor,
-  f: { eventId?: string; bidderId?: string; status?: Status; page?: number } = {},
+  f: { eventId?: string; bidderId?: string; status?: Status; season?: string; page?: number } = {},
 ): Promise<{ rows: SaleRow[]; total: number }> {
   const seesAll =
     can(actor, "record.review") || can(actor, "record.approve") || can(actor, "report.view") || can(actor, "audit.view");
@@ -372,7 +514,7 @@ export async function list(
     where: {
       ...(seesAll ? {} : { makerId: actor.id }),
       ...(f.eventId ? { eventId: f.eventId } : {}),
-      ...(f.bidderId ? { bidderId: f.bidderId } : {}),
+      ...(f.bidderId ? { partyId: f.bidderId } : {}),
     },
     include,
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
@@ -386,6 +528,7 @@ export async function list(
     const state = states.get(row.id);
     if (!state || !viewCheck(actor, row, state)) return [];
     if (f.status && state.status !== f.status) return [];
+    if (f.season && seasonKeyOf(row) !== f.season) return [];
     return [{ row, state }];
   });
   const page = pageOf(f.page);

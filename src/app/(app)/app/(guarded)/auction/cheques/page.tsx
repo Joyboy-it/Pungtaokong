@@ -40,7 +40,7 @@ export default async function ChequesPage() {
                 เช็คเลขที่ {row.chequeNo} · {row.bank}
                 <span className={styles.rowSub}>
                   {row.bidderName} · วันที่บนเช็ค {thaiDay(row.chequeDate)} ·{" "}
-                  <Link href={`/app/auction/payments/${row.paymentId}`}>{row.paymentDocNumber ?? "ดูการรับชำระ"}</Link>
+                  <Link href={row.sourceHref}>{row.paymentDocNumber ?? "ดูรายการ"}</Link>
                 </span>
               </span>
               <span className={styles.amount}>{money(row.amount)} บาท</span>

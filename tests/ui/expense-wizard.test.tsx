@@ -30,7 +30,6 @@ const CATEGORIES = [
   { id: "c1", label: "ค่าวัสดุ" },
   { id: "c2", label: "ค่าเดินทาง" },
 ];
-const PURPOSES = [{ id: "p1", name: "ทุนการศึกษา" }];
 const CLEAN: ExpensePreview = { total: "1500.00", missing: [], flags: [], duplicates: [] };
 
 const daysAgo = (n: number) => bangkokDate(new Date(Date.now() - n * 86_400_000));
@@ -53,21 +52,21 @@ afterEach(() => {
 
 const hasText = (text: string | RegExp) => expect(screen.getAllByText(text).length).toBeGreaterThan(0);
 const send = (user: User) => user.click(screen.getByRole("button", { name: "ส่งตรวจสอบ" }));
+const noticeDialog = () => screen.getByRole("alertdialog", { name: "ยังกรอกไม่ครบ" });
 const save = (user: User) => user.click(screen.getByRole("button", { name: "บันทึกร่าง" }));
 
 async function basics(user: User, o: { payee?: string; vendorRef?: string } = {}) {
   await user.type(screen.getByLabelText("ผู้รับเงิน"), o.payee ?? "ร้านสมชาย");
-  if (o.vendorRef) await user.type(screen.getByLabelText("เลขที่ใบเสร็จ (ไม่บังคับ)"), o.vendorRef);
-  await user.click(screen.getByRole("button", { name: "วันนี้" }));
+  if (o.vendorRef) await user.type(screen.getByLabelText("หมายเหตุ"), o.vendorRef);
+}
+
+function categoryButton(name: string) {
+  return within(screen.getByRole("group", { name: "รายการหมวด" })).getByRole("button", { name });
 }
 
 async function lines(user: User, amount = "1500") {
-  await user.selectOptions(screen.getByLabelText("หมวดรายจ่าย"), "c1");
-  await user.type(screen.getByLabelText("ยอดเงิน (บาท)"), amount);
-}
-
-async function purpose(user: User) {
-  await user.click(screen.getByRole("radio", { name: /ทุนการศึกษา/ }));
+  await user.click(categoryButton("ค่าวัสดุ"));
+  await user.type(screen.getByLabelText("ราคาต่อหน่วย (บาท)"), amount);
 }
 
 async function withFile(user: User) {
@@ -79,12 +78,11 @@ async function withFile(user: User) {
 async function fill(user: User, o: { vendorRef?: string } = {}) {
   await basics(user, o);
   await lines(user);
-  await purpose(user);
   await withFile(user);
 }
 
 function renderWizard() {
-  return render(<ExpenseWizard categories={CATEGORIES} purposes={PURPOSES} />);
+  return render(<ExpenseWizard categories={CATEGORIES} />);
 }
 
 describe("header", () => {
@@ -93,39 +91,55 @@ describe("header", () => {
     renderWizard();
     const date = screen.getByLabelText("วันที่ของรายจ่าย");
     expect(screen.queryByLabelText("เหตุผลที่บันทึกย้อนหลัง")).toBeNull();
+    await user.clear(date);
     await user.type(date, daysAgo(7));
     expect(screen.queryByLabelText("เหตุผลที่บันทึกย้อนหลัง")).toBeNull();
     await user.clear(date);
     await user.type(date, daysAgo(8));
     expect(screen.getByLabelText("เหตุผลที่บันทึกย้อนหลัง")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "วันนี้" }));
+    await user.clear(date);
+    await user.type(date, daysAgo(0));
     expect(screen.queryByLabelText("เหตุผลที่บันทึกย้อนหลัง")).toBeNull();
   });
 
-  it("วันนี้ and เมื่อวาน fill the date", async () => {
-    const user = userEvent.setup();
+  it("starts on today's date for a new expense, without shortcut buttons", () => {
     renderWizard();
-    const date = screen.getByLabelText("วันที่ของรายจ่าย") as HTMLInputElement;
-    await user.click(screen.getByRole("button", { name: "วันนี้" }));
-    expect(date.value).toBe(daysAgo(0));
-    await user.click(screen.getByRole("button", { name: "เมื่อวาน" }));
-    expect(date.value).toBe(daysAgo(1));
+    expect((screen.getByLabelText("วันที่ของรายจ่าย") as HTMLInputElement).value).toBe(daysAgo(0));
+    expect(screen.queryByRole("button", { name: "วันนี้" })).toBeNull();
   });
 
-  it("requires payee, date and (when old) the reason, focusing the error summary without calling the server", async () => {
+  it("requires payee, date and (when old) the reason, opening the notice popup without calling the server", async () => {
     const user = userEvent.setup();
     renderWizard();
     await send(user);
     hasText("กรุณากรอกชื่อผู้รับเงิน");
-    hasText("กรุณาเลือกวันที่ของรายจ่าย");
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("alert")));
+    await waitFor(() => expect(noticeDialog().contains(document.activeElement)).toBe(true));
     expect(mocks.createExpenseDraftAction).not.toHaveBeenCalled();
 
     await user.type(screen.getByLabelText("ผู้รับเงิน"), "ร้าน");
+    await user.clear(screen.getByLabelText("วันที่ของรายจ่าย"));
     await user.type(screen.getByLabelText("วันที่ของรายจ่าย"), daysAgo(20));
     await send(user);
     hasText("กรุณาบอกเหตุผลที่บันทึกย้อนหลัง");
     expect(mocks.createExpenseDraftAction).not.toHaveBeenCalled();
+  });
+
+  it("lists every missing item in a popup, and a link closes it and focuses that field", async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    await send(user);
+    await user.click(within(noticeDialog()).getByRole("link", { name: "กรุณากรอกชื่อผู้รับเงิน" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("ผู้รับเงิน")));
+  });
+
+  it("closes the popup with the กลับไปแก้ไข button", async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    await send(user);
+    await user.click(within(noticeDialog()).getByRole("button", { name: "กลับไปแก้ไข" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getAllByText("กรุณากรอกชื่อผู้รับเงิน").length).toBeGreaterThan(0);
   });
 
   it("creates the draft once and saves the header, showing บันทึกร่างแล้ว", async () => {
@@ -147,7 +161,6 @@ describe("header", () => {
     mocks.saveExpenseDraftAction.mockResolvedValueOnce({ ok: false, message: "วันที่ต้องไม่เป็นวันในอนาคต" });
     renderWizard();
     await user.type(screen.getByLabelText("ผู้รับเงิน"), "ร้าน");
-    await user.click(screen.getByRole("button", { name: "วันนี้" }));
     await save(user);
     expect((await screen.findByRole("alert")).textContent).toContain("วันที่ต้องไม่เป็นวันในอนาคต");
     expect(screen.getByRole("heading", { name: "บันทึกรายจ่าย" })).toBeTruthy();
@@ -156,44 +169,93 @@ describe("header", () => {
 });
 
 describe("lines", () => {
-  it("adds a line with Enter, removes it, and shows the running total on the ticket", async () => {
+  it("adds a second line for the same category and shows the running total on the ticket", async () => {
     const user = userEvent.setup();
     renderWizard();
-    expect(screen.queryByRole("button", { name: /ลบบรรทัด/ })).toBeNull();
-    await user.type(screen.getByLabelText("ยอดเงิน (บาท)"), "1000");
-    await user.keyboard("{Enter}");
-    const amounts = screen.getAllByLabelText("ยอดเงิน (บาท)");
+    await user.click(categoryButton("ค่าวัสดุ"));
+    await user.click(categoryButton("ค่าวัสดุ"));
+    expect((screen.getAllByLabelText("จำนวน") as HTMLInputElement[]).map((input) => input.value)).toEqual(["1", "1"]);
+    const amounts = screen.getAllByLabelText("ราคาต่อหน่วย (บาท)");
     expect(amounts).toHaveLength(2);
+    await user.type(amounts[0] as HTMLElement, "1000");
     await user.type(amounts[1] as HTMLElement, "250.50");
     expect(screen.getByText("รวม 1,250.50 บาท")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "ลบบรรทัดที่ 2" }));
-    expect(screen.getAllByLabelText("ยอดเงิน (บาท)")).toHaveLength(1);
+    expect(screen.getAllByLabelText("ราคาต่อหน่วย (บาท)")).toHaveLength(1);
     expect(screen.getByText("รวม 1,000.00 บาท")).toBeTruthy();
   });
 
-  it("a line with an empty category shows an error under the field and focuses the summary", async () => {
+  it("multiplies quantity by unit price per line and totals the lines", async () => {
     const user = userEvent.setup();
     renderWizard();
-    await user.type(screen.getByLabelText("ยอดเงิน (บาท)"), "100");
+    await user.click(categoryButton("ค่าวัสดุ"));
+    await user.clear(screen.getByLabelText("จำนวน"));
+    await user.type(screen.getByLabelText("จำนวน"), "2.5");
+    await user.type(screen.getByLabelText("ราคาต่อหน่วย (บาท)"), "120");
+    expect(screen.getByText("300.00 บาท")).toBeTruthy();
+    expect(screen.getByText("รวม 300.00 บาท")).toBeTruthy();
+  });
+
+  it("rounds a line half up to two decimals", async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    await user.click(categoryButton("ค่าวัสดุ"));
+    await user.clear(screen.getByLabelText("จำนวน"));
+    await user.type(screen.getByLabelText("จำนวน"), "0.5");
+    await user.type(screen.getByLabelText("ราคาต่อหน่วย (บาท)"), "0.03");
+    expect(screen.getByText("0.02 บาท")).toBeTruthy();
+  });
+
+  it("does not guess an empty quantity as 1", async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    await user.click(categoryButton("ค่าวัสดุ"));
+    await user.clear(screen.getByLabelText("จำนวน"));
+    await user.type(screen.getByLabelText("ราคาต่อหน่วย (บาท)"), "100");
     await send(user);
-    expect(screen.getByText("กรุณาเลือกหมวดรายจ่าย", { selector: "p" })).toBeTruthy();
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("alert")));
+    hasText("กรุณากรอกจำนวน");
+    expect(mocks.saveExpenseDraftAction).not.toHaveBeenCalled();
+    await user.click(within(noticeDialog()).getByRole("button", { name: "กลับไปแก้ไข" }));
+    await user.type(screen.getByLabelText("จำนวน"), "0");
+    await send(user);
+    hasText(/จำนวนไม่ถูกต้อง/);
     expect(mocks.saveExpenseDraftAction).not.toHaveBeenCalled();
   });
 
-  it("rejects a missing or malformed amount", async () => {
+  it("refuses a line whose total rounds to zero", async () => {
     const user = userEvent.setup();
     renderWizard();
-    await user.selectOptions(screen.getByLabelText("หมวดรายจ่าย"), "c1");
+    await user.click(categoryButton("ค่าวัสดุ"));
+    await user.clear(screen.getByLabelText("จำนวน"));
+    await user.type(screen.getByLabelText("จำนวน"), "0.001");
+    await user.type(screen.getByLabelText("ราคาต่อหน่วย (บาท)"), "0.01");
     await send(user);
-    hasText("กรุณากรอกยอดเงิน");
-    await user.type(screen.getByLabelText("ยอดเงิน (บาท)"), "12ab");
+    hasText("ยอดรวมของบรรทัดนี้ต้องมากกว่า 0.00 บาท ลองเพิ่มจำนวนหรือราคา");
+    expect(mocks.saveExpenseDraftAction).not.toHaveBeenCalled();
+  });
+
+  it("sending with no lines opens the notice popup and does not call the server", async () => {
+    const user = userEvent.setup();
+    renderWizard();
     await send(user);
-    hasText(/ยอดเงินไม่ถูกต้อง/);
-    await user.clear(screen.getByLabelText("ยอดเงิน (บาท)"));
-    await user.type(screen.getByLabelText("ยอดเงิน (บาท)"), "0");
+    expect(screen.getAllByText("กรุณาเพิ่มอย่างน้อยหนึ่งรายการ").length).toBeGreaterThan(0);
+    await waitFor(() => expect(noticeDialog().contains(document.activeElement)).toBe(true));
+    expect(mocks.saveExpenseDraftAction).not.toHaveBeenCalled();
+  });
+
+  it("rejects a missing or malformed unit price", async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    await user.click(categoryButton("ค่าวัสดุ"));
     await send(user);
-    hasText("ยอดเงินต้องมากกว่า 0");
+    hasText("กรุณากรอกราคาต่อหน่วย");
+    await user.type(screen.getByLabelText("ราคาต่อหน่วย (บาท)"), "12ab");
+    await send(user);
+    hasText(/ราคาต่อหน่วยไม่ถูกต้อง/);
+    await user.clear(screen.getByLabelText("ราคาต่อหน่วย (บาท)"));
+    await user.type(screen.getByLabelText("ราคาต่อหน่วย (บาท)"), "0");
+    await send(user);
+    hasText("ราคาต่อหน่วยต้องมากกว่า 0");
     expect(mocks.saveExpenseDraftAction).not.toHaveBeenCalled();
   });
 
@@ -210,38 +272,30 @@ describe("lines", () => {
         vendorRef: null,
         expenseDate: daysAgo(0),
         backdatedReason: null,
-        lines: [{ categoryId: "c1", description: "", amount: "1500.50" }],
+        lines: [{ categoryId: "c1", description: "", quantity: "1", unitPrice: "1500.50", amount: "1500.50" }],
       },
+    });
+  });
+
+  it("sends quantity, unit price and the derived amount for a multi-unit line", async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    await basics(user);
+    await user.click(categoryButton("ค่าวัสดุ"));
+    await user.clear(screen.getByLabelText("จำนวน"));
+    await user.type(screen.getByLabelText("จำนวน"), "2.5");
+    await user.type(screen.getByLabelText("ราคาต่อหน่วย (บาท)"), "120");
+    await save(user);
+    expect(mocks.saveExpenseDraftAction).toHaveBeenLastCalledWith({
+      id: ID,
+      patch: expect.objectContaining({
+        lines: [{ categoryId: "c1", description: "", quantity: "2.5", unitPrice: "120.00", amount: "300.00" }],
+      }),
     });
   });
 });
 
-describe("purpose and evidence", () => {
-  it("requires choosing a purpose and saves เงินทั่วไป as an empty purpose", async () => {
-    const user = userEvent.setup();
-    renderWizard();
-    await basics(user);
-    await lines(user);
-    await withFile(user);
-    await send(user);
-    hasText("กรุณาเลือกวัตถุประสงค์ของเงิน");
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("alert")));
-    await user.click(screen.getByRole("radio", { name: /เงินทั่วไป/ }));
-    await save(user);
-    expect(mocks.saveExpenseDraftAction).toHaveBeenLastCalledWith({
-      id: ID,
-      patch: {
-        payee: "ร้านสมชาย",
-        vendorRef: null,
-        expenseDate: daysAgo(0),
-        backdatedReason: null,
-        lines: [{ categoryId: "c1", description: "", amount: "1500.00" }],
-        purposeId: null,
-        noEvidenceReason: null,
-      },
-    });
-  });
-
+describe("evidence", () => {
   it("uploads a file, shows ดู and ถอดออก, and removing needs a reason", async () => {
     const user = userEvent.setup();
     renderWizard();
@@ -280,7 +334,7 @@ describe("purpose and evidence", () => {
     renderWizard();
     await user.upload(screen.getByLabelText("เลือกไฟล์"), new File(["x"], "a.pdf", { type: "application/pdf" }));
     expect((await screen.findByRole("alert")).textContent).toContain("รับเฉพาะไฟล์ JPEG");
-    expect(screen.getByText("ยังไม่มีไฟล์แนบ")).toBeTruthy();
+    expect(screen.queryByText("ยังไม่มีไฟล์แนบ")).toBeNull();
   });
 
   it("needs a file, or ไม่มีหลักฐาน with a reason", async () => {
@@ -288,14 +342,15 @@ describe("purpose and evidence", () => {
     renderWizard();
     await basics(user);
     await lines(user);
-    await purpose(user);
     await send(user);
-    expect(screen.getByRole("alert").textContent).toContain("กรุณาแนบหลักฐาน");
+    expect(noticeDialog().textContent).toContain("กรุณาแนบหลักฐาน");
+    await user.click(within(noticeDialog()).getByRole("button", { name: "กลับไปแก้ไข" }));
 
     await user.click(screen.getByLabelText("ไม่มีหลักฐาน"));
     await send(user);
     hasText("กรุณาบอกเหตุผลที่ไม่มีหลักฐาน");
     expect(mocks.previewExpenseAction).not.toHaveBeenCalled();
+    await user.click(within(noticeDialog()).getByRole("button", { name: "กลับไปแก้ไข" }));
 
     await user.type(screen.getByLabelText("เหตุผลที่ไม่มีหลักฐาน"), "ร้านไม่ออกใบเสร็จ");
     await save(user);
@@ -307,7 +362,7 @@ describe("purpose and evidence", () => {
 });
 
 describe("ticket and submit", () => {
-  it("shows the payee, line, total, purpose and file count on the ticket", async () => {
+  it("shows the payee, line, total and file count on the ticket", async () => {
     const user = userEvent.setup();
     renderWizard();
     await fill(user);
@@ -315,7 +370,6 @@ describe("ticket and submit", () => {
     expect(within(ticket).getByText("ร้านสมชาย")).toBeTruthy();
     expect(within(ticket).getByText("1")).toBeTruthy();
     expect(within(ticket).getByText("รวม 1,500.00 บาท")).toBeTruthy();
-    expect(within(ticket).getByText("ทุนการศึกษา")).toBeTruthy();
     expect(within(ticket).getByText("แนบไฟล์ 1 ไฟล์")).toBeTruthy();
   });
 
@@ -405,25 +459,47 @@ describe("resuming a draft", () => {
     render(
       <ExpenseWizard
         categories={CATEGORIES}
-        purposes={PURPOSES}
         draft={{
           id: ID,
           payee: "ร้านเดิม",
           vendorRef: "R-9",
           expenseDate: daysAgo(2),
           backdatedReason: null,
-          purposeId: null,
           noEvidenceReason: null,
-          lines: [{ categoryId: "c2", description: "ค่ารถ", amount: "2500.00" }],
+          lines: [{ categoryId: "c2", description: "ค่ารถ", quantity: "1", unitPrice: "2500.00" }],
           files: [{ id: "d7", fileName: "slip.pdf", kind: "receipt", size: 2048 }],
         }}
       />,
     );
     expect((screen.getByLabelText("ผู้รับเงิน") as HTMLInputElement).value).toBe("ร้านเดิม");
     expect((screen.getByLabelText("วันที่ของรายจ่าย") as HTMLInputElement).value).toBe(daysAgo(2));
-    expect((screen.getByLabelText("หมวดรายจ่าย") as HTMLSelectElement).value).toBe("c2");
-    expect((screen.getByLabelText("ยอดเงิน (บาท)") as HTMLInputElement).value).toBe("2,500.00");
+    expect(within(screen.getByRole("complementary", { name: "ใบรายการ" })).getByText("ค่าเดินทาง")).toBeTruthy();
+    expect((screen.getByLabelText("จำนวน") as HTMLInputElement).value).toBe("1");
+    expect((screen.getByLabelText("ราคาต่อหน่วย (บาท)") as HTMLInputElement).value).toBe("2,500.00");
+    expect(within(screen.getByRole("complementary", { name: "ใบรายการ" })).getByText("2,500.00 บาท")).toBeTruthy();
     await save(user);
     expect(mocks.createExpenseDraftAction).not.toHaveBeenCalled();
+  });
+
+  it("a draft line whose category is gone still shows the amount", () => {
+    render(
+      <ExpenseWizard
+        categories={CATEGORIES}
+        draft={{
+          id: ID,
+          payee: "ร้านเดิม",
+          vendorRef: null,
+          expenseDate: daysAgo(1),
+          backdatedReason: null,
+          noEvidenceReason: null,
+          lines: [{ categoryId: "missing", description: "", quantity: "2", unitPrice: "40.00" }],
+          files: [],
+        }}
+      />,
+    );
+    expect(screen.getByText("ไม่พบหมวด")).toBeTruthy();
+    expect((screen.getByLabelText("จำนวน") as HTMLInputElement).value).toBe("2");
+    expect((screen.getByLabelText("ราคาต่อหน่วย (บาท)") as HTMLInputElement).value).toBe("40.00");
+    expect(screen.getByText("80.00 บาท")).toBeTruthy();
   });
 });

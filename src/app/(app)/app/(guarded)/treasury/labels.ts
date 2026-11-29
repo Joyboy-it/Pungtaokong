@@ -15,5 +15,4 @@ export function openingTotal(lines: { amount: string }[]): string {
   return toDb(sumMoney(lines.map((l) => new Decimal(l.amount))));
 }
 
-export const GENERAL_FUND = "เงินทั่วไป";
 export const OPENING_RECORD_LABEL = "ยอดยกมา";

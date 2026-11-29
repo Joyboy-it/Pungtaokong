@@ -15,13 +15,15 @@ const ALL_PERMISSIONS: Permission[] = [
   "chart.manage",
   "treasury.manage",
   "account.view_full_number",
+  "content.manage",
+  "content.publish",
 ];
 
 // ตารางคาดหวังเขียนเป็นค่าคงที่ตามข้อ 7 ของ docs/design/phase-1-design.md
 const EXPECTED: Record<Role, Permission[]> = {
   maker: ["record.create", "record.post", "report.view.limited"],
   checker: ["record.review", "report.view"],
-  approver: ["record.approve", "report.view"],
+  approver: ["report.view"],
   finance_admin: [
     "record.post",
     "report.view",
@@ -31,6 +33,8 @@ const EXPECTED: Record<Role, Permission[]> = {
   ],
   board: ["report.view", "audit.view"],
   system_admin: ["users.manage", "settings.manage"],
+  content_editor: ["content.manage"],
+  content_publisher: ["content.publish"],
 };
 
 const actorWith = (...roles: Role[]): Actor => ({ id: "u1", roles });
@@ -51,6 +55,21 @@ describe("can", () => {
     expect(can(admin, "record.review")).toBe(false);
     expect(can(admin, "record.approve")).toBe(false);
     expect(can(admin, "record.post")).toBe(false);
+  });
+
+  it("content roles cannot touch financial records or manage users", () => {
+    const both = actorWith("content_editor", "content_publisher");
+    expect(can(both, "content.manage")).toBe(true);
+    expect(can(both, "content.publish")).toBe(true);
+    expect(can(both, "record.create")).toBe(false);
+    expect(can(both, "record.post")).toBe(false);
+    expect(can(both, "users.manage")).toBe(false);
+  });
+
+  it("system_admin has no content permissions by position", () => {
+    const admin = actorWith("system_admin");
+    expect(can(admin, "content.manage")).toBe(false);
+    expect(can(admin, "content.publish")).toBe(false);
   });
 
   it("an actor with several roles gets the union of permissions", () => {

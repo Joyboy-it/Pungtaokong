@@ -96,7 +96,7 @@ describe("expense visibility", () => {
       expect(range.rows.length).toBeGreaterThan(0);
       expect(range.rows.every((r) => r.expenseDate === daysAgo(1))).toBe(true);
       const none = await expenses.list(tx, owner, { from: "2000-01-01", to: "2000-01-02" });
-      expect(none).toEqual({ rows: [], total: 0 });
+      expect(none).toMatchObject({ rows: [], total: 0 });
     });
   });
 

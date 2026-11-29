@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { username } from "better-auth/plugins/username";
 import { prisma } from "@/lib/db";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { authAuditPlugin } from "./auth-audit";
@@ -7,7 +8,7 @@ import { authAuditPlugin } from "./auth-audit";
 const baseURL = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
 const appName = "Pungtaokong";
 
-/** วิธีเข้าสู่ระบบ: อีเมลและรหัสผ่าน */
+/** วิธีเข้าสู่ระบบ: ชื่อผู้ใช้หรืออีเมล กับรหัสผ่าน */
 export const auth = betterAuth({
   appName,
   baseURL,
@@ -20,5 +21,5 @@ export const auth = betterAuth({
   advanced: {
     database: { generateId: () => crypto.randomUUID() },
   },
-  plugins: [authAuditPlugin],
+  plugins: [username({ displayUsername: false, minUsernameLength: 3, maxUsernameLength: 30 }), authAuditPlugin],
 });

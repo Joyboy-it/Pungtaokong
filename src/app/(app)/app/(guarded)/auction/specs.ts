@@ -63,20 +63,35 @@ export function auctionActionSpecs({ noun, path, actor, record, steps, canSubmit
             },
           ]
         : [];
-    case "pending_review":
-      return !isMaker && can(actor, "record.review")
+    case "pending_review": {
+      const review = !isMaker && can(actor, "record.review")
         ? [
             {
-              action: "review",
+              action: "review" as const,
               label: "ตรวจสอบแล้ว",
               question: `ยืนยันว่าตรวจสอบ${noun}`,
               confirmLabel: path === "A" ? "ยืนยันและบันทึกบัญชี" : "ยืนยันการตรวจสอบ",
-              done: path === "A" ? "ตรวจสอบและบันทึกบัญชีแล้ว" : "ตรวจสอบแล้ว ส่งต่อให้ผู้อนุมัติ",
+              done: path === "A" ? "ตรวจสอบและบันทึกบัญชีแล้ว" : "ตรวจสอบแล้ว พร้อมบันทึกบัญชี",
             },
             sendBack,
             reject,
           ]
         : [];
+      const pullBack: AuctionActionSpec[] = isMaker && can(actor, "record.create")
+        ? [
+            {
+              action: "sendBack",
+              label: "ดึงกลับมาแก้ไข",
+              question: `ดึง${noun}กลับมาแก้ไข`,
+              confirmLabel: "ยืนยันดึงกลับ",
+              done: "ดึงกลับเป็นร่างแล้ว แก้ไขได้แล้ว",
+              reason: true,
+              variant: "secondary",
+            },
+          ]
+        : [];
+      return [...review, ...pullBack];
+    }
     case "pending_approval":
       return !isMaker && !reviewed && can(actor, "record.approve")
         ? [
@@ -106,7 +121,7 @@ export function auctionActionSpecs({ noun, path, actor, record, steps, canSubmit
           done: "บันทึกบัญชีแล้ว",
         });
       }
-      if (!isMaker && !reviewed && can(actor, "record.approve")) specs.push(reject);
+      if (!isMaker && !reviewed && can(actor, "record.review")) specs.push(reject);
       return specs;
     }
     case "posted":
@@ -117,7 +132,7 @@ export function auctionActionSpecs({ noun, path, actor, record, steps, canSubmit
               label: "ขอยกเลิกรายการ",
               question: `ขอยกเลิก${noun}`,
               confirmLabel: "ยืนยันขอยกเลิกรายการ",
-              done: "ส่งคำขอยกเลิกรายการแล้ว รอผู้ที่เกี่ยวข้องตรวจสอบและอนุมัติ",
+              done: "ส่งคำขอยกเลิกรายการแล้ว รอผู้ตรวจสอบ",
               reason: true,
               variant: "secondary",
             },

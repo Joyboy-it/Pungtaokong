@@ -25,6 +25,23 @@
   grid-template-columns: 1fr;
 }
 
+.features {
+  display: grid;
+  gap: var(--space-md);
+  margin-bottom: var(--space-lg);
+  grid-template-columns: 1fr;
+}
+
+.feature {
+  min-height: 160px;
+  border-width: 2px;
+  border-color: var(--color-primary);
+}
+
+.feature .entryHead {
+  font-size: var(--fs-h3);
+}
+
 .entry {
   display: flex;
   flex-direction: column;
@@ -365,7 +382,8 @@
 }
 
 @media (min-width: 640px) {
-  .entries {
+  .entries,
+  .features {
     grid-template-columns: repeat(2, 1fr);
   }
 }

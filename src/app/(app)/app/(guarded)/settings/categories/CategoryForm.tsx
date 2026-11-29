@@ -1,14 +1,13 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { CategoryKind } from "@/modules/settings";
 import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
 import { focusFirstInvalidSoon } from "@/ui/focus";
 import { SelectField } from "@/ui/SelectField";
 import { TextField } from "@/ui/TextField";
@@ -28,23 +27,33 @@ export function CategoryForm({
   roots,
   accounts,
   canManageChart,
+  initialKind = "expense",
 }: {
   /** หมวดหลักที่ใช้งานอยู่ (ใช้เลือกเป็นหมวดแม่) */
   roots: FormRoot[];
   /** บัญชีที่ใช้งานอยู่ */
   accounts: FormAccount[];
   canManageChart: boolean;
+  /** ชนิดเริ่มต้นตามแท็บที่เปิดอยู่ */
+  initialKind?: CategoryKind;
 }) {
   const router = useRouter();
-  const [kind, setKind] = useState<CategoryKind>("expense");
+  const [kind, setKind] = useState<CategoryKind>(initialKind);
   const [name, setName] = useState("");
   const [parentChoice, setParentChoice] = useState(NO_PARENT);
   const [accountChoice, setAccountChoice] = useState("");
   const [nameError, setNameError] = useState<string | undefined>();
   const [notice, setNotice] = useState<Notice | null>(null);
   const [pending, setPending] = useState(false);
+  const [open, setOpen] = useState(false);
   const busy = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const closeTimer = useRef<number | null>(null);
+  const titleId = useId();
+
+  useEffect(() => () => {
+    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+  }, []);
 
   const kindLabel = KINDS.find((k) => k.value === kind)?.label ?? kind;
   const accountOptions = accounts
@@ -84,6 +93,7 @@ export function CategoryForm({
         setNotice({ tone: "success", text: `เพิ่มหมวดหมู่ ${trimmed} แล้ว` });
         setName("");
         router.refresh();
+        closeTimer.current = window.setTimeout(() => setOpen(false), 900);
       } else {
         setNotice({ tone: "error", text: result.message });
       }
@@ -96,53 +106,67 @@ export function CategoryForm({
   }
 
   return (
-    <Card>
-      <h2>เพิ่มหมวดหมู่</h2>
-      <form ref={formRef} onSubmit={submit} className={styles.form} noValidate>
-        {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
-        <SelectField label="ชนิด" options={KINDS.map((k) => ({ value: k.value, label: k.label }))} value={kind} onChange={(e) => setKind(e.target.value as CategoryKind)} />
-        <TextField
-          label="ชื่อหมวดหมู่"
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value);
-            setNameError(undefined);
-          }}
-          autoComplete="off"
-          error={nameError}
-        />
-        <SelectField
-          label="หมวดหลัก"
-          helper="เลือกเมื่อต้องการให้เป็นหมวดย่อย ซ้อนได้สองระดับ"
-          options={[
-            { value: NO_PARENT, label: "ไม่มี (เป็นหมวดหลัก)" },
-            ...parentOptions.map((root) => ({ value: root.id, label: root.name })),
-          ]}
-          value={parentId}
-          onChange={(e) => setParentChoice(e.target.value)}
-        />
-        {accountOptions.length === 0 ? (
-          <Banner tone="warning">
-            ยังไม่มีบัญชี{kind === "income" ? "ประเภทรายได้" : "ประเภทค่าใช้จ่าย"}ที่ใช้งานอยู่สำหรับหมวด{kindLabel}{" "}
-            {canManageChart ? (
-              <Link href="/app/settings/accounts">ไปเพิ่มบัญชีที่ผังบัญชี</Link>
-            ) : (
-              "กรุณาติดต่อผู้ดูแลการเงินให้เพิ่มบัญชีในผังบัญชีก่อน"
-            )}
-          </Banner>
-        ) : (
-          <SelectField
-            label="บัญชีที่ผูก"
-            helper={`แสดงเฉพาะบัญชี${kind === "income" ? "ประเภทรายได้" : "ประเภทค่าใช้จ่าย"}ที่ใช้งานอยู่`}
-            options={accountOptions.map((a) => ({ value: a.key, label: `${a.code} ${a.name}` }))}
-            value={accountKey}
-            onChange={(e) => setAccountChoice(e.target.value)}
-          />
-        )}
-        <Button type="submit" icon={Plus} pending={pending}>
-          เพิ่มหมวดหมู่
-        </Button>
-      </form>
-    </Card>
+    <>
+      <Button type="button" icon={Plus} onClick={() => setOpen(true)}>
+        เพิ่มหมวดหมู่
+      </Button>
+      {open ? (
+        <div className={styles.backdrop} onClick={() => setOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-labelledby={titleId} className={styles.dialog} onClick={(event) => event.stopPropagation()}>
+            <form ref={formRef} onSubmit={submit} className={styles.dialogForm} noValidate>
+              <h2 id={titleId}>เพิ่มหมวดหมู่</h2>
+              {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
+              <SelectField label="ชนิด" options={KINDS.map((k) => ({ value: k.value, label: k.label }))} value={kind} onChange={(e) => setKind(e.target.value as CategoryKind)} />
+              <TextField
+                label="ชื่อหมวดหมู่"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setNameError(undefined);
+                }}
+                autoComplete="off"
+                error={nameError}
+              />
+              <SelectField
+                label="หมวดหลัก"
+                helper="เลือกเมื่อต้องการให้เป็นหมวดย่อย ซ้อนได้สองระดับ"
+                options={[
+                  { value: NO_PARENT, label: "ไม่มี (เป็นหมวดหลัก)" },
+                  ...parentOptions.map((root) => ({ value: root.id, label: root.name })),
+                ]}
+                value={parentId}
+                onChange={(e) => setParentChoice(e.target.value)}
+              />
+              {accountOptions.length === 0 ? (
+                <Banner tone="warning">
+                  ยังไม่มีบัญชี{kind === "income" ? "ประเภทรายได้" : "ประเภทค่าใช้จ่าย"}ที่ใช้งานอยู่สำหรับหมวด{kindLabel}{" "}
+                  {canManageChart ? (
+                    <Link href="/app/settings/accounts">ไปเพิ่มบัญชีที่ผังบัญชี</Link>
+                  ) : (
+                    "กรุณาติดต่อผู้ดูแลการเงินให้เพิ่มบัญชีในผังบัญชีก่อน"
+                  )}
+                </Banner>
+              ) : (
+                <SelectField
+                  label="บัญชีที่ผูก"
+                  helper={`แสดงเฉพาะบัญชี${kind === "income" ? "ประเภทรายได้" : "ประเภทค่าใช้จ่าย"}ที่ใช้งานอยู่`}
+                  options={accountOptions.map((a) => ({ value: a.key, label: `${a.code} ${a.name}` }))}
+                  value={accountKey}
+                  onChange={(e) => setAccountChoice(e.target.value)}
+                />
+              )}
+              <div className={styles.actions}>
+                <Button type="submit" icon={Plus} pending={pending}>
+                  บันทึกหมวดหมู่
+                </Button>
+                <Button type="button" variant="secondary" icon={X} onClick={() => setOpen(false)}>
+                  ปิด
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }

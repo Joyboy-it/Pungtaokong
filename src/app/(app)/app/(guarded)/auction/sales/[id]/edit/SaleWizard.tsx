@@ -1,7 +1,7 @@
 "use client";
 
 import Decimal from "decimal.js";
-import { ArrowLeft, ArrowRight, Plus, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Plus, Search, Send, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { formatThb, sumMoney, toDb } from "@/lib/money";
@@ -14,28 +14,35 @@ import { DateField } from "@/ui/DateField";
 import { focusFirstInvalidSoon } from "@/ui/focus";
 import { MoneyField } from "@/ui/MoneyField";
 import { parseMoneyInput } from "@/ui/money-input";
+import { RadioCards } from "@/ui/RadioCards";
 import { SelectField } from "@/ui/SelectField";
 import { StepProgress } from "@/ui/StepProgress";
 import { TextField } from "@/ui/TextField";
-import { actSaleAction, createSaleDraftAction, saveSaleAction } from "../../../actions";
-import type { BidderChoice } from "../../../actions";
+import { actSaleAction, createSaleDraftAction, saveSaleAction, searchProductsAction } from "../../../actions";
+import type { BidderChoice, ProductChoice } from "../../../actions";
 import { addDays } from "../../../dates";
 import { DAY } from "../../../labels";
 import styles from "../../../auction.module.css";
 import { BidderPicker } from "./BidderPicker";
 
 type EventOption = { id: string; name: string; heldOn: string };
+type AccountChoice = { id: string; name: string };
+type DraftItem = { productId: string | null; description: string; price: string; quantity: number; note: string | null };
 type Draft = {
   id: string;
   event: EventOption;
   bidder: BidderChoice;
-  items: { description: string; price: string }[];
+  items: DraftItem[];
   dueOn: string;
   note: string | null;
+  settlement: "cash" | "installment";
+  cashAccountId: string | null;
 };
 type Props = {
   events: EventOption[];
   bidders: BidderChoice[];
+  products: ProductChoice[];
+  cashAccounts: AccountChoice[];
   initialEventId?: string;
   initialBidder?: BidderChoice;
   draft?: Draft;
@@ -46,26 +53,46 @@ const FAILED = "เชื่อมต่อไม่ได้ กรุณาต
 /** ค่าเริ่มต้นวันครบกำหนด = วันประมูล + 14 วัน (ตรงกับฝั่งเซิร์ฟเวอร์) */
 const DEFAULT_DUE_DAYS = 14;
 
-type Row = { description: string; price: string };
+type Row = { productId: string; name: string; price: string; quantity: string; note: string };
 type Errors = {
   event?: string;
   bidder?: string;
   items?: string;
-  rows?: Record<number, { description?: string; price?: string }>;
+  rows?: Record<number, { product?: string; price?: string; quantity?: string }>;
   dueOn?: string;
+  account?: string;
 };
 
-export function SaleWizard({ events, bidders, initialEventId, initialBidder, draft }: Props) {
+const blankRow = (): Row => ({ productId: "", name: "", price: "", quantity: "1", note: "" });
+
+function rowAmount(row: Row): Decimal | null {
+  const price = parseMoneyInput(row.price);
+  const quantity = Number(row.quantity);
+  if (!price || price.lte(0) || !Number.isInteger(quantity) || quantity < 1) return null;
+  return price.mul(quantity);
+}
+
+export function SaleWizard({ events, bidders, products, cashAccounts, initialEventId, initialBidder, draft }: Props) {
   const router = useRouter();
   const [step, setStep] = useState(draft ? 2 : 1);
   const [id, setId] = useState<string | null>(draft?.id ?? null);
   const [eventId, setEventId] = useState(draft?.event.id ?? initialEventId ?? "");
   const [bidder, setBidder] = useState<BidderChoice | null>(draft?.bidder ?? initialBidder ?? null);
+  const [catalog, setCatalog] = useState<ProductChoice[]>(products);
+  const [query, setQuery] = useState("");
   const [rows, setRows] = useState<Row[]>(() =>
     draft && draft.items.length > 0
-      ? draft.items.map((item) => ({ description: item.description, price: formatThb(new Decimal(item.price)) }))
-      : [{ description: "", price: "" }],
+      ? draft.items.map((item) => ({
+          productId: item.productId ?? "",
+          name: item.description,
+          price: formatThb(new Decimal(item.price)),
+          quantity: String(item.quantity),
+          note: item.note ?? "",
+        }))
+      : [blankRow()],
   );
+  const [settlement, setSettlement] = useState<"cash" | "installment">(draft?.settlement ?? "installment");
+  const [cashAccountId, setCashAccountId] = useState(draft?.cashAccountId ?? "");
   const [dueOn, setDueOn] = useState(draft?.dueOn ?? "");
   const [note, setNote] = useState(draft?.note ?? "");
   const [errors, setErrors] = useState<Errors>({});
@@ -88,11 +115,7 @@ export function SaleWizard({ events, bidders, initialEventId, initialBidder, dra
 
   const event = draft?.event ?? events.find((e) => e.id === eventId) ?? null;
   const locked = id !== null;
-  const prices = rows.flatMap((row) => {
-    const value = parseMoneyInput(row.price);
-    return value && value.gt(0) ? [value] : [];
-  });
-  const total = sumMoney(prices);
+  const total = sumMoney(rows.flatMap((row) => { const amount = rowAmount(row); return amount ? [amount] : []; }));
 
   async function guarded(work: () => Promise<boolean>): Promise<boolean> {
     if (busy.current) return false;
@@ -142,25 +165,35 @@ export function SaleWizard({ events, bidders, initialEventId, initialBidder, dra
 
   async function nextFromStep2() {
     const rowErrors: NonNullable<Errors["rows"]> = {};
+    const nextErrors: Errors = {};
+    if (settlement === "cash" && cashAccountId === "") nextErrors.account = "กรุณาเลือกบัญชีเงินสด";
     rows.forEach((row, index) => {
-      const problems: { description?: string; price?: string } = {};
-      if (row.description.trim() === "") problems.description = "กรุณากรอกชื่อรายการสินค้า";
+      const problems: { product?: string; price?: string; quantity?: string } = {};
+      if (row.productId === "") problems.product = "กรุณาเลือกสินค้า";
       const value = parseMoneyInput(row.price);
       if (row.price.trim() === "") problems.price = "กรุณากรอกราคา";
       else if (value === null) problems.price = "ราคาไม่ถูกต้อง กรอกเป็นตัวเลข เช่น 12,500.00";
       else if (value.lte(0)) problems.price = "ราคาต้องมากกว่า 0";
-      if (problems.description || problems.price) rowErrors[index] = problems;
+      if (!/^\d+$/.test(row.quantity.trim()) || Number(row.quantity) < 1) problems.quantity = "กรุณากรอกจำนวนอย่างน้อย 1";
+      if (problems.product || problems.price || problems.quantity) rowErrors[index] = problems;
     });
     const hasRowErrors = Object.keys(rowErrors).length > 0;
-    setErrors({ rows: rowErrors });
-    if (hasRowErrors) {
+    setErrors({ ...nextErrors, rows: rowErrors });
+    if (hasRowErrors || nextErrors.account) {
       focusFirstInvalidSoon(bodyRef.current);
       return;
     }
     const ok = await guarded(async () => {
       const result = await saveSaleAction({
         id: id as string,
-        items: rows.map((row) => ({ description: row.description.trim(), price: toDb(parseMoneyInput(row.price) as Decimal) })),
+        settlement,
+        ...(settlement === "cash" ? { cashAccountId } : {}),
+        items: rows.map((row) => ({
+          productId: row.productId,
+          price: toDb(parseMoneyInput(row.price) as Decimal),
+          quantity: Number(row.quantity),
+          ...(row.note.trim() ? { note: row.note.trim() } : {}),
+        })),
       });
       if (!result.ok) {
         setError(result.message);
@@ -211,13 +244,31 @@ export function SaleWizard({ events, bidders, initialEventId, initialBidder, dra
     if (ok) router.push(`/app/auction/sales/${id}`);
   }
 
+  async function searchCatalog() {
+    const result = await searchProductsAction({ q: query });
+    if (result.ok) setCatalog(result.rows);
+  }
+
+  function chooseProduct(index: number, productId: string) {
+    const product = catalog.find((item) => item.id === productId) ?? products.find((item) => item.id === productId);
+    setRow(index, {
+      productId,
+      name: product?.name ?? "",
+      ...(product ? { price: formatThb(new Decimal(product.salePrice)) } : {}),
+    });
+  }
+
   function setRow(index: number, patch: Partial<Row>) {
     setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
     setErrors((current) => ({ ...current, rows: { ...current.rows, [index]: {} } }));
   }
 
   const rowErrors = errors.rows ?? {};
-  const addHref = `/app/auction/bidders/new?return=${encodeURIComponent(`/app/auction/sales/new${eventId ? `?event=${eventId}` : ""}`)}`;
+  const choices = [
+    ...catalog,
+    ...products.filter((product) => rows.some((row) => row.productId === product.id) && !catalog.some((item) => item.id === product.id)),
+  ];
+  const addHref = `/app/parties/new?return=${encodeURIComponent(`/app/auction/sales/new${eventId ? `?event=${eventId}` : ""}`)}`;
 
   return (
     <div ref={bodyRef} className={styles.form}>
@@ -284,24 +335,70 @@ export function SaleWizard({ events, bidders, initialEventId, initialBidder, dra
           <p>
             ผู้ประมูล {bidder?.name} · {event?.name}
           </p>
+          <div className={styles.search}>
+            <TextField label="ค้นหาสินค้า" helper="พิมพ์ชื่อ รหัส หรือสถานที่ แล้วกดค้นหา" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" />
+            <Button type="button" variant="secondary" icon={Search} onClick={searchCatalog}>
+              ค้นหา
+            </Button>
+          </div>
+          <RadioCards
+            name="settlement"
+            legend="วิธีรับเงินตอนขาย"
+            value={settlement}
+            options={[
+              { value: "installment", label: "ผ่อนชำระ", hint: "บันทึกยอดขายก่อน แล้วรับเงินทีหลัง" },
+              { value: "cash", label: "เงินสดเต็มจำนวน", hint: "ผู้ตรวจบันทึกยอดขายและรับเงินสดพร้อมกัน" },
+            ]}
+            onChange={setSettlement}
+          />
+          {settlement === "cash" ? (
+            <SelectField
+              id="sale-cash-account"
+              label="บัญชีเงินสด"
+              value={cashAccountId}
+              options={[{ value: "", label: "เลือกบัญชีเงินสด" }, ...cashAccounts.map((account) => ({ value: account.id, label: account.name }))]}
+              onChange={(e) => {
+                setCashAccountId(e.target.value);
+                setErrors((current) => ({ ...current, account: undefined }));
+              }}
+              error={errors.account}
+            />
+          ) : null}
           {rows.map((row, index) => (
             <fieldset key={index} className={styles.lineBox}>
               <h3>{`รายการที่ ${index + 1}`}</h3>
+              <SelectField
+                id={`item-${index}-product`}
+                label="สินค้า"
+                value={row.productId}
+                options={[{ value: "", label: "เลือกสินค้า" }, ...choices.map((product) => ({ value: product.id, label: `${product.name} (${product.code})` }))]}
+                onChange={(e) => chooseProduct(index, e.target.value)}
+                error={rowErrors[index]?.product}
+              />
+              {row.productId ? (
+                <p className={styles.statusNote}>
+                  {choices.find((product) => product.id === row.productId)?.location ?? "ไม่ระบุสถานที่"} · จำนวนในทะเบียน{" "}
+                  {choices.find((product) => product.id === row.productId)?.stockQty ?? "—"} {choices.find((product) => product.id === row.productId)?.unit ?? ""}
+                </p>
+              ) : null}
               <TextField
-                id={`item-${index}-description`}
-                label="ชื่อรายการสินค้า"
-                value={row.description}
-                onChange={(e) => setRow(index, { description: e.target.value })}
+                id={`item-${index}-quantity`}
+                label="จำนวน"
+                value={row.quantity}
+                onChange={(e) => setRow(index, { quantity: e.target.value })}
+                inputMode="numeric"
                 autoComplete="off"
-                error={rowErrors[index]?.description}
+                error={rowErrors[index]?.quantity}
               />
               <MoneyField
                 id={`item-${index}-price`}
                 label="ราคา (บาท)"
+                helper="แก้ราคาประมูลได้ ราคาเริ่มต้นมาจากทะเบียน"
                 value={row.price}
                 onChange={(value) => setRow(index, { price: value })}
                 error={rowErrors[index]?.price}
               />
+              <TextField id={`item-${index}-note`} label="หมายเหตุของรายการ" helper="ไม่บังคับ" value={row.note} onChange={(e) => setRow(index, { note: e.target.value })} autoComplete="off" />
               {rows.length > 1 ? (
                 <Button variant="secondary" icon={Trash2} onClick={() => setRows((current) => current.filter((_, i) => i !== index))}>
                   ลบรายการ
@@ -309,7 +406,7 @@ export function SaleWizard({ events, bidders, initialEventId, initialBidder, dra
               ) : null}
             </fieldset>
           ))}
-          <Button variant="secondary" icon={Plus} onClick={() => setRows((current) => [...current, { description: "", price: "" }])}>
+          <Button variant="secondary" icon={Plus} onClick={() => setRows((current) => [...current, blankRow()])}>
             เพิ่มรายการ
           </Button>
           <p className={styles.total}>รวม {formatThb(total)} บาท</p>
@@ -360,10 +457,17 @@ export function SaleWizard({ events, bidders, initialEventId, initialBidder, dra
               <dt>รอบประมูล</dt>
               <dd>{event?.name}</dd>
             </div>
+            <div className={styles.summaryRow}>
+              <dt>วิธีรับเงิน</dt>
+              <dd>{settlement === "cash" ? "เงินสดเต็มจำนวน" : "ผ่อนชำระ"}</dd>
+            </div>
             {rows.map((row, index) => (
               <div key={index} className={styles.summaryRow}>
-                <dt>{row.description.trim()}</dt>
-                <dd className={styles.amount}>{formatThb(parseMoneyInput(row.price) ?? new Decimal(0))} บาท</dd>
+                <dt>
+                  {row.name.trim() || "สินค้า"} × {row.quantity}
+                  {row.note.trim() ? ` (${row.note.trim()})` : ""}
+                </dt>
+                <dd className={styles.amount}>{formatThb(rowAmount(row) ?? new Decimal(0))} บาท</dd>
               </div>
             ))}
             <div className={styles.summaryRow}>

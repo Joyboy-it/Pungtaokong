@@ -18,7 +18,7 @@ import styles from "./LoginForm.module.css";
 export function LoginForm({ language = "th" }: { language?: Language }) {
   const router = useRouter();
   const [currentLanguage, setCurrentLanguage] = useState<Language>(language);
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [pending, setPending] = useState(false);
@@ -35,7 +35,10 @@ export function LoginForm({ language = "th" }: { language?: Language }) {
     void (async () => {
       let navigating = false;
       try {
-        const result = await authClient.signIn.email({ email: email.trim(), password });
+        const value = identifier.trim();
+        const result = value.includes("@")
+          ? await authClient.signIn.email({ email: value, password })
+          : await authClient.signIn.username({ username: value, password });
         if (result.error) {
           setMessage(loginMessage(errorKind(result.error, "invalid_credentials")));
           return;
@@ -62,11 +65,14 @@ export function LoginForm({ language = "th" }: { language?: Language }) {
 
       <form onSubmit={signInWithPassword} className={styles.fields} noValidate>
         <TextField
-          label={translate(currentLanguage, "login.email")}
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          label={translate(currentLanguage, "login.identifier")}
+          helper={translate(currentLanguage, "login.identifierHint")}
+          type="text"
+          value={identifier}
+          onChange={(e) => setIdentifier(e.target.value)}
           autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
         />
         <TextField
           label={translate(currentLanguage, "login.password")}

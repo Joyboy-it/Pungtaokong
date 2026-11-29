@@ -32,7 +32,7 @@ export default async function PayExpensePage({ params }: { params: Promise<{ id:
       <>
         <BackLink href={`/app/expenses/${id}`} />
         <h1>จ่ายเงิน</h1>
-        <Banner tone="warning">รายการนี้ยังไม่อยู่ในสถานะที่จ่ายเงินได้ จ่ายเงินได้เฉพาะรายจ่ายที่อนุมัติแล้วและยังไม่ได้จ่าย</Banner>
+        <Banner tone="warning">รายการนี้ยังไม่อยู่ในสถานะที่จ่ายเงินได้ จ่ายเงินได้หลังผู้ตรวจผ่านแล้วและยังไม่ได้จ่าย</Banner>
       </>
     );
   }

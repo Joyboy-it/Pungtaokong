@@ -39,19 +39,17 @@ describe("navItemsFor", () => {
     }
   });
 
-  it("shows คิวงาน only to roles that review or approve", () => {
+  it("shows คิวงาน only to a checker", () => {
     for (const role of ALL_ROLES) {
       const items = navItemsFor({ id: "u", roles: [role], approverTier: 1 });
-      expect(items.some((i) => i.href === "/app/queue" && i.labelKey === "nav.queue" && i.icon === "queue")).toBe(
-        role === "checker" || role === "approver",
-      );
+      expect(items.some((i) => i.href === "/app/queue" && i.labelKey === "nav.queue" && i.icon === "queue")).toBe(role === "checker");
     }
   });
 
   it("shows รายรับ to every role except system_admin alone", () => {
     for (const role of ALL_ROLES) {
       const items = navItemsFor({ id: "u", roles: [role], approverTier: 1 });
-      expect(items.some((i) => i.href === "/app/auction" && i.labelKey === "nav.income" && i.icon === "income")).toBe(
+      expect(items.some((i) => i.href === "/app/income" && i.labelKey === "nav.income" && i.icon === "income")).toBe(
         role !== "system_admin",
       );
     }

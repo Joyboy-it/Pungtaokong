@@ -1,11 +1,9 @@
-﻿import { ArrowLeft } from "lucide-react";
-import { notFound } from "next/navigation";
+﻿import { notFound } from "next/navigation";
 import { withTransaction } from "@/lib/db";
 import { can, listUsers } from "@/modules/identity";
-import { LinkButton } from "@/ui/LinkButton";
 import { requirePageActor } from "../../../../guard";
+import { PageHead } from "../../../PageHead";
 import { NoPermission } from "../NoPermission";
-import styles from "../users.module.css";
 import { RoleEditor } from "./RoleEditor";
 
 export default async function EditUserPage({ params }: { params: Promise<{ id: string }> }) {
@@ -19,12 +17,12 @@ export default async function EditUserPage({ params }: { params: Promise<{ id: s
 
   return (
     <>
-      <div className={styles.toolbar}>
-        <LinkButton href="/app/settings/users" variant="secondary" icon={ArrowLeft}>
-          ย้อนกลับ
-        </LinkButton>
-      </div>
-      <RoleEditor user={{ id: user.id, name: user.name, email: user.email, roles: user.roles }} />
+      <PageHead
+        backHref="/app/settings/users"
+        title={user.name}
+        description="ตั้งชื่อสำหรับเข้าสู่ระบบ บทบาท และรหัสผ่าน"
+      />
+      <RoleEditor user={{ id: user.id, name: user.name, email: user.email, username: user.username, roles: user.roles }} />
     </>
   );
 }

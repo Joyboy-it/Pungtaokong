@@ -1,9 +1,9 @@
-export const GENERAL = "general";
 export const MAX_FILES = 10;
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const BACKDATE_LIMIT_DAYS = 7;
 
-export type Line = { key: string; categoryId: string; description: string; amount: string };
+/** ยอดบรรทัดไม่เก็บในฟอร์ม คำนวณจาก quantity × unitPrice เสมอ */
+export type Line = { key: string; categoryId: string; description: string; quantity: string; unitPrice: string };
 export type WizardFile = { id: string; fileName: string; kind: string; size: number };
 
 export type Form = {
@@ -12,8 +12,6 @@ export type Form = {
   expenseDate: string;
   backdatedReason: string;
   lines: Line[];
-  /** null = ยังไม่เลือก, GENERAL = เงินทั่วไป, นอกนั้นเป็น id ของวัตถุประสงค์ */
-  purpose: string | null;
   noEvidence: boolean;
   noEvidenceReason: string;
   ackReason: string;
@@ -24,8 +22,7 @@ export type Errors = {
   expenseDate?: string;
   backdatedReason?: string;
   lines?: string;
-  lineErrors?: Record<string, { categoryId?: string; amount?: string }>;
-  purpose?: string;
+  lineErrors?: Record<string, { categoryId?: string; quantity?: string; unitPrice?: string }>;
   noEvidence?: string;
   noEvidenceReason?: string;
   ackReason?: string;

@@ -9,3 +9,6 @@ src/generated/
 # secrets
 .env*
 !.env.example
+
+# โปรเจกต์เก่า เก็บไว้ในเครื่องเท่านั้น
+document/

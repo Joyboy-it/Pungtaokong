@@ -7,14 +7,9 @@ import { DocumentError } from "@/modules/documents";
 import { ExpenseError } from "@/modules/expenses";
 import { LedgerError } from "@/modules/ledger";
 import { ReversalError } from "@/modules/reversals";
-import { SettingsError } from "@/modules/settings";
 import { TreasuryError } from "@/modules/treasury";
 
 describe("domainErrorMessage", () => {
-  it("maps NO_LIMITS to the Thai setup message", () => {
-    expect(domainErrorMessage(new SettingsError("NO_LIMITS", "x"))).toBe("ยังไม่ได้ตั้งวงเงินอนุมัติ กรุณาแจ้งผู้ดูแลระบบ");
-  });
-
   it("INCOMPLETE names the missing fields in Thai", () => {
     const message = domainErrorMessage(new ExpenseError("INCOMPLETE", "x", ["payee", "lines", "chequeNo"]));
     expect(message).toBe("กรอกข้อมูลให้ครบก่อน ยังขาด: ผู้รับเงิน, รายการ, เลขที่เช็ค");
@@ -22,9 +17,9 @@ describe("domainErrorMessage", () => {
 
   it("covers every code of every module with a Thai sentence", () => {
     const samples = [
-      new TreasuryError("PURPOSE_INSUFFICIENT", "x"),
+      new TreasuryError("OPENING_EXISTS", "x"),
       new ApprovalError("SAME_AS_MAKER", "x"),
-      new ReversalError("PURPOSE_NEGATIVE", "x"),
+      new ReversalError("ALREADY_REVERSED", "x"),
       new DocumentError("TOO_LARGE", "x"),
       new ExpenseError("DUPLICATE_UNACKNOWLEDGED", "x"),
       new LedgerError("ACCOUNT_NOT_FOUND", "x"),

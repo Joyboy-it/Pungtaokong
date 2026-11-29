@@ -19,7 +19,7 @@ export default async function EditExpensePage({ params }: { params: Promise<{ id
   try {
     data = await withTransaction(async (tx) => ({
       detail: await expenses.get(tx, actor, id),
-      options: await loadWizardOptions(tx, actor),
+      options: await loadWizardOptions(tx),
     }));
   } catch (error) {
     if (error instanceof ExpenseError && error.code === "NOT_FOUND") notFound();
@@ -38,23 +38,24 @@ export default async function EditExpensePage({ params }: { params: Promise<{ id
   }
 
   return (
-    <>
-      <BackLink href={`/app/expenses/${id}`} />
-      <ExpenseWizard
-        categories={options.categories}
-        purposes={options.purposes}
-        draft={{
-          id: detail.id,
-          payee: detail.payee,
-          vendorRef: detail.vendorRef,
-          expenseDate: detail.expenseDate,
-          backdatedReason: detail.backdatedReason,
-          purposeId: detail.purposeId,
-          noEvidenceReason: detail.noEvidenceReason,
-          lines: detail.lines.map((l) => ({ categoryId: l.categoryId, description: l.description, amount: l.amount })),
-          files: detail.files.map((f) => ({ id: f.id, fileName: f.fileName, kind: f.kind, size: f.size })),
-        }}
-      />
-    </>
+    <ExpenseWizard
+      backHref={`/app/expenses/${id}`}
+      categories={options.categories}
+      draft={{
+        id: detail.id,
+        payee: detail.payee,
+        vendorRef: detail.vendorRef,
+        expenseDate: detail.expenseDate,
+        backdatedReason: detail.backdatedReason,
+        noEvidenceReason: detail.noEvidenceReason,
+        lines: detail.lines.map((l) => ({
+          categoryId: l.categoryId,
+          description: l.description,
+          quantity: l.quantity,
+          unitPrice: l.unitPrice,
+        })),
+        files: detail.files.map((f) => ({ id: f.id, fileName: f.fileName, kind: f.kind, size: f.size })),
+      }}
+    />
   );
 }

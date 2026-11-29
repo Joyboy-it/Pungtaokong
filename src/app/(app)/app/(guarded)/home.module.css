@@ -4,12 +4,6 @@
   gap: var(--space-md);
 }
 
-.note {
-  margin: 0;
-  color: var(--color-muted-foreground);
-  font-weight: 600;
-}
-
 .menuSection h2 {
   margin-top: 0;
   color: var(--color-foreground);
@@ -23,12 +17,11 @@
 
 .card {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  height: 100%;
-  min-height: 168px;
-  padding: 16px;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 12px 14px;
   border: 1px solid rgb(255 255 255 / 0.65);
   border-radius: var(--radius-glass);
   background: rgb(255 255 255 / 0.55);
@@ -48,22 +41,11 @@
   outline-offset: 2px;
 }
 
-.cardTop {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  width: 100%;
-}
-
-.chevron {
-  color: var(--color-muted-foreground);
-}
-
 .moduleIcon {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
   flex: none;
   border-radius: 14px;
   color: var(--tile-ink);
@@ -103,35 +85,17 @@
 }
 
 .moduleText strong,
-.moduleText small,
-.count {
+.moduleText small {
   display: block;
 }
 
 .moduleText strong {
-  font-size: var(--fs-h3);
+  font-size: var(--fs-body);
 }
 
-.moduleText small,
-.count {
+.moduleText small {
   color: var(--color-muted-foreground);
   font-weight: 500;
-}
-
-.count strong {
-  color: var(--color-foreground);
-  font-variant-numeric: tabular-nums;
-}
-
-.badge {
-  margin-top: 4px;
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: #fef3c7;
-  color: var(--tile-amber-to);
-  font-size: var(--fs-small);
-  font-style: normal;
-  font-weight: 700;
 }
 
 @media (min-width: 640px) {

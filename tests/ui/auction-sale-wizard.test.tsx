@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   saveSaleAction: vi.fn(),
   actSaleAction: vi.fn(),
   searchBiddersAction: vi.fn(),
+  searchProductsAction: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -20,6 +21,7 @@ vi.mock("@/app/(app)/app/(guarded)/auction/actions", () => ({
   saveSaleAction: mocks.saveSaleAction,
   actSaleAction: mocks.actSaleAction,
   searchBiddersAction: mocks.searchBiddersAction,
+  searchProductsAction: mocks.searchProductsAction,
 }));
 
 import { SaleWizard } from "@/app/(app)/app/(guarded)/auction/sales/[id]/edit/SaleWizard";
@@ -27,6 +29,7 @@ import { SaleWizard } from "@/app/(app)/app/(guarded)/auction/sales/[id]/edit/Sa
 const SALE_ID = "22222222-2222-4222-8222-222222222222";
 const EVENT = { id: "33333333-3333-4333-8333-333333333333", name: "ประมูลปีใหม่", heldOn: "2026-11-01" };
 const BIDDER = { id: "44444444-4444-4444-8444-444444444444", code: "BID-2026-0001", name: "คุณสมชาย ใจดี", phone: "0812345678" };
+const PRODUCT = { id: "55555555-5555-4555-8555-555555555555", code: "P001", name: "พระบูชา", location: "อยุธยา", salePrice: "12500.00", unit: "องค์", stockQty: 3 };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -37,7 +40,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 function renderNew() {
-  return render(<SaleWizard events={[EVENT]} bidders={[BIDDER]} />);
+  return render(<SaleWizard events={[EVENT]} bidders={[BIDDER]} products={[PRODUCT]} cashAccounts={[]} />);
 }
 
 async function throughStep1(user: ReturnType<typeof userEvent.setup>) {
@@ -47,8 +50,7 @@ async function throughStep1(user: ReturnType<typeof userEvent.setup>) {
 }
 
 async function throughStep2(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText("ชื่อรายการสินค้า"), "พระบูชา");
-  await user.type(screen.getByLabelText("ราคา (บาท)"), "12500");
+  await user.selectOptions(screen.getByLabelText("สินค้า"), PRODUCT.id);
   await user.click(screen.getByRole("button", { name: "ถัดไป" }));
 }
 
@@ -76,11 +78,12 @@ describe("SaleWizard", () => {
     const user = userEvent.setup();
     renderNew();
     await throughStep1(user);
-    await screen.findByLabelText("ชื่อรายการสินค้า");
+    await screen.findByLabelText("สินค้า");
     expect(screen.getByLabelText("ราคา (บาท)").getAttribute("inputmode")).toBe("decimal");
+    expect(screen.getByLabelText("จำนวน")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "ถัดไป" }));
-    expect(screen.getByText("กรุณากรอกชื่อรายการสินค้า")).toBeTruthy();
+    expect(screen.getByText("กรุณาเลือกสินค้า")).toBeTruthy();
     expect(screen.getByText("กรุณากรอกราคา")).toBeTruthy();
     expect(mocks.saveSaleAction).not.toHaveBeenCalled();
   });
@@ -103,18 +106,22 @@ describe("SaleWizard", () => {
     const user = userEvent.setup();
     renderNew();
     await throughStep1(user);
-    await screen.findByLabelText("ชื่อรายการสินค้า");
+    await screen.findByLabelText("สินค้า");
     await throughStep2(user);
 
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("วันครบกำหนดชำระ"));
-    expect(mocks.saveSaleAction).toHaveBeenCalledWith({ id: SALE_ID, items: [{ description: "พระบูชา", price: "12500.00" }] });
+    expect(mocks.saveSaleAction).toHaveBeenCalledWith({
+      id: SALE_ID,
+      settlement: "installment",
+      items: [{ productId: PRODUCT.id, price: "12500.00", quantity: 1 }],
+    });
     expect((screen.getByLabelText("วันครบกำหนดชำระ") as HTMLInputElement).value).toBe("2026-11-15");
 
     await user.click(screen.getByRole("button", { name: "ถัดไป" }));
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("ตรวจสอบก่อนยืนยัน"));
     expect(mocks.saveSaleAction).toHaveBeenLastCalledWith({ id: SALE_ID, dueOn: "2026-11-15", note: "" });
     expect(screen.getByText("คุณสมชาย ใจดี")).toBeTruthy();
-    expect(screen.getByText("พระบูชา")).toBeTruthy();
+    expect(screen.getByText(/พระบูชา/)).toBeTruthy();
     expect(screen.getAllByText(/12,500\.00 บาท/).length).toBeGreaterThanOrEqual(2);
     expect(mocks.actSaleAction).not.toHaveBeenCalled();
   });
@@ -123,7 +130,7 @@ describe("SaleWizard", () => {
     const user = userEvent.setup();
     renderNew();
     await throughStep1(user);
-    await screen.findByLabelText("ชื่อรายการสินค้า");
+    await screen.findByLabelText("สินค้า");
     await throughStep2(user);
     await screen.findByLabelText("วันครบกำหนดชำระ");
     await user.click(screen.getByRole("button", { name: "ถัดไป" }));
@@ -143,7 +150,7 @@ describe("SaleWizard", () => {
     const user = userEvent.setup();
     renderNew();
     await throughStep1(user);
-    await screen.findByLabelText("ชื่อรายการสินค้า");
+    await screen.findByLabelText("สินค้า");
     await throughStep2(user);
     const due = await screen.findByLabelText("วันครบกำหนดชำระ");
     await user.clear(due);
@@ -158,7 +165,7 @@ describe("SaleWizard", () => {
     const user = userEvent.setup();
     renderNew();
     await throughStep1(user);
-    await screen.findByLabelText("ชื่อรายการสินค้า");
+    await screen.findByLabelText("สินค้า");
     await throughStep2(user);
     expect(await screen.findByText("บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("ระบุรายการสินค้า");
@@ -169,11 +176,22 @@ describe("SaleWizard", () => {
       <SaleWizard
         events={[]}
         bidders={[]}
-        draft={{ id: SALE_ID, event: EVENT, bidder: BIDDER, items: [{ description: "พระบูชา", price: "12500.00" }], dueOn: "2026-11-20", note: null }}
+        products={[PRODUCT]}
+        cashAccounts={[]}
+        draft={{
+          id: SALE_ID,
+          event: EVENT,
+          bidder: BIDDER,
+          items: [{ productId: PRODUCT.id, description: "พระบูชา", price: "12500.00", quantity: 1, note: null }],
+          dueOn: "2026-11-20",
+          note: null,
+          settlement: "installment",
+          cashAccountId: null,
+        }}
       />,
     );
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("ระบุรายการสินค้า");
-    expect((screen.getByLabelText("ชื่อรายการสินค้า") as HTMLInputElement).value).toBe("พระบูชา");
+    expect((screen.getByLabelText("สินค้า") as HTMLSelectElement).value).toBe(PRODUCT.id);
     expect((screen.getByLabelText("ราคา (บาท)") as HTMLInputElement).value).toBe("12,500.00");
     expect(mocks.createSaleDraftAction).not.toHaveBeenCalled();
   });

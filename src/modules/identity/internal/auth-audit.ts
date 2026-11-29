@@ -22,6 +22,8 @@ function classify(info: AuthRequestInfo): Described {
   switch (info.path) {
     case "/sign-in/email":
       return info.newSession ? { action: "sign_in", method: "password" } : null;
+    case "/sign-in/username":
+      return info.newSession ? { action: "sign_in", method: "username" } : null;
     case "/change-password":
       return { action: "change_password" };
     default:

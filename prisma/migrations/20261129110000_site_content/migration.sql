@@ -1,11 +1,3 @@
-node.exe : npm warn Unknown env config "devdir". This will stop working in the next major version of npm. See `npm 
-At line:1 char:1
-+ & "C:\Program Files\nodejs/node.exe" "C:\Users\DELL Latitude 7420\App ...
-+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    + CategoryInfo          : NotSpecified: (npm warn Unknow...config options.:String) [], RemoteException
-    + FullyQualifiedErrorId : NativeCommandError
- 
-
 -- CreateTable
 CREATE TABLE "site_projects" (
     "id" UUID NOT NULL,

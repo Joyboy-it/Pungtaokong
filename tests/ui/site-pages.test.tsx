@@ -2,15 +2,31 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+const consent = vi.hoisted(() => ({ value: undefined as string | undefined }));
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      name === "pungtaokong-consent" && consent.value !== undefined ? { name, value: consent.value } : undefined,
+  }),
+}));
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND");
   },
+  useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock("@/app/(public)/(site)/site-data", async () => (await import("../helpers/site-fixtures")).siteDataMock());
+// ตัวอ่านพลิกหน้าทดสอบแยกใน site-flipbook.test.tsx ที่นี่ตรวจเฉพาะว่าหน้าส่งข้อมูลถูกต้อง
+vi.mock("@/app/(public)/(site)/_components/FlipBook", () => ({
+  FlipBook: (props: { title: string; pageMediaIds: string[]; thumbMediaIds: string[]; pageWidth: number; pageHeight: number }) => (
+    <div data-testid="flipbook" data-pages={props.pageMediaIds.length} data-thumbs={props.thumbMediaIds.length} data-ratio={props.pageWidth / props.pageHeight} />
+  ),
+}));
 
 import AboutPage from "@/app/(public)/(site)/about/page";
-import BoardPage from "@/app/(public)/(site)/board/page";
+import BooksPage from "@/app/(public)/(site)/books/page";
+import BookDetailPage from "@/app/(public)/(site)/books/[slug]/page";
 import ContactPage from "@/app/(public)/(site)/contact/page";
 import DonatePage from "@/app/(public)/(site)/donate/page";
 import NewsPage from "@/app/(public)/(site)/news/page";
@@ -22,16 +38,19 @@ import SponsorsPage from "@/app/(public)/(site)/sponsors/page";
 import StoriesPage from "@/app/(public)/(site)/stories/page";
 import * as data from "@/app/(public)/(site)/site-data";
 import { resolveConfig } from "@/app/(public)/(site)/config";
-import { NEWS, PROJECTS, page } from "../helpers/site-fixtures";
+import { BOOKS, NEWS, PROJECTS, page } from "../helpers/site-fixtures";
 
-afterEach(cleanup);
+afterEach(() => {
+  consent.value = undefined;
+  cleanup();
+});
 
 describe("site pages", () => {
   it.each([
     ["about", () => AboutPage(), "เกี่ยวกับเรา"],
     ["projects", () => ProjectsPage(), "โครงการและกิจกรรม"],
     ["news", () => NewsPage(), "ข่าวสารและบทความ"],
-    ["board", () => BoardPage(), "บอร์ดประกาศ"],
+    ["books", () => BooksPage(), "วารสารและหนังสือ"],
     ["stories", () => StoriesPage(), "เสียงจากผู้รับประโยชน์และผู้บริจาค"],
     ["sponsors", () => SponsorsPage(), "ผู้สนับสนุนหลัก"],
     ["donate", () => DonatePage(), "บริจาค"],
@@ -79,11 +98,49 @@ describe("site pages", () => {
 
   it("the contact page lists only the filled-in contact rows", async () => {
     vi.mocked(data.getConfig).mockResolvedValueOnce(
-      resolveConfig({ contact: { address: "", phone: "02-111-1111", email: "", hours: "", lineOa: "" } }),
+      resolveConfig({ contact: { address: "", phone: "02-111-1111", email: "", hours: "", lineOa: "", mapUrl: null } }),
     );
     render(await ContactPage());
     expect(screen.getByText("โทรศัพท์")).toBeTruthy();
     expect(screen.queryByText("อีเมล")).toBeNull();
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(screen.queryByRole("button", { name: "แสดงแผนที่" })).toBeNull();
+  });
+
+  it("keeps the contact map unloaded until the visitor allows it", async () => {
+    render(await ContactPage());
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(screen.getByText("แผนที่ยังไม่โหลด")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "แสดงแผนที่" })).toBeTruthy();
+    const link = screen.getByRole("link", { name: /เปิดใน Google Maps/ });
+    expect(link.getAttribute("href")).toBe("https://www.google.com/maps/search/?api=1&query=13.6496069,100.5209709");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toContain("noopener");
+  });
+
+  it("shows the Google map after the visitor allows it", async () => {
+    consent.value = "1.f0.m1";
+    render(await ContactPage());
+    const frame = screen.getByTitle("แผนที่มูลนิธิ");
+    expect(frame.getAttribute("src")).toContain("https://www.google.com/maps/embed?pb=");
+    expect(screen.queryByRole("button", { name: "แสดงแผนที่" })).toBeNull();
+  });
+
+  it("the privacy page names the cookies that exist and does not claim a contact form or analytics", async () => {
+    render(await PrivacyPage());
+    expect(screen.getByText(/ต้องให้ผู้เชี่ยวชาญด้านกฎหมายของมูลนิธิตรวจ/)).toBeTruthy();
+    const page = screen.getByRole("main").textContent ?? "";
+    expect(page).toContain("ไม่มีแบบฟอร์มที่เก็บข้อมูลส่วนบุคคล");
+    expect(page).toContain("คุกกี้ความยินยอม (pungtaokong-consent)");
+    expect(page).toContain("คุกกี้เซสชันมีเฉพาะหลังเจ้าหน้าที่เข้าสู่ระบบ");
+    expect(page).toContain("คุกกี้ภาษามีเฉพาะเมื่อเปลี่ยนภาษา");
+    expect(page).toContain("ไม่โหลดจนกว่าผู้เยี่ยมชมจะอนุญาต");
+    expect(page).toContain("ไม่มีโฆษณา และไม่มีเครื่องมือวิเคราะห์การเข้าชม");
+    expect(page).toContain("ที่อยู่ของมูลนิธิ (กรุณาแก้ไข)");
+    expect(page).toContain("02-000-0000");
+    expect(page).toContain("contact@example.org");
+    expect(page).toContain("4 ธันวาคม 2569");
+    expect(screen.getByRole("link", { name: "ติดต่อเรา" }).getAttribute("href")).toBe("/contact");
   });
 
   it("every project and news item has a detail page with a labelled back button", async () => {
@@ -99,7 +156,24 @@ describe("site pages", () => {
     }
   });
 
+  it("the books list links each book card to its reader", async () => {
+    render(await BooksPage());
+    expect(screen.getByRole("link", { name: /วารสารมูลนิธิ ฉบับปีใหม่/ }).getAttribute("href")).toBe("/books/b1");
+    expect(screen.getByText(/อ่านแบบพลิกหน้า \(4 หน้า\)/)).toBeTruthy();
+  });
+
+  it("a book page gives the reader every page and thumbnail with the page ratio, and a labelled back button", async () => {
+    render(await BookDetailPage({ params: Promise.resolve({ slug: BOOKS[0]!.slug }) }));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(BOOKS[0]!.title);
+    expect(screen.getByRole("link", { name: "ย้อนกลับ" }).getAttribute("href")).toBe("/books");
+    const reader = screen.getByTestId("flipbook");
+    expect(reader.getAttribute("data-pages")).toBe("4");
+    expect(reader.getAttribute("data-thumbs")).toBe("4");
+    expect(Number(reader.getAttribute("data-ratio"))).toBeCloseTo(800 / 1131);
+  });
+
   it("an unknown or unpublished slug is a not-found page", async () => {
+    await expect(BookDetailPage({ params: Promise.resolve({ slug: "nope" }) })).rejects.toThrow("NEXT_NOT_FOUND");
     await expect(ProjectPage({ params: Promise.resolve({ slug: "nope" }) })).rejects.toThrow("NEXT_NOT_FOUND");
     await expect(NewsDetailPage({ params: Promise.resolve({ slug: "nope" }) })).rejects.toThrow("NEXT_NOT_FOUND");
   });

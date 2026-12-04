@@ -14,8 +14,47 @@
 }
 
 .band {
+  position: relative;
+  z-index: 1;
   padding: var(--space-lg) 0;
   background: var(--site-brand-soft);
+}
+
+.storyBand {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  padding: var(--space-xl) 0;
+  overflow: clip;
+}
+
+.storyContent {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+.storyPhoto {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-color: var(--color-background);
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-size: cover;
+  pointer-events: none;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .helper {
@@ -95,6 +134,12 @@
   flex-direction: column;
   gap: var(--space-sm);
   margin-top: var(--space-sm);
+}
+
+.heroDonate {
+  min-height: 72px;
+  padding: 0 var(--space-lg);
+  font-size: var(--fs-h3);
 }
 
 .heroImage {
@@ -177,7 +222,7 @@
   color: var(--color-muted-foreground);
 }
 
-/* ข่าว + บอร์ด */
+/* ข่าว + ฟีด Facebook */
 .newsBoard {
   display: grid;
   gap: var(--space-lg);
@@ -203,19 +248,29 @@
   font-weight: 600;
 }
 
-.board {
+.facebook {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  height: 100%;
   padding: var(--space-md);
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-card);
   background: var(--color-card);
 }
 
-.boardItem {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: var(--space-sm) 0;
-  border-bottom: 1px solid var(--color-divider);
+.facebook h2,
+.facebook p {
+  margin: 0;
+}
+
+/* เต็มความกว้างของคอลัมน์ และยืดให้ขอบล่างเสมอกับข่าวข้าง ๆ บนจอแคบใช้ความสูงขั้นต่ำ */
+.facebookFrame {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 480px;
+  border: 0;
+  background: var(--color-muted);
 }
 
 /* เสียงผู้รับประโยชน์ */
@@ -237,6 +292,116 @@
 
 .quote figcaption {
   color: var(--color-muted-foreground);
+}
+
+/* ผู้สนับสนุนบนหน้าแรก: คอม 5 คอลัมน์ 50 ใบ, จอกลาง 3 คอลัมน์ 24 ใบ, มือถือ 2 คอลัมน์ 10 ใบ */
+.homeSponsors {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sponsorFrame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--color-divider);
+  border-radius: 12px;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  text-align: center;
+}
+
+.sponsorHit {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sponsorHit::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.sponsorHit:focus-visible {
+  outline: none;
+}
+
+.sponsorHit:focus-visible::after {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.sponsorPhoto {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+}
+
+.sponsorBlank {
+  background: var(--color-muted);
+}
+
+.sponsorCaption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: calc(1.4em * 2 + 24px);
+  padding: 12px var(--space-sm);
+  border-top: 1px solid var(--color-divider);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.seePhone,
+.seeMid,
+.seeDesk {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .hidePhone {
+    display: none;
+  }
+
+  .seePhone {
+    display: block;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .hideMid {
+    display: none;
+  }
+
+  .seeMid {
+    display: block;
+  }
+}
+
+@media (min-width: 768px) {
+  .homeSponsors {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .homeSponsors {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .seeDesk {
+    display: block;
+  }
 }
 
 /* ผู้สนับสนุน: แถวนิ่ง ไม่หมุน */
@@ -297,10 +462,29 @@
   font-weight: 600;
 }
 
+.map {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+
+.mapFrame {
+  width: 100%;
+  height: 280px;
+  border: 0;
+  border-radius: var(--radius-card);
+}
+
 @media (min-width: 1024px) {
   .page {
     gap: var(--space-2xl);
     padding-bottom: var(--space-2xl);
+  }
+
+  .storyPhoto {
+    background-attachment: fixed;
   }
 
   .band {
@@ -355,6 +539,12 @@
   background: var(--color-muted);
 }
 
+.imageFrame {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+}
+
 .logo {
   width: 100%;
   max-width: 200px;
@@ -385,11 +575,41 @@
   font-weight: 600;
 }
 
-.allCard {
-  align-items: center;
+/* ตารางการ์ดบนหน้าแรก: ไหลไปตามหน้า ไม่มีแถบเลื่อนของตัวเอง มือถือคอลัมน์เดียว */
+.grid {
+  display: grid;
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grid > li {
+  min-width: 0;
+}
+
+.grid > li > * {
+  height: 100%;
+}
+
+.seeAll {
+  display: flex;
   justify-content: center;
-  min-height: 160px;
-  text-align: center;
+  margin-top: var(--space-md);
+}
+
+@media (min-width: 640px) {
+  .cols2 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .cols3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .mapFrame {
+    height: 400px;
+  }
 }
 
 .railSection {
@@ -398,11 +618,6 @@
 
 .heroPlain {
   grid-template-columns: 1fr;
-}
-
-.boardTitle {
-  margin: 0;
-  font-size: var(--fs-h3);
 }
 
 .boardText {
@@ -416,4 +631,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-sm);
+}
+/* หนังสือและวารสาร: ภาพปกแนวตั้ง แสดงทั้งภาพโดยไม่ตัดขอบ */
+.bookCover {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: contain;
+  border-radius: var(--radius-control);
+  background: var(--color-muted);
 }

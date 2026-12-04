@@ -77,9 +77,7 @@ export async function submitExpenseAction(input: { id: string }): Promise<Action
 const paymentSchema = z.object({
   paidOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   financialAccountId: idSchema,
-  method: z.enum(["cash", "transfer", "cheque"]),
-  chequeNo: text(100).optional(),
-  chequeDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  method: z.enum(["cash", "transfer"]),
 });
 
 export async function actOnExpenseAction(input: {
@@ -98,7 +96,7 @@ export async function actOnExpenseAction(input: {
 
 export async function payExpenseAction(input: {
   id: string;
-  payment: { paidOn: string; financialAccountId: string; method: "cash" | "transfer" | "cheque"; chequeNo?: string; chequeDate?: string };
+  payment: { paidOn: string; financialAccountId: string; method: "cash" | "transfer" };
 }): Promise<({ ok: true; warnings: ExpenseWarning[] }) | { ok: false; message: string }> {
   const parsed = z.object({ id: idSchema, payment: paymentSchema }).safeParse(input);
   if (!parsed.success) return INVALID_INPUT;

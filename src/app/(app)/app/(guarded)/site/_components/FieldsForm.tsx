@@ -13,6 +13,7 @@ import { SelectField } from "@/ui/SelectField";
 import { TextAreaField } from "@/ui/TextAreaField";
 import { TextField } from "@/ui/TextField";
 import styles from "../site.module.css";
+import { PdfPagesField } from "./PdfPagesField";
 
 export type FormValues = Record<string, string>;
 export type SubmitResult = { ok: true } | { ok: false; message: string };
@@ -71,6 +72,7 @@ function ImageField({
       </label>
       <p id={noteId} className={styles.note}>
         ไฟล์ JPG, PNG หรือ WebP ขนาดไม่เกิน 5 MB
+        {field.hint ? ` ${field.hint}` : ""}
       </p>
       {value ? (
         // eslint-disable-next-line @next/next/no-img-element -- ภาพตัวอย่างจากเส้นทางที่ตรวจสิทธิ์ ไม่ผ่าน next/image
@@ -116,6 +118,7 @@ export function FieldsForm({
   disabled = false,
   extra,
   idPrefix,
+  savedMessage = "บันทึกฉบับร่างแล้ว ยังไม่แสดงบนเว็บจนกว่าผู้เผยแพร่จะเผยแพร่",
 }: {
   fields: FieldSpec[];
   initial: FormValues;
@@ -126,6 +129,8 @@ export function FieldsForm({
   /** ปุ่มเพิ่มเติมข้างปุ่มบันทึก */
   extra?: ReactNode;
   idPrefix: string;
+  /** ข้อความหลังบันทึกสำเร็จ */
+  savedMessage?: string;
 }) {
   const router = useRouter();
   const [values, setValues] = useState<FormValues>(() => withDefaults(fields, initial));
@@ -160,7 +165,7 @@ export function FieldsForm({
     try {
       const result = await onSubmit(values);
       if (result.ok) {
-        setNotice({ tone: "success", text: "บันทึกฉบับร่างแล้ว ยังไม่แสดงบนเว็บจนกว่าผู้เผยแพร่จะเผยแพร่" });
+        setNotice({ tone: "success", text: savedMessage });
         router.refresh();
         onSaved?.();
       } else {
@@ -216,6 +221,8 @@ export function FieldsForm({
             );
           case "image":
             return <ImageField key={field.name} field={field} value={value} disabled={disabled} onChange={(next) => set(field.name, next)} />;
+          case "pdfPages":
+            return <PdfPagesField key={field.name} id={id} field={field} value={value} error={error} disabled={disabled} onChange={(next) => set(field.name, next)} />;
         }
       })}
       <div className={styles.actions}>

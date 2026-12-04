@@ -71,7 +71,7 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
 
   return (
     <>
-      <BackLink href={detail.eventId ? `/app/auction/events/${detail.eventId}` : `/app/parties/${detail.bidderId}`} />
+      <BackLink href="/app/auction" />
       <h1>{title}</h1>
       <p>
         <StatusBadge status={detail.status} round={detail.round} postedWord="บันทึกแล้ว" />
@@ -96,12 +96,12 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
             </dd>
           </div>
           <div className={styles.summaryRow}>
-            <dt>{detail.kind === "opening" ? "ยกมา ณ วันที่" : "รอบประมูล"}</dt>
+            <dt>{detail.kind === "opening" ? "ยกมา ณ วันที่" : "วันที่ประมูล"}</dt>
             <dd>
               {detail.kind === "opening" ? (
                 detail.asOf ? thaiDay(detail.asOf) : "ยังไม่ระบุ"
-              ) : detail.eventId ? (
-                <Link href={`/app/auction/events/${detail.eventId}`}>{detail.eventName}</Link>
+              ) : detail.heldOn ? (
+                thaiDay(detail.heldOn)
               ) : (
                 "ไม่ทราบ"
               )}

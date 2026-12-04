@@ -12,6 +12,7 @@ type Props = {
   helper?: string;
   id?: string;
   name?: string;
+  form?: string;
   compact?: boolean;
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
 };
@@ -20,11 +21,12 @@ type Props = {
  * ช่องกรอกจำนวนเงิน: แป้นตัวเลขทศนิยมบนมือถือ อนุญาตวาง จัดรูปแบบเมื่อออกจากช่อง
  * ค่าที่ไม่ถูกรูปแบบคงตามที่พิมพ์ เพื่อให้ผู้ใช้เห็นและแก้เอง
  */
-export function MoneyField({ label, value, onChange, error, helper, id, name, compact, onKeyDown }: Props) {
+export function MoneyField({ label, value, onChange, error, helper, id, name, form, compact, onKeyDown }: Props) {
   return (
     <TextField
       id={id}
       name={name}
+      form={form}
       label={label}
       helper={helper}
       error={error}

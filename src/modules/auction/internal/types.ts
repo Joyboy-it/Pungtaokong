@@ -9,34 +9,10 @@ export const DEFAULT_DUE_DAYS = 14;
 /** ชนิดรายการ = recordType ของ approval = sourceType ของ reversals */
 export const SALE = "auction_sale";
 export const PAYMENT = "auction_payment";
-export const CLEARING = "cheque_clearing";
 export const WRITE_OFF = "auction_write_off";
 
 export const ANONYMIZED_NAME = "ผู้ประมูลที่ลบข้อมูลแล้ว";
 export const UNKNOWN_NAME = "ไม่ทราบชื่อ";
-
-export type EventInput = { name: string; heldOn: string; place?: string; responsible?: string; note?: string };
-
-export type EventRow = {
-  id: string;
-  docNumber: string;
-  name: string;
-  heldOn: string;
-  place: string | null;
-  responsible: string | null;
-  note: string | null;
-  createdBy: string;
-  createdAt: Date;
-};
-export type EventDetail = EventRow;
-
-export type EventSummary = {
-  salesTotal: string;
-  paidTotal: string;
-  writtenOffTotal: string;
-  outstanding: string;
-  saleCount: number;
-};
 
 export type SaleKind = "sale" | "opening";
 export type Settlement = "cash" | "installment";
@@ -57,8 +33,8 @@ export type SaleRow = {
   docNumber: string | null;
   makerId: string;
   makerName: string;
-  eventId: string | null;
-  eventName: string | null;
+  /** วันที่ประมูล (ยอดขายปกติ) ว่างเมื่อเป็นยอดขายยกมา */
+  heldOn: string | null;
   bidderId: string;
   bidderCode: string;
   bidderName: string;
@@ -105,16 +81,13 @@ export type SaleDetail = SaleRow & {
 
 export const MAX_FILES = 10;
 
-export type PaymentMethod = "cash" | "transfer" | "cheque";
+export type PaymentMethod = "cash" | "transfer";
 export type PaymentAction = "submit" | "review" | "sendBack" | "reject";
 export type PaymentDraftPatch = {
   amount?: string;
   paidOn?: string;
   method?: PaymentMethod;
   financialAccountId?: string;
-  chequeNo?: string;
-  chequeBank?: string;
-  chequeDate?: string;
   note?: string;
 };
 
@@ -137,9 +110,6 @@ export type PaymentRow = {
 
 export type PaymentDetail = PaymentRow & {
   financialAccountId: string | null;
-  chequeNo: string | null;
-  chequeBank: string | null;
-  chequeDate: string | null;
   note: string | null;
   files: DocumentRow[];
   history: { round: number; action: string; actorId: string; actorName: string; reason: string | null; at: Date }[];
@@ -158,7 +128,7 @@ export type ReceivableRow = {
   docNumber: string | null;
   bidderId: string;
   bidderName: string;
-  eventName: string | null;
+  heldOn: string | null;
   dueOn: string;
   outstanding: string;
   daysOverdue: number;
@@ -204,46 +174,10 @@ export type WriteOffDetail = WriteOffRow & {
   reversal: { id: string; status: Status; reason: string; docNumber: string | null } | null;
 };
 
-export type ChequeRow = {
-  id: string;
-  chequeNo: string;
-  bank: string;
-  chequeDate: string;
-  amount: string;
-  paymentId: string;
-  paymentDocNumber: string | null;
-  saleId: string;
-  bidderName: string;
-  /** หน้ารายการต้นทางของเช็ค (รับชำระประมูลหรือบริจาค) */
-  sourceHref: string;
-};
-
-export type ClearingAction = "submit" | "review" | "sendBack" | "reject";
-
-export type ClearingDetail = {
-  id: string;
-  chequeId: string;
-  chequeNo: string;
-  bank: string;
-  amount: string;
-  paymentId: string;
-  financialAccountId: string;
-  clearedOn: string;
-  makerId: string;
-  makerName: string;
-  status: Status;
-  round: number;
-  journalEntryId: string | null;
-  createdAt: Date;
-  postedAt: Date | null;
-  history: { round: number; action: string; actorId: string; actorName: string; reason: string | null; at: Date }[];
-  reversed: boolean;
-  reversal: { id: string; status: Status; reason: string; docNumber: string | null } | null;
-};
-
 export type ProductStatus = "active" | "inactive";
 export type ProductInput = {
-  code: string;
+  /** ไม่ส่งมา ระบบออกให้เป็น P ตามด้วยเลขถัดไป เช่น P034 */
+  code?: string;
   name: string;
   location?: string;
   salePrice: string;

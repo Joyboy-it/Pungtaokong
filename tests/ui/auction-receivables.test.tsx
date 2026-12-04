@@ -110,7 +110,7 @@ describe("receivables page", () => {
     await show((w) => w.maker);
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
       "ผู้ประมูล",
-      "รอบประมูล",
+      "วันที่ประมูล",
       "ครบกำหนด",
       "อายุหนี้",
       "ยอดค้าง",
@@ -126,7 +126,7 @@ describe("receivables page", () => {
     ]);
     expect(within(rows[0]).getByRole("link", { name: "คุณสมชาย ใจดี" }).getAttribute("href")).toMatch(/^\/app\/auction\/sales\/[0-9a-f-]{36}$/);
     expect(rows[0].textContent).toContain("ยอดขายยกมา");
-    expect(rows[2].textContent).toContain("ประมูลทดสอบ");
+    expect(within(rows[2]).getAllByRole("cell")[1].textContent).not.toMatch(/ยอดขายยกมา|ไม่ทราบ/);
     expect(within(rows[0]).getAllByRole("cell")[3].textContent).toContain("เกินกำหนดมากกว่า 60 วัน");
     expect(within(rows[3]).getAllByRole("cell")[3].textContent).toContain("ยังไม่ครบกำหนด");
     expect(within(rows[3]).getAllByRole("cell")[3].textContent).toContain("อีก 5 วันจึงครบกำหนด");

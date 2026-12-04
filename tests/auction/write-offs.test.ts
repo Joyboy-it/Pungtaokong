@@ -57,7 +57,6 @@ describe("auction write-offs", () => {
         { key: "BAD_DEBT_EXPENSE", debit: "20000.00", credit: "0.00" },
       ]);
       expect(await auction.sales.get(tx, w.maker, saleId)).toMatchObject({ paid: "30000.00", writtenOff: "20000.00", outstanding: "0.00" });
-      expect((await auction.events.summary(tx, w.maker, w.eventId)).writtenOffTotal).toBe("20000.00");
       expect((await listAudit(tx, { entityType: "auction_write_off", entityId: id })).map((a) => a.action)).toEqual([
         "create",
         "submit",
@@ -149,7 +148,7 @@ describe("auction write-offs", () => {
       const id = await postedWriteOff(tx, w, saleId, "100.00");
       await fails(auction.writeOffs.saveDraft(tx, w.maker, id, { amount: "1.00" }), "NOT_DRAFT");
 
-      const { id: draftSale } = await auction.sales.createDraft(tx, w.maker, { eventId: w.eventId, bidderId: w.bidderId });
+      const { id: draftSale } = await auction.sales.createDraft(tx, w.maker, { heldOn: w.eventDate, bidderId: w.bidderId });
       await fails(auction.writeOffs.createDraft(tx, w.maker, { saleId: draftSale, amount: "1.00", reason: "x" }), "NOT_POSTED");
 
       const other = await postedSale(tx, w, "500.00");

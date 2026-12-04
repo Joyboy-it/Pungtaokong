@@ -1,7 +1,11 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseContent, parseSetting, readStoredSetting, settingToForm } from "@/modules/site-content/internal/parse";
+import { normalizeContentValues, parseContent, parseSetting, readStoredSetting, settingToForm } from "@/modules/site-content/internal/parse";
 import { sniffImage } from "@/modules/site-content/internal/sniff";
-import { KIND_SPECS, SETTING_SPECS, statusLabel } from "@/modules/site-content/kinds";
+import { FACEBOOK_DEFAULTS, facebookPluginSrc, parseFacebookPageUrl } from "@/modules/site-content/facebook";
+import { MAP_EMBED_DEFAULT, mapOpenUrl, parseMapEmbedUrl } from "@/modules/site-content/map";
+import { KIND_SPECS, LINK_DESTINATIONS, SETTING_SPECS, itemStateLabel, statusLabel } from "@/modules/site-content/kinds";
 
 function fail(run: () => unknown, message: RegExp) {
   expect(run).toThrowError(expect.objectContaining({ name: "SiteContentError", code: "INVALID_INPUT", message: expect.stringMatching(message) }));
@@ -53,12 +57,6 @@ describe("parseContent", () => {
     fail(() => parseContent("testimonials", { quote: "ดี", who: "ก", consentNote: "" }), /บันทึกความยินยอม/);
   });
 
-  it("limits announcement categories to the listed ones", () => {
-    const base = { title: "ก", details: "ข" };
-    expect(parseContent("announcements", { ...base, category: "กิจกรรม" }).category).toBe("กิจกรรม");
-    fail(() => parseContent("announcements", { ...base, category: "อื่น" }), /หมวด/);
-  });
-
   it("every kind spec lists only fields the parser accepts", () => {
     for (const kind of Object.keys(KIND_SPECS) as (keyof typeof KIND_SPECS)[]) {
       expect(KIND_SPECS[kind].fields.length).toBeGreaterThan(0);
@@ -69,12 +67,49 @@ describe("parseContent", () => {
 describe("settings", () => {
   it("requires text when the notice bar is on", () => {
     fail(() => parseSetting("notice", { enabled: "true", text: "" }), /ข้อความประกาศ/);
-    expect(parseSetting("notice", { enabled: "", text: "" })).toEqual({ enabled: false, text: "", linkLabel: "" });
+    expect(parseSetting("notice", { enabled: "", text: "" })).toEqual({
+      enabled: false,
+      text: "",
+      linkLabel: "",
+      linkHref: "/donate",
+      showUntil: null,
+    });
+  });
+
+  it("only links the notice to a listed page and checks the end date", () => {
+    const base = { enabled: "true", text: "ด่วน", linkLabel: "ดู" };
+    expect(parseSetting("notice", { ...base, linkHref: "/news", showUntil: "2026-12-31" })).toMatchObject({
+      linkHref: "/news",
+      showUntil: "2026-12-31",
+    });
+    fail(() => parseSetting("notice", { ...base, linkHref: "https://evil.example" }), /ปลายทางลิงก์/);
+    fail(() => parseSetting("notice", { ...base, linkHref: "/support" }), /ปลายทางลิงก์/);
+    fail(() => parseSetting("notice", { ...base, showUntil: "2026-02-31" }), /วันที่แสดงถึง/);
+    fail(() => parseSetting("notice", { ...base, showUntil: "31/12/2026" }), /วันที่แสดงถึง/);
   });
 
   it("requires an image description when a hero image is set", () => {
     const base = { heading: "หัวข้อ", lead: "นำ" };
     fail(() => parseSetting("hero", { ...base, imageMediaId: "7a1c4f3e-0e5b-4b0e-9a55-0d2c5b0f0a11" }), /คำอธิบายภาพ/);
+  });
+
+  it("gives the hero donate button its original wording when left empty", () => {
+    expect(parseSetting("hero", { heading: "หัวข้อ", lead: "นำ" })).toMatchObject({ primaryLabel: "บริจาคเลย" });
+    expect(parseSetting("hero", { heading: "ก", lead: "ข", primaryLabel: "ช่วยเลย" })).toMatchObject({ primaryLabel: "ช่วยเลย" });
+  });
+
+  it("still reads a notice and hero saved before the new fields existed", () => {
+    expect(readStoredSetting("notice", { enabled: true, text: "ด่วน", linkLabel: "ดู" })).toMatchObject({ linkHref: "/donate", showUntil: null });
+    expect(readStoredSetting("hero", { heading: "ก", lead: "ข", imageMediaId: null, imageAlt: "", secondaryLabel: "ดูผลงานของเรา", secondaryHref: "/projects" })).toMatchObject({
+      primaryLabel: "บริจาคเลย",
+    });
+  });
+
+  it("only offers destinations that are pages of the public site", () => {
+    expect(LINK_DESTINATIONS.map((item) => item.value)).toEqual(["/donate", "/projects", "/news", "/books", "/about", "/contact", "/stories", "/sponsors"]);
+    for (const item of LINK_DESTINATIONS) {
+      expect(existsSync(path.join(process.cwd(), "src/app/(public)/(site)", item.value, "page.tsx")), item.value).toBe(true);
+    }
   });
 
   it("parses stats lines and enforces the limit of four", () => {
@@ -90,12 +125,47 @@ describe("settings", () => {
     fail(() => parseSetting("social", { lines: "X | javascript:alert(1)" }), /ลิงก์/);
   });
 
+  it("falls back to the default Facebook page and heading when left empty, and can be turned off", () => {
+    expect(parseSetting("facebook", { enabled: "true", pageUrl: "", heading: "" })).toEqual(FACEBOOK_DEFAULTS);
+    expect(parseSetting("facebook", { enabled: "", pageUrl: "", heading: "" })).toMatchObject({ enabled: false });
+  });
+
+  it("only accepts an https link of facebook.com for the page", () => {
+    const ok = parseSetting("facebook", { enabled: "true", pageUrl: " https://www.facebook.com/foundation ", heading: "ข่าวจากเพจ" });
+    expect(ok).toEqual({ enabled: true, pageUrl: "https://www.facebook.com/foundation", heading: "ข่าวจากเพจ" });
+    for (const bad of ["http://www.facebook.com/x", "https://evil.example/x", "https://facebook.com.evil.example/x", "https://user:pw@www.facebook.com/x", "https://www.facebook.com:8443/x", "javascript:alert(1)", "ไม่ใช่ลิงก์"]) {
+      fail(() => parseSetting("facebook", { enabled: "true", pageUrl: bad, heading: "" }), /ลิงก์เพจ/);
+    }
+  });
+  it("requires a foundation name and keeps the tagline and logo optional", () => {
+    fail(() => parseSetting("identity", { name: "  ", tagline: "", logoMediaId: "" }), /ชื่อมูลนิธิ/);
+    fail(() => parseSetting("identity", { name: "ก".repeat(121), tagline: "", logoMediaId: "" }), /ชื่อมูลนิธิ/);
+    fail(() => parseSetting("identity", { name: "มูลนิธิ", tagline: "ก".repeat(201), logoMediaId: "" }), /คำอธิบายสั้น/);
+    fail(() => parseSetting("identity", { name: "มูลนิธิ", tagline: "", logoMediaId: "../etc/passwd" }), /โลโก้/);
+    expect(parseSetting("identity", { name: " มูลนิธิตัวอย่าง ", tagline: "", logoMediaId: "" })).toEqual({
+      name: "มูลนิธิตัวอย่าง",
+      tagline: "",
+      logoMediaId: null,
+    });
+    const id = "00000000-0000-4000-8000-000000000001";
+    expect(parseSetting("identity", { name: "ก", tagline: "ช่วยเหลือ", logoMediaId: id })).toEqual({ name: "ก", tagline: "ช่วยเหลือ", logoMediaId: id });
+  });
+
   it("round-trips every card through the form representation", () => {
     const samples = {
-      notice: { enabled: "true", text: "ด่วน", linkLabel: "บริจาค" },
-      hero: { heading: "ก", lead: "ข", imageMediaId: "", imageAlt: "" },
+      identity: { name: "มูลนิธิตัวอย่าง", tagline: "ช่วยเหลือ", logoMediaId: "" },
+      notice: { enabled: "true", text: "ด่วน", linkLabel: "บริจาค", linkHref: "/news", showUntil: "2026-12-31" },
+      hero: {
+        heading: "ก",
+        lead: "ข",
+        imageMediaId: "",
+        imageAlt: "",
+        primaryLabel: "บริจาคเลย",
+      },
+      homeBand: { imageMediaId: "", imageAlt: "" },
+      facebook: { enabled: "true", pageUrl: "https://www.facebook.com/foundation", heading: "ข่าวจากเพจ" },
       stats: { lines: "1 | คน | ก" },
-      contact: { address: "ที่อยู่", phone: "02", email: "a@b.c", hours: "จ-ศ", lineOa: "@x" },
+      contact: { address: "ที่อยู่", phone: "02", email: "a@b.c", hours: "จ-ศ", lineOa: "@x", mapUrl: "" },
       social: { lines: "FB | https://facebook.com/x" },
       about: { history: "ก", vision: "ข", mission: "ค\nง", board: "", team: "", license: "" },
       donate: { note: "n", bankName: "b", accountName: "a", accountNo: "1", promptPay: "2" },
@@ -128,8 +198,74 @@ describe("sniffImage", () => {
 });
 
 describe("statusLabel", () => {
-  it("uses review wording for announcements", () => {
-    expect(statusLabel("announcements", "draft")).toBe("รอตรวจ");
-    expect(statusLabel("projects", "draft")).toBe("ฉบับร่าง");
+  it("names the three states", () => {
+    expect(statusLabel("draft")).toBe("ฉบับร่าง");
+    expect(statusLabel("published")).toBe("แสดงอยู่");
+    expect(statusLabel("archived")).toBe("เลิกแสดง");
+  });
+});
+
+describe("itemStateLabel", () => {
+  it("says when a published item has an edit waiting", () => {
+    expect(itemStateLabel("published", false)).toBe("แสดงอยู่");
+    expect(itemStateLabel("published", true)).toBe("แสดงอยู่ · มีฉบับแก้ไขรอเผยแพร่");
+    expect(itemStateLabel("draft", false)).toBe("ฉบับร่าง");
+  });
+});
+
+describe("Google map embed", () => {
+  it("accepts the foundation's embed and turns a blank field into no map", () => {
+    expect(parseSetting("contact", { address: "", phone: "", email: "", hours: "", lineOa: "", mapUrl: MAP_EMBED_DEFAULT }).mapUrl).toBe(parseMapEmbedUrl(MAP_EMBED_DEFAULT));
+    expect(parseSetting("contact", { address: "", phone: "", email: "", hours: "", lineOa: "", mapUrl: "" }).mapUrl).toBeNull();
+  });
+
+  it("rejects anything that is not an https embed from www.google.com", () => {
+    for (const bad of ["https://maps.app.goo.gl/huGc7UNdk3Ho5cfeA", "http://www.google.com/maps/embed?pb=1", "https://google.com/maps/embed?pb=1", "https://www.google.com/maps?q=1", "https://evil.example/maps/embed?pb=1", "javascript:alert(1)"]) {
+      fail(() => parseSetting("contact", { mapUrl: bad }), /ลิงก์แผนที่/);
+    }
+  });
+
+  it("keeps showing the default map for a contact card saved before the field existed", () => {
+    const stored = readStoredSetting("contact", { address: "ที่อยู่", phone: "02", email: "", hours: "", lineOa: "" });
+    expect(stored?.mapUrl).toBe(parseMapEmbedUrl(MAP_EMBED_DEFAULT));
+    expect(readStoredSetting("contact", { address: "ที่อยู่", phone: "", email: "", hours: "", lineOa: "", mapUrl: "" })?.mapUrl).toBeNull();
+  });
+
+  it("builds an open-in-maps link from the coordinates inside the embed", () => {
+    expect(mapOpenUrl(MAP_EMBED_DEFAULT)).toBe("https://www.google.com/maps/search/?api=1&query=13.6496069,100.5209709");
+    expect(mapOpenUrl("https://evil.example/maps/embed?pb=1")).toBeNull();
+  });
+});
+
+describe("Facebook page link", () => {
+  it("builds the timeline plugin address only for a checked Facebook link", () => {
+    const src = new URL(facebookPluginSrc(FACEBOOK_DEFAULTS.pageUrl) as string);
+    expect(src.origin + src.pathname).toBe("https://www.facebook.com/plugins/page.php");
+    expect(src.searchParams.get("href")).toBe(FACEBOOK_DEFAULTS.pageUrl);
+    expect(src.searchParams.get("tabs")).toBe("timeline");
+    expect(facebookPluginSrc("https://evil.example/x")).toBeNull();
+  });
+
+  it("keeps the page link as written when it is valid", () => {
+    expect(parseFacebookPageUrl(FACEBOOK_DEFAULTS.pageUrl)).toBe(FACEBOOK_DEFAULTS.pageUrl);
+    expect(parseFacebookPageUrl("https://m.facebook.com/foundation")).toBe("https://m.facebook.com/foundation");
+    expect(parseFacebookPageUrl("")).toBeNull();
+  });
+});
+describe("normalizeContentValues", () => {
+  it("keeps only the fields of the kind, as text, so it can be stored as an edit and parsed again", () => {
+    const values = normalizeContentValues("projects", { ...PROJECT, extra: "x", title: "  ชื่อ  " });
+    expect(Object.keys(values).sort()).toEqual(KIND_SPECS.projects.fields.map((f) => f.name).sort());
+    expect(values.title).toBe("ชื่อ");
+    expect(values).not.toHaveProperty("extra");
+    expect(parseContent("projects", values)).toEqual(parseContent("projects", { ...PROJECT, title: "ชื่อ" }));
+  });
+});
+
+describe("sort order hint", () => {
+  it("tells the truth about how news is ordered", () => {
+    const hint = (kind: keyof typeof KIND_SPECS) => KIND_SPECS[kind].fields.find((f) => f.name === "sortOrder")?.hint ?? "";
+    expect(hint("news")).toMatch(/วันที่เดียวกัน/);
+    expect(hint("projects")).not.toMatch(/วันที่เดียวกัน/);
   });
 });

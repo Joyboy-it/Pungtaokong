@@ -4,11 +4,12 @@ export type SiteContentErrorCode =
   | "INVALID_INPUT"
   | "SAME_PERSON"
   | "INVALID_STATE"
-  | "REASON_REQUIRED"
   | "EMPTY"
   | "TOO_LARGE"
   | "INVALID_TYPE"
-  | "STORAGE_NOT_CONFIGURED";
+  | "STORAGE_NOT_CONFIGURED"
+  | "STORAGE_FULL"
+  | "OFFSET_MISMATCH";
 
 export class SiteContentError extends Error {
   readonly code: SiteContentErrorCode;

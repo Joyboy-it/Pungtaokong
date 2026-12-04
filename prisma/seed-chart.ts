@@ -19,7 +19,6 @@ type SeedAccount = { key: string; code: string; name: string; type: AccountType 
 export const SEED_ACCOUNTS: SeedAccount[] = [
   { key: "CASH", code: "1010", name: "เงินสด", type: "asset" },
   { key: "BANK", code: "1020", name: "เงินฝากธนาคาร", type: "asset" },
-  { key: "CHEQUE_PENDING", code: "1030", name: "เช็ครอเรียกเก็บ", type: "asset" },
   { key: "AUCTION_RECEIVABLE", code: "1100", name: "ลูกหนี้ประมูล", type: "asset" },
   { key: "OPENING_BALANCE_EQUITY", code: "3010", name: "ยอดยกมา", type: "equity" },
   { key: "AUCTION_REVENUE", code: "4010", name: "รายได้จากการประมูล", type: "revenue" },

@@ -3,15 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/copy-pdfjs-assets.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
     "pretest": "prisma generate",
-    "prebuild": "prisma generate",
+    "prebuild": "prisma generate && node scripts/copy-pdfjs-assets.mjs",
     "test": "vitest run",
     "db:seed": "tsx prisma/seed.ts",
-    "admin:create": "tsx scripts/create-admin.ts"
+    "admin:create": "tsx scripts/create-admin.ts",
+    "site:seed-sample": "tsx scripts/seed-site-sample/seed.ts",
+    "site:cleanup-book-uploads": "tsx scripts/cleanup-book-uploads.ts",
+    "auction:seed-products": "tsx scripts/seed-auction-products/seed.ts"
   },
   "dependencies": {
     "@fontsource/noto-sans-tc": "^5.2.8",
@@ -22,6 +26,8 @@
     "decimal.js": "10.6.0",
     "lucide-react": "1.81.0",
     "next": "16.4.6",
+    "page-flip": "2.0.7",
+    "pdfjs-dist": "6.5.438",
     "pg": "8.23.1",
     "qrcode.react": "4.2.0",
     "react": "19.3.1",

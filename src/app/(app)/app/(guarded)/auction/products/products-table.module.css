@@ -1,0 +1,170 @@
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.sheet {
+  display: none;
+}
+
+.stack,
+.pair {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.stack > *,
+.pair > * {
+  margin-bottom: 0;
+}
+
+.addMeta,
+.addRow {
+  background: var(--color-muted);
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: var(--fs-small);
+}
+
+.addButton {
+  width: 100%;
+}
+
+.scroll {
+  overflow-x: auto;
+  margin-bottom: var(--space-lg);
+}
+
+.table {
+  width: 100%;
+  min-width: 46rem;
+  border-collapse: collapse;
+  background: var(--color-card);
+  border: 1px solid var(--color-divider);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+
+.table th,
+.table td {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--color-divider);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table th {
+  color: var(--color-muted-foreground);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.table tr:last-child td {
+  border-bottom: 0;
+}
+
+.name {
+  color: var(--color-primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.code {
+  color: var(--color-muted-foreground);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.money,
+.moneyHead {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.money {
+  font-weight: 700;
+}
+
+.qty {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  background: var(--color-card);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.on {
+  color: var(--color-accent);
+}
+
+.off {
+  color: var(--color-muted-foreground);
+}
+
+@media (max-width: 1023px) {
+  .withForm {
+    display: block;
+  }
+
+  .withForm .scroll {
+    overflow: visible;
+  }
+
+  .withForm .table {
+    display: block;
+    min-width: 0;
+    border-top: 1px solid var(--color-divider);
+    border-radius: var(--radius-card);
+  }
+
+  .withForm .table thead,
+  .addMeta,
+  .addRow,
+  .addMeta td,
+  .addRow td {
+    display: block;
+  }
+
+  .titles,
+  .withForm .table tbody {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .cards {
+    display: none;
+  }
+
+  .sheet {
+    display: block;
+  }
+
+  .addRow td {
+    vertical-align: top;
+  }
+
+  .pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

@@ -38,6 +38,19 @@
   font-weight: 700;
 }
 
+.logo {
+  display: block;
+  max-height: 64px;
+  max-width: 240px;
+  width: auto;
+  object-fit: contain;
+}
+
+.slip .logo {
+  max-height: 40px;
+  max-width: 160px;
+}
+
 .number {
   font-variant-numeric: tabular-nums;
 }

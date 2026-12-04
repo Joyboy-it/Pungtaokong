@@ -30,7 +30,7 @@ async function collect(tx: Tx, actor: Actor, f: { bidderId?: string; today?: str
   const today = f.today === undefined ? bangkokDate(new Date()) : parseDay(f.today);
   const sales = await tx.auctionSale.findMany({
     where: { postedAt: { not: null }, ...(f.bidderId ? { partyId: f.bidderId } : {}) },
-    include: { event: { select: { name: true } }, party: { select: { name: true } } },
+    include: { party: { select: { name: true } } },
   });
   const ids = sales.map((s) => s.id);
   const [states, figures, followUps] = await Promise.all([
@@ -58,7 +58,7 @@ async function collect(tx: Tx, actor: Actor, f: { bidderId?: string; today?: str
         docNumber: sale.docNumber,
         bidderId: sale.partyId,
         bidderName: nameOnRecord(sale.postedAt, sale.partyName, sale.party.name),
-        eventName: sale.event?.name ?? null,
+        heldOn: toDay(sale.heldOn),
         dueOn,
         outstanding: toDb(figure.outstanding),
         daysOverdue,

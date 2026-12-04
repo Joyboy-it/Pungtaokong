@@ -19,12 +19,12 @@ describe("numbering.next", () => {
     });
   });
 
-  it("issues bidder codes as BID-YYYY-NNNN separately from auction event numbers", async () => {
+  it("issues bidder codes as BID-YYYY-NNNN separately from sale numbers", async () => {
     await withRollback(async (tx) => {
       const bidder = await numbering.next(tx, "BID", atYear(2090));
-      const event = await numbering.next(tx, "AUC", atYear(2090));
+      const sale = await numbering.next(tx, "SAL", atYear(2090));
       expect(bidder).toEqual({ number: "BID-2090-0001", year: 2090, seq: 1 });
-      expect(event.number).toBe("AUC-2090-0001");
+      expect(sale.number).toBe("SAL-2090-0001");
     });
   });
 
@@ -32,11 +32,11 @@ describe("numbering.next", () => {
     await withRollback(async (tx) => {
       const first = await numbering.next(tx, "EXP", atYear(2090));
       const second = await numbering.next(tx, "EXP", atYear(2090));
-      const otherType = await numbering.next(tx, "AUC", atYear(2090));
+      const otherType = await numbering.next(tx, "SAL", atYear(2090));
       const otherYear = await numbering.next(tx, "EXP", atYear(2091));
       expect(first.seq).toBe(1);
       expect(second).toMatchObject({ number: "EXP-2090-0002", seq: 2 });
-      expect(otherType).toMatchObject({ number: "AUC-2090-0001", seq: 1 });
+      expect(otherType).toMatchObject({ number: "SAL-2090-0001", seq: 1 });
       expect(otherYear).toMatchObject({ number: "EXP-2091-0001", seq: 1 });
     });
   });

@@ -104,7 +104,7 @@ describe("donations", () => {
       const { by } = await ready(tx);
       const { id } = await donation.createDraft(tx, by);
       await fails(
-        donation.saveDraft(tx, by, id, { amount: "2000.00", method: "cheque" }),
+        donation.saveDraft(tx, by, id, { amount: "2000.00", method: "cheque" as "cash" }),
         "INVALID",
       );
     }));

@@ -6,12 +6,12 @@ describe("siteNavItems", () => {
     const items = siteNavItems();
     expect(items.length).toBeGreaterThan(0);
     expect(items.every((i) => i.built)).toBe(true);
-    expect(items.map((i) => i.href)).toEqual(["/about", "/projects", "/news", "/contact"]);
+    expect(items.map((i) => i.href)).toEqual(["/about", "/projects", "/news", "/books", "/contact"]);
   });
 
   it("keeps the later-phase pages in the sitemap list but out of the menu", () => {
     const later = SITE_NAV_ALL.filter((i) => !i.built).map((i) => i.href);
-    expect(later).toEqual(["/support", "/transparency", "/announcements"]);
+    expect(later).toEqual(["/support", "/transparency"]);
     expect(siteNavItems().some((i) => later.includes(i.href))).toBe(false);
   });
 });

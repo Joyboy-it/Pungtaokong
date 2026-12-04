@@ -113,14 +113,14 @@ describe("receivables and aging", () => {
       expect(total).toBe("2500.00");
     }));
 
-  it("includes opening sales, aged from their due date, with no event", () =>
+  it("includes opening sales, aged from their due date, with no auction date", () =>
     rollbackTest(async (tx) => {
       const w = await auctionWorld(tx);
       const id = await postedOpeningSale(tx, w, { amount: "30000.00", asOf: daysAgo(100), dueOn: daysAgo(70) });
       const { rows } = await auction.receivables.list(tx, w.maker);
       expect(rows.find((r) => r.saleId === id)).toMatchObject({
         kind: "opening",
-        eventName: null,
+        heldOn: null,
         bucket: "over_60",
         daysOverdue: 70,
         outstanding: "30000.00",
@@ -142,7 +142,7 @@ describe("receivables and aging", () => {
       const mine = await auction.receivables.byBidder(tx, w.maker, w.bidderId);
       expect(mine.rows.map((r) => r.saleId)).toEqual([id]);
       expect(mine.total).toBe("1000.00");
-      expect(mine.rows[0]).toMatchObject({ bidderName: "คุณสมชาย ใจดี", eventName: "ประมูลทดสอบ" });
+      expect(mine.rows[0]).toMatchObject({ bidderName: "คุณสมชาย ใจดี", heldOn: w.eventDate });
     }));
 });
 
@@ -187,7 +187,7 @@ describe("follow-up notes", () => {
       await paidPayment(tx, w, id, { amount: "1000.00" });
       await fails(auction.followUps.add(tx, w.maker, { saleId: id, note: "x" }), "NOT_OUTSTANDING");
 
-      const { id: draft } = await auction.sales.createDraft(tx, w.maker, { eventId: w.eventId, bidderId: w.bidderId });
+      const { id: draft } = await auction.sales.createDraft(tx, w.maker, { heldOn: w.eventDate, bidderId: w.bidderId });
       await fails(auction.followUps.add(tx, w.maker, { saleId: draft, note: "x" }), "NOT_POSTED");
     }));
 });

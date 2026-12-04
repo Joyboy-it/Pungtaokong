@@ -102,7 +102,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
                 ผู้ประมูล
               </th>
               <th scope="col" role="columnheader">
-                รอบประมูล
+                วันที่ประมูล
               </th>
               <th scope="col" role="columnheader">
                 ครบกำหนด
@@ -124,8 +124,8 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
                 <td role="cell" data-label="ผู้ประมูล">
                   <Link href={`/app/auction/sales/${row.saleId}`}>{row.bidderName}</Link>
                 </td>
-                <td role="cell" data-label="รอบประมูล">
-                  {row.kind === "opening" ? "ยอดขายยกมา" : (row.eventName ?? "ไม่ทราบ")}
+                <td role="cell" data-label="วันที่ประมูล">
+                  {row.kind === "opening" ? "ยอดขายยกมา" : row.heldOn ? thaiDay(row.heldOn) : "ไม่ทราบ"}
                 </td>
                 <td role="cell" data-label="ครบกำหนด">
                   {thaiDay(row.dueOn)}

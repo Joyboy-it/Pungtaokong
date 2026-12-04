@@ -23,7 +23,7 @@ import type { FieldProblem } from "../../../ErrorSummary";
 import { PAYMENT_METHODS } from "../../../labels";
 import styles from "../../../auction.module.css";
 
-type Method = "cash" | "transfer" | "cheque";
+type Method = "cash" | "transfer";
 type Account = { id: string; name: string; type: "cash" | "bank" };
 type Proof = { id: string; fileName: string; kind: string; size: number };
 
@@ -37,15 +37,12 @@ type Props = {
     paidOn: string | null;
     method: Method | null;
     financialAccountId: string | null;
-    chequeNo: string | null;
-    chequeBank: string | null;
-    chequeDate: string | null;
     note: string | null;
     proofs: Proof[];
   };
 };
 
-type Errors = Partial<Record<"amount" | "paidOn" | "method" | "account" | "chequeNo" | "chequeBank" | "chequeDate" | "proof", string>>;
+type Errors = Partial<Record<"amount" | "paidOn" | "method" | "account" | "proof", string>>;
 
 const FAILED = "เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง";
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -59,9 +56,6 @@ export function PaymentForm({ sale, accounts, draft }: Props) {
   const [paidOn, setPaidOn] = useState(draft?.paidOn ?? bangkokDate(new Date()));
   const [method, setMethod] = useState<Method | null>(draft?.method ?? null);
   const [accountId, setAccountId] = useState<string | null>(draft?.financialAccountId ?? null);
-  const [chequeNo, setChequeNo] = useState(draft?.chequeNo ?? "");
-  const [chequeBank, setChequeBank] = useState(draft?.chequeBank ?? "");
-  const [chequeDate, setChequeDate] = useState(draft?.chequeDate ?? "");
   const [note, setNote] = useState(draft?.note ?? "");
   const [proofs, setProofs] = useState<Proof[]>(draft?.proofs ?? []);
   const [files, setFiles] = useState<File[]>([]);
@@ -79,7 +73,7 @@ export function PaymentForm({ sale, accounts, draft }: Props) {
 
   const needsAccount = method === "cash" || method === "transfer";
   const accountChoices = accounts.filter((a) => a.type === (method === "cash" ? "cash" : "bank"));
-  const showsFiles = method === "transfer" || method === "cheque";
+  const showsFiles = method === "transfer";
   const proofRequired = method === "transfer";
   const methodLabel = PAYMENT_METHODS.find((m) => m.value === method)?.label ?? "";
 
@@ -88,9 +82,6 @@ export function PaymentForm({ sale, accounts, draft }: Props) {
     ["paidOn", "payment-date"],
     ["method", "payment-method"],
     ["account", "payment-account"],
-    ["chequeNo", "payment-cheque-no"],
-    ["chequeBank", "payment-cheque-bank"],
-    ["chequeDate", "payment-cheque-date"],
     ["proof", "payment-proof"],
   ];
   const problems: FieldProblem[] = problemFields.flatMap(([key, id]) => (errors[key] ? [{ id, message: errors[key] as string }] : []));
@@ -114,12 +105,6 @@ export function PaymentForm({ sale, accounts, draft }: Props) {
 
     if (method === null) next.method = "กรุณาเลือกวิธีรับเงิน";
     if (needsAccount && accountId === null) next.account = method === "cash" ? "กรุณาเลือกบัญชีเงินสดที่รับเงิน" : "กรุณาเลือกบัญชีธนาคารที่รับโอน";
-    if (method === "cheque") {
-      if (chequeNo.trim() === "") next.chequeNo = "กรุณากรอกเลขที่เช็ค";
-      if (chequeBank.trim() === "") next.chequeBank = "กรุณากรอกธนาคารที่ออกเช็ค";
-      if (chequeDate === "") next.chequeDate = "กรุณาเลือกวันที่บนเช็ค";
-      else if (paidOn !== "" && chequeDate < paidOn) next.chequeDate = "วันที่บนเช็คต้องไม่ก่อนวันที่รับเช็ค";
-    }
     if (proofRequired && proofs.length + files.length === 0) next.proof = "กรุณาแนบสลิปหรือหลักฐานการโอนก่อนส่ง";
     return next;
   }
@@ -179,7 +164,6 @@ export function PaymentForm({ sale, accounts, draft }: Props) {
         paidOn,
         method,
         ...(needsAccount ? { financialAccountId: accountId as string } : {}),
-        ...(method === "cheque" ? { chequeNo: chequeNo.trim(), chequeBank: chequeBank.trim(), chequeDate } : {}),
         note: note.trim(),
       });
       if (!saved.ok) return setFailure(saved.message);
@@ -295,49 +279,12 @@ export function PaymentForm({ sale, accounts, draft }: Props) {
           )
         ) : null}
 
-        {method === "cheque" ? (
-          <>
-            <TextField
-              id="payment-cheque-no"
-              label="เลขที่เช็ค"
-              value={chequeNo}
-              onChange={(e) => {
-                setChequeNo(e.target.value);
-                clear("chequeNo");
-              }}
-              autoComplete="off"
-              error={errors.chequeNo}
-            />
-            <TextField
-              id="payment-cheque-bank"
-              label="ธนาคารที่ออกเช็ค"
-              value={chequeBank}
-              onChange={(e) => {
-                setChequeBank(e.target.value);
-                clear("chequeBank");
-              }}
-              autoComplete="off"
-              error={errors.chequeBank}
-            />
-            <DateField
-              id="payment-cheque-date"
-              label="วันที่บนเช็ค"
-              value={chequeDate}
-              onChange={(value) => {
-                setChequeDate(value);
-                clear("chequeDate");
-              }}
-              error={errors.chequeDate}
-            />
-          </>
-        ) : null}
-
         <TextField label="หมายเหตุ" helper="ไม่บังคับ" value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" />
 
         {showsFiles ? (
           <section aria-labelledby="payment-proof-title">
-            <h2 id="payment-proof-title">{method === "transfer" ? "สลิปหรือหลักฐานการโอน" : "รูปเช็ค"}</h2>
-            <p>{method === "transfer" ? "ต้องแนบก่อนจึงส่งตรวจสอบได้" : "แนบรูปเช็คไว้เป็นหลักฐาน (ไม่บังคับ)"}</p>
+            <h2 id="payment-proof-title">สลิปหรือหลักฐานการโอน</h2>
+            <p>ต้องแนบก่อนจึงส่งตรวจสอบได้</p>
             <div className={styles.uploadRow}>
               <label className={styles.fileLabel}>
                 <Camera size={28} strokeWidth={2} aria-hidden="true" />

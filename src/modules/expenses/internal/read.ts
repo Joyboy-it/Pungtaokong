@@ -110,8 +110,6 @@ export async function get(tx: Tx, actor: Actor, id: string): Promise<ExpenseDeta
             paidOn: toDay(row.paidOn) as string,
             financialAccountId: row.financialAccountId,
             method: row.method as PaymentMethod,
-            chequeNo: row.chequeNo,
-            chequeDate: toDay(row.chequeDate),
             journalEntryId: row.journalEntryId,
           }
         : null,

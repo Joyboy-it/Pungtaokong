@@ -14,10 +14,12 @@ describe("site seo", () => {
   });
 
   it("the sitemap lists published projects and news by slug, and the full-list pages", () => {
-    const paths = sitemapPaths({ projects: ["p1"], news: ["n1"] });
+    const paths = sitemapPaths({ projects: ["p1"], news: ["n1"], books: ["b1"] });
     expect(paths).toContain("/projects/p1");
     expect(paths).toContain("/news/n1");
-    for (const path of ["/board", "/stories", "/sponsors"]) expect(paths).toContain(path);
+    expect(paths).toContain("/books/b1");
+    expect(paths).toContain("/books");
+    for (const path of ["/stories", "/sponsors"]) expect(paths).toContain(path);
   });
 
   it("robots blocks /login, /app and /api and points at the sitemap", () => {

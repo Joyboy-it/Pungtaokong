@@ -10,10 +10,9 @@ export const BIDDER_KIND_LABEL: Record<BidderKind, string> = { person: "บุ�
 export const PAYMENT_METHODS: { value: PaymentMethod; label: string; hint: string }[] = [
   { value: "cash", label: "เงินสด", hint: "รับเงินสดเข้าบัญชีเงินสด" },
   { value: "transfer", label: "โอนเงิน", hint: "ต้องแนบสลิปหรือหลักฐานการโอน" },
-  { value: "cheque", label: "เช็ค", hint: "พักเงินไว้จนกว่าจะเรียกเก็บ แนบรูปเช็คได้" },
 ];
 
-export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = { cash: "เงินสด", transfer: "โอนเงิน", cheque: "เช็ค" };
+export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = { cash: "เงินสด", transfer: "โอนเงิน" };
 
 /** ช่วงอายุหนี้ ป้ายต้องมีคำเสมอ ไม่ใช้สีอย่างเดียว */
 export const BUCKET_LABEL: Record<AgingBucket, string> = {

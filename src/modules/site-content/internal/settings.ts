@@ -58,11 +58,16 @@ export async function listSettingCards(tx: Tx, actor: Actor): Promise<SettingCar
 export async function saveSettingDraft(tx: Tx, actor: Actor, key: SettingKey, values: FormValues): Promise<void> {
   if (!can(actor, "content.manage")) throw new SiteContentError("FORBIDDEN", "Missing permission content.manage");
   const parsed = parseSetting(key, values);
-  if (key === "hero") {
-    const imageId = (parsed as SettingValues["hero"]).imageMediaId;
-    if (imageId && !(await tx.siteMedia.findUnique({ where: { id: imageId }, select: { id: true } }))) {
-      throw new SiteContentError("INVALID_INPUT", "ไม่พบภาพที่เลือก กรุณาอัปโหลดภาพใหม่");
-    }
+  const imageId =
+    key === "hero"
+      ? (parsed as SettingValues["hero"]).imageMediaId
+      : key === "homeBand"
+        ? (parsed as SettingValues["homeBand"]).imageMediaId
+        : key === "identity"
+          ? (parsed as SettingValues["identity"]).logoMediaId
+          : null;
+  if (imageId && !(await tx.siteMedia.findUnique({ where: { id: imageId }, select: { id: true } }))) {
+    throw new SiteContentError("INVALID_INPUT", "ไม่พบภาพที่เลือก กรุณาอัปโหลดภาพใหม่");
   }
   const draft = parsed as unknown as Prisma.InputJsonValue;
   const before = await tx.siteSetting.findUnique({ where: { key } });
@@ -107,6 +112,28 @@ export async function publishSetting(tx: Tx, actor: Actor, key: SettingKey): Pro
     before: { key, value: row.value },
     after: { key, value: row.draft, authorId: row.authorId },
   });
+}
+
+/**
+ * ค่าตั้งสำหรับหน้าตัวอย่างของเจ้าหน้าที่: ฉบับร่างถ้ามี ไม่เช่นนั้นฉบับที่แสดงอยู่ การ์ดที่ยังไม่เคยตั้งค่าไม่มีในผลลัพธ์
+ * อ่านอย่างเดียว ไม่เขียนข้อมูลและไม่ผ่านแคช
+ */
+export async function getDraftSettings(tx: Tx, actor: Actor): Promise<Partial<SettingValues>> {
+  requireView(actor);
+  const rows = await tx.siteSetting.findMany();
+  const result: Partial<SettingValues> = {};
+  for (const key of SETTING_KEYS) {
+    const row = rows.find((r) => r.key === key);
+    const value = row ? readStoredSetting(key, row.draft ?? row.value) : null;
+    if (value) (result as Record<string, unknown>)[key] = value;
+  }
+  return result;
+}
+
+/** ข้อมูลมูลนิธิที่เผยแพร่แล้ว สำหรับหน้านอกเว็บสาธารณะ (ใบรับเงิน/บิล) อ่านสดไม่ผ่านแคช null = ยังไม่เคยเผยแพร่ ให้ผู้เรียกใช้ค่าเริ่มต้น */
+export async function getFoundationIdentity(): Promise<SettingValues["identity"] | null> {
+  const row = await prisma.siteSetting.findUnique({ where: { key: "identity" }, select: { value: true } });
+  return readStoredSetting("identity", row?.value);
 }
 
 /** ค่าตั้งที่เผยแพร่แล้วสำหรับหน้าเว็บสาธารณะ (ไม่ต้องล็อกอิน) ค่าที่ยังไม่เคยเผยแพร่ไม่มีในผลลัพธ์ */

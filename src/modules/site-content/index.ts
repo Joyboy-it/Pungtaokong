@@ -1,3 +1,5 @@
+import * as bookCleanup from "./internal/book-cleanup";
+import * as bookUploads from "./internal/book-uploads";
 import * as content from "./internal/content";
 import * as media from "./internal/media";
 import * as publicReads from "./internal/public";
@@ -9,26 +11,38 @@ export const siteContent = {
   updateItem: content.updateItem,
   publishItem: content.publishItem,
   archiveItem: content.archiveItem,
-  rejectAnnouncement: content.rejectAnnouncement,
+  discardItemDraft: content.discardItemDraft,
   listItems: content.listItems,
   getItem: content.getItem,
-  pendingCounts: content.pendingCounts,
+  contentCounts: content.contentCounts,
   getSettingCard: settings.getSettingCard,
   listSettingCards: settings.listSettingCards,
   saveSettingDraft: settings.saveSettingDraft,
   publishSetting: settings.publishSetting,
+  getDraftSettings: settings.getDraftSettings,
   uploadMedia: media.uploadMedia,
   readMediaForStaff: media.readMediaForStaff,
   readPublishedMedia: media.readPublishedMedia,
   getPublicSettings: settings.getPublicSettings,
+  getFoundationIdentity: settings.getFoundationIdentity,
   listProjects: publicReads.listProjects,
   getProjectBySlug: publicReads.getProjectBySlug,
   listNews: publicReads.listNews,
   getNewsBySlug: publicReads.getNewsBySlug,
   listTestimonials: publicReads.listTestimonials,
   listSponsors: publicReads.listSponsors,
-  listAnnouncements: publicReads.listAnnouncements,
+  listBooks: publicReads.listBooks,
+  getBookBySlug: publicReads.getBookBySlug,
   listPublishedSlugs: publicReads.listPublishedSlugs,
+  createOrResumeBookUpload: bookUploads.createOrResumeUpload,
+  getBookUploadState: bookUploads.getUploadState,
+  uploadBookPage: bookUploads.uploadPage,
+  appendBookSource: bookUploads.appendSource,
+  finishBookUpload: bookUploads.finishUpload,
+  cancelBookUpload: bookUploads.cancelUpload,
+  deleteBookFiles: bookUploads.deleteStoredFiles,
+  openBookSource: bookUploads.openSource,
+  cleanupBookUploads: bookCleanup.cleanupBookUploads,
 };
 
 export { SiteContentError } from "./internal/errors";
@@ -40,22 +54,44 @@ export type { AdminDetail, AdminList, AdminListItem } from "./internal/content";
 export type { SettingCard } from "./internal/settings";
 export type { FormValues, SettingValues } from "./internal/parse";
 export { PUBLIC_PAGE_SIZE, RAIL_LIMIT } from "./internal/public";
+export type { StoredFiles, UploadState } from "./internal/book-uploads";
+export type { CleanupResult } from "./internal/book-cleanup";
+export * from "./book-rules";
 export type {
-  PublicAnnouncement,
+  PublicBook,
+  PublicBookCard,
   PublicNews,
   PublicPage,
   PublicProject,
   PublicSponsor,
   PublicTestimonial,
 } from "./internal/public";
+export { FACEBOOK_DEFAULTS, facebookPluginSrc, parseFacebookPageUrl } from "./facebook";
+export { MAP_EMBED_DEFAULT, mapOpenUrl, parseMapEmbedUrl } from "./map";
 export {
   CONTENT_KINDS,
+  HERO_BUTTON_DEFAULTS,
   KIND_SPECS,
+  LINK_DESTINATIONS,
+  NOTICE_LINK_DEFAULT,
   SETTING_KEYS,
   SETTING_SPECS,
   STATUS_LABELS,
+  bangkokDayOf,
   isContentKind,
   isSettingKey,
+  itemStateLabel,
   statusLabel,
+  windowState,
 } from "./kinds";
-export type { ContentKind, ContentStatus, FieldSpec, FieldType, KindSpec, SettingCardSpec, SettingKey } from "./kinds";
+export type {
+  ContentKind,
+  ContentStatus,
+  FieldSpec,
+  FieldType,
+  KindSpec,
+  LinkHref,
+  SettingCardSpec,
+  SettingKey,
+  WindowState,
+} from "./kinds";

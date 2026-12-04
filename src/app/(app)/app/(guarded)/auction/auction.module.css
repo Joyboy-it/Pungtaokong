@@ -88,10 +88,6 @@
   margin-bottom: var(--space-md);
 }
 
-.tableHead {
-  display: none;
-}
-
 .empty {
   color: var(--color-muted-foreground);
 }
@@ -399,14 +395,5 @@
     border-radius: var(--radius-card);
     overflow: hidden;
     background: var(--color-card);
-  }
-
-  .tableHead {
-    display: grid;
-    grid-template-columns: 11rem minmax(0, 1fr) 9rem auto 28px;
-    gap: var(--space-md);
-    padding: var(--space-sm) var(--space-md);
-    color: var(--color-muted-foreground);
-    font-weight: 600;
   }
 }

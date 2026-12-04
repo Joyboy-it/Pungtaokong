@@ -6,7 +6,7 @@ import { Banner } from "@/ui/Banner";
 import { requirePageActor } from "../../../../../guard";
 import { BackLink } from "../../../../BackLink";
 import { orNotFound, requireId } from "../../../access";
-import { SaleWizard } from "./SaleWizard";
+import { SaleCounter } from "../../SaleCounter";
 
 export default async function EditSalePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -15,35 +15,17 @@ export default async function EditSalePage({ params }: { params: Promise<{ id: s
   const data = await orNotFound(() =>
     withTransaction(async (tx) => {
       const sale = await auction.sales.get(tx, actor, id);
-      const event = sale.eventId ? await auction.events.get(tx, actor, sale.eventId) : null;
       const bidder = await auction.bidders.get(tx, actor, sale.bidderId);
-      const [productPage, accounts] = await Promise.all([
-        auction.products.list(tx, actor, { status: "active", page: 1 }),
+      const [products, accounts] = await Promise.all([
+        auction.products.listActive(tx, actor),
         treasury.listFinancialAccounts(tx, actor, { activeOnly: true }),
       ]);
-      return { sale, event, bidder, products: productPage.rows, accounts };
+      return { sale, bidder, products, accounts };
     }),
   );
-  const { sale, event, bidder, products, accounts } = data;
-  const known = new Map(products.map((product) => [product.id, product]));
-  for (const item of sale.items) {
-    if (item.productId && !known.has(item.productId)) {
-      known.set(item.productId, {
-        id: item.productId,
-        code: item.productId.slice(0, 8),
-        name: item.description,
-        location: item.location,
-        salePrice: item.price,
-        cost: item.cost,
-        stockQty: 0,
-        unit: item.unit ?? "ชุด",
-        status: "active",
-        note: item.note,
-      });
-    }
-  }
+  const { sale, bidder, products, accounts } = data;
 
-  if (!can(actor, "record.create") || sale.makerId !== actor.id || sale.status !== "draft" || sale.kind !== "sale" || !event) {
+  if (!can(actor, "record.create") || sale.makerId !== actor.id || sale.status !== "draft" || sale.kind !== "sale" || !sale.heldOn) {
     return (
       <>
         <BackLink href={`/app/auction/sales/${id}`} />
@@ -54,24 +36,21 @@ export default async function EditSalePage({ params }: { params: Promise<{ id: s
   }
 
   return (
-    <>
-      <BackLink href={`/app/auction/sales/${id}`} />
-      <SaleWizard
-        events={[{ id: event.id, name: event.name, heldOn: event.heldOn }]}
-        bidders={[]}
-        products={[...known.values()].map(({ id: productId, code, name, location, salePrice, unit, stockQty }) => ({ id: productId, code, name, location, salePrice, unit, stockQty }))}
-        cashAccounts={accounts.filter((account) => account.type === "cash").map(({ id: accountId, name }) => ({ id: accountId, name }))}
-        draft={{
-          id: sale.id,
-          event: { id: event.id, name: event.name, heldOn: event.heldOn },
-          bidder: { id: bidder.id, code: bidder.code, name: bidder.name, phone: bidder.phone },
-          items: sale.items.map(({ productId, description, price, quantity, note }) => ({ productId, description, price, quantity, note })),
-          dueOn: sale.dueOn,
-          note: sale.note,
-          settlement: sale.settlement ?? "installment",
-          cashAccountId: sale.cashAccountId,
-        }}
-      />
-    </>
+    <SaleCounter
+      backHref={`/app/auction/sales/${id}`}
+      bidders={[]}
+      products={products.map(({ id: productId, code, name, location, salePrice, unit, stockQty }) => ({ id: productId, code, name, location, salePrice, unit, stockQty }))}
+      cashAccounts={accounts.filter((account) => account.type === "cash").map(({ id: accountId, name }) => ({ id: accountId, name }))}
+      draft={{
+        id: sale.id,
+        heldOn: sale.heldOn,
+        bidder: { id: bidder.id, code: bidder.code, name: bidder.name, phone: bidder.phone },
+        items: sale.items.map(({ productId, description, location, price, quantity, note }) => ({ productId, description, location, price, quantity, note })),
+        dueOn: sale.dueOn,
+        note: sale.note,
+        settlement: sale.settlement ?? "installment",
+        cashAccountId: sale.cashAccountId,
+      }}
+    />
   );
 }

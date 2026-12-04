@@ -80,6 +80,28 @@ describe("AppShell", () => {
     expect(screen.queryByRole("link", { name: "กลับเมนู" })).toBeNull();
   });
 
+  it("shows the foundation logo beside its name, and the original mark until a logo is set", () => {
+    const { rerender } = render(
+      <AppShell name="สมชาย ใจดี" items={ITEMS} initialTextSize="normal" foundation={{ name: "ศาลเจ้าตัวอย่าง", logoSrc: "/media/logo" }}>
+        <p>เนื้อหา</p>
+      </AppShell>,
+    );
+    const brand = screen.getByRole("link", { name: "ศาลเจ้าตัวอย่าง" });
+    expect(brand.getAttribute("href")).toBe("/app");
+    expect(brand.querySelector("img")?.getAttribute("src")).toBe("/media/logo");
+    expect(brand.querySelector("img")?.getAttribute("alt")).toBe("");
+    expect(brand.querySelector("svg")).toBeNull();
+
+    rerender(
+      <AppShell name="สมชาย ใจดี" items={ITEMS} initialTextSize="normal">
+        <p>เนื้อหา</p>
+      </AppShell>,
+    );
+    const fallback = screen.getByRole("link", { name: "มูลนิธิ" });
+    expect(fallback.querySelector("img")).toBeNull();
+    expect(fallback.querySelector("svg")).toBeTruthy();
+  });
+
   it("widens expense entry and does not render the bottom nav there", () => {
     const { container, rerender } = render(
       <AppShell name="สมชาย ใจดี" items={ITEMS} initialTextSize="normal">
@@ -111,6 +133,27 @@ describe("AppShell", () => {
     );
     expect(container.firstElementChild?.className.split(" ")).not.toContain(shellStyles.wide);
     expect(screen.getByRole("navigation", { name: "เมนูหลัก" })).toBeTruthy();
+  });
+
+  it("treats the auction sale counter like expense entry, but not the opening-balance form or the sale page", () => {
+    const shell = () => (
+      <AppShell name="สมชาย ใจดี" items={ITEMS} initialTextSize="normal">
+        <p>เนื้อหา</p>
+      </AppShell>
+    );
+    const { container, rerender } = render(shell());
+    for (const path of ["/app/auction/sales/new", "/app/auction/sales/abc/edit"]) {
+      mocks.pathname.mockReturnValue(path);
+      rerender(shell());
+      expect(container.firstElementChild?.className.split(" ")).toContain(shellStyles.wide);
+      expect(screen.queryByRole("navigation", { name: "เมนูหลัก" })).toBeNull();
+    }
+    for (const path of ["/app/auction/sales/opening/new", "/app/auction/sales/abc", "/app/auction/sales"]) {
+      mocks.pathname.mockReturnValue(path);
+      rerender(shell());
+      expect(container.firstElementChild?.className.split(" ")).not.toContain(shellStyles.wide);
+      expect(screen.getByRole("navigation", { name: "เมนูหลัก" })).toBeTruthy();
+    }
   });
 
   it("does not show a back-to-menu link on inner pages", () => {

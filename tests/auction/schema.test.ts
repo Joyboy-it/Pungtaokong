@@ -13,23 +13,20 @@ afterAll(async () => {
 const DAY = "2026-11-01";
 const USER = randomUUID();
 
-/** รอบประมูลและผู้ประมูลแบบแถวดิบ (ทดสอบข้อบังคับของฐานข้อมูลโดยตรง ไม่ผ่านโมดูล) */
+/** ผู้ประมูลแบบแถวดิบ (ทดสอบข้อบังคับของฐานข้อมูลโดยตรง ไม่ผ่านโมดูล) */
 async function parties(tx: Tx) {
-  const eventId = randomUUID();
   const bidderId = randomUUID();
   const tag = randomUUID().slice(0, 8);
-  await tx.$executeRaw`INSERT INTO auction_events (id, doc_number, name, held_on, created_by)
-    VALUES (${eventId}::uuid, ${`AUC-T-${tag}`}, 'รอบทดสอบ', ${DAY}::date, ${USER}::uuid)`;
   await tx.$executeRaw`INSERT INTO parties (id, code, kind, name, created_by)
     VALUES (${bidderId}::uuid, ${`BID-T-${tag}`}, 'person', 'ผู้ประมูลทดสอบ', ${USER}::uuid)`;
-  return { eventId, bidderId };
+  return { bidderId };
 }
 
 async function draftSale(tx: Tx) {
-  const { eventId, bidderId } = await parties(tx);
+  const { bidderId } = await parties(tx);
   const saleId = randomUUID();
-  await tx.$executeRaw`INSERT INTO auction_sales (id, kind, event_id, party_id, due_on, maker_id, settlement)
-    VALUES (${saleId}::uuid, 'sale', ${eventId}::uuid, ${bidderId}::uuid, ${DAY}::date, ${USER}::uuid, 'installment')`;
+  await tx.$executeRaw`INSERT INTO auction_sales (id, kind, held_on, party_id, due_on, maker_id, settlement)
+    VALUES (${saleId}::uuid, 'sale', ${DAY}::date, ${bidderId}::uuid, ${DAY}::date, ${USER}::uuid, 'installment')`;
   return saleId;
 }
 
@@ -88,7 +85,7 @@ describe("auction schema rules", () => {
         await tx.$executeRaw`DELETE FROM auction_payments WHERE id = ${paymentId}::uuid`;
       }),
     ).rejects.toThrow(/cannot be deleted/);
-    for (const table of ["auction_sales", "auction_payments", "cheque_clearings", "auction_write_offs"]) {
+    for (const table of ["auction_sales", "auction_payments", "auction_write_offs"]) {
       await expect(
         withRollback(async (tx) => {
           await tx.$executeRawUnsafe(`TRUNCATE ${table} CASCADE`);
@@ -149,7 +146,7 @@ describe("auction schema rules", () => {
     ).rejects.toThrow(/auction_write_offs_values_check/);
   });
 
-  it("requires an event for a sale and an opening date and amount for an opening sale", async () => {
+  it("requires an auction date for a sale and an opening date and amount for an opening sale", async () => {
     await expect(
       withRollback(async (tx) => {
         const { bidderId } = await parties(tx);
@@ -164,6 +161,13 @@ describe("auction schema rules", () => {
           VALUES (gen_random_uuid(), 'opening', ${bidderId}::uuid, ${DAY}::date, ${USER}::uuid)`;
       }),
     ).rejects.toThrow(/auction_sales_values_check/);
+    await expect(
+      withRollback(async (tx) => {
+        const { bidderId } = await parties(tx);
+        await tx.$executeRaw`INSERT INTO auction_sales (id, kind, held_on, party_id, as_of, opening_amount, due_on, maker_id)
+          VALUES (gen_random_uuid(), 'opening', ${DAY}::date, ${bidderId}::uuid, ${DAY}::date, 1200.00, ${DAY}::date, ${USER}::uuid)`;
+      }),
+    ).rejects.toThrow(/auction_sales_values_check/);
     await withRollback(async (tx) => {
       const { bidderId } = await parties(tx);
       await tx.$executeRaw`INSERT INTO auction_sales (id, kind, party_id, as_of, opening_amount, due_on, maker_id)
@@ -174,9 +178,9 @@ describe("auction schema rules", () => {
   it("rejects a sale without a settlement, a zero quantity, and a duplicate product code", async () => {
     await expect(
       withRollback(async (tx) => {
-        const { eventId, bidderId } = await parties(tx);
-        await tx.$executeRaw`INSERT INTO auction_sales (id, kind, event_id, party_id, due_on, maker_id)
-          VALUES (gen_random_uuid(), 'sale', ${eventId}::uuid, ${bidderId}::uuid, ${DAY}::date, ${USER}::uuid)`;
+        const { bidderId } = await parties(tx);
+        await tx.$executeRaw`INSERT INTO auction_sales (id, kind, held_on, party_id, due_on, maker_id)
+          VALUES (gen_random_uuid(), 'sale', ${DAY}::date, ${bidderId}::uuid, ${DAY}::date, ${USER}::uuid)`;
       }),
     ).rejects.toThrow(/auction_sales_values_check/);
     await expect(
@@ -210,20 +214,33 @@ describe("auction schema rules", () => {
     });
   });
 
-  it("only allows cash, transfer or cheque as the payment method", async () => {
-    await expect(
-      withRollback(async (tx) => {
-        const saleId = await draftSale(tx);
-        await tx.$executeRaw`INSERT INTO auction_payments (id, sale_id, method, maker_id)
-          VALUES (gen_random_uuid(), ${saleId}::uuid, 'credit_card', ${USER}::uuid)`;
-      }),
-    ).rejects.toThrow(/auction_payments_values_check/);
+  it("only allows cash or transfer, and has no cheque tables or columns", async () => {
+    await withRollback(async (tx) => {
+      const tables = await tx.$queryRaw<{ table_name: string }[]>`
+        SELECT table_name FROM information_schema.tables
+        WHERE table_schema = 'public' AND table_name IN ('cheques', 'cheque_clearings')`;
+      expect(tables).toEqual([]);
+      const columns = await tx.$queryRaw<{ column_name: string }[]>`
+        SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name IN ('auction_payments', 'donations', 'expenses')
+          AND column_name LIKE 'cheque%'`;
+      expect(columns).toEqual([]);
+    });
+    for (const method of ["credit_card", "cheque"]) {
+      await expect(
+        withRollback(async (tx) => {
+          const saleId = await draftSale(tx);
+          await tx.$executeRaw`INSERT INTO auction_payments (id, sale_id, method, maker_id)
+            VALUES (gen_random_uuid(), ${saleId}::uuid, ${method}, ${USER}::uuid)`;
+        }),
+      ).rejects.toThrow(/auction_payments_values_check/);
+    }
   });
 
   it("lets an unused party be deleted, blocks a party that a sale uses, and never truncates the registry", async () => {
     await withRollback(async (tx) => {
-      const { eventId, bidderId } = await parties(tx);
-      await tx.$executeRaw`UPDATE auction_events SET name = 'ชื่อใหม่' WHERE id = ${eventId}::uuid`;
+      const { bidderId } = await parties(tx);
       await tx.$executeRaw`UPDATE parties SET name = 'ผู้ประมูลที่ลบข้อมูลแล้ว', phone = NULL, anonymized_at = now() WHERE id = ${bidderId}::uuid`;
       const spare = randomUUID();
       await tx.$executeRaw`INSERT INTO parties (id, code, kind, name, created_by)
@@ -240,12 +257,6 @@ describe("auction schema rules", () => {
       withRollback(async (tx) => {
         await parties(tx);
         await tx.$executeRawUnsafe("TRUNCATE parties CASCADE");
-      }),
-    ).rejects.toThrow(/cannot be deleted/);
-    await expect(
-      withRollback(async (tx) => {
-        await parties(tx);
-        await tx.$executeRawUnsafe("DELETE FROM auction_events");
       }),
     ).rejects.toThrow(/cannot be deleted/);
   });

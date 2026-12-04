@@ -158,7 +158,7 @@ The interface uses everyday Thai; domain terms in `GLOSSARY.md` stay in code and
 
 ## Motion
 
-Small. 150-250ms color/opacity, and a card may lift at most 2px on hover or focus, only under `@media (prefers-reduced-motion: no-preference)`. No carousels, auto-advancing content, parallax, or GSAP. Nothing may time out while the user is reading or typing (except the idle logout above).
+Small. 150-250ms color/opacity, and a card may lift at most 2px on hover or focus, only under `@media (prefers-reduced-motion: no-preference)`. No carousels, auto-advancing content, parallax, or GSAP. Nothing may time out while the user is reading or typing (except the idle logout above). This limit applies to `/app` and `/login`; the public site home page `/` follows its own motion level in `pages/public-site.md` ("Motion หน้าสาธารณะ").
 
 ## Anti-Patterns (Do NOT Use)
 

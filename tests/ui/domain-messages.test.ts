@@ -11,8 +11,8 @@ import { TreasuryError } from "@/modules/treasury";
 
 describe("domainErrorMessage", () => {
   it("INCOMPLETE names the missing fields in Thai", () => {
-    const message = domainErrorMessage(new ExpenseError("INCOMPLETE", "x", ["payee", "lines", "chequeNo"]));
-    expect(message).toBe("กรอกข้อมูลให้ครบก่อน ยังขาด: ผู้รับเงิน, รายการ, เลขที่เช็ค");
+    const message = domainErrorMessage(new ExpenseError("INCOMPLETE", "x", ["payee", "lines", "method"]));
+    expect(message).toBe("กรอกข้อมูลให้ครบก่อน ยังขาด: ผู้รับเงิน, รายการ, วิธีจ่าย");
   });
 
   it("covers every code of every module with a Thai sentence", () => {
@@ -39,7 +39,6 @@ describe("domainErrorMessage", () => {
       "DATE_ORDER",
       "AMOUNT_INVALID",
       "REASON_REQUIRED",
-      "EVENT_LOCKED",
       "NOT_DRAFT",
       "NOT_POSTED",
       "NOT_OUTSTANDING",
@@ -49,18 +48,17 @@ describe("domainErrorMessage", () => {
       "PAYMENT_PROOF_REQUIRED",
       "ACCOUNT_INVALID",
       "PAID_BEFORE_OPENING",
-      "CHEQUE_CLEARED",
-      "ALREADY_CLEARED",
-      "CLEARED_BEFORE_OPENING",
       "SALE_REVERSED",
       "REVERSAL_PENDING",
       "FILE_LIMIT",
     ];
     for (const code of codes) {
       expect(domainErrorMessage(new AuctionError(code, "x")), code).toMatch(/[\u0E00-\u0E7F]/);
+    expect(domainErrorMessage(new AuctionError("PAYMENT_PROOF_REQUIRED", "x"))).toBe("การโอนต้องแนบหลักฐานการรับเงินก่อนส่งตรวจสอบ");
+    expect(domainErrorMessage(new ExpenseError("PAYMENT_PROOF_REQUIRED", "x"))).toBe("การโอนต้องแนบหลักฐานการจ่ายก่อน");
     }
-    expect(domainErrorMessage(new AuctionError("INCOMPLETE", "x", ["items", "chequeBank"]))).toBe(
-      "กรอกข้อมูลให้ครบก่อน ยังขาด: รายการสินค้า, ธนาคารของเช็ค",
+    expect(domainErrorMessage(new AuctionError("INCOMPLETE", "x", ["items", "financialAccountId"]))).toBe(
+      "กรอกข้อมูลให้ครบก่อน ยังขาด: รายการสินค้า, บัญชีเงินที่รับเงิน",
     );
   });
 

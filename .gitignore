@@ -12,3 +12,9 @@ src/generated/
 
 # โปรเจกต์เก่า เก็บไว้ในเครื่องเท่านั้น
 document/
+
+# รูปที่อัปโหลดผ่านหลังบ้านเว็บไซต์ (ดู SITE_MEDIA_DIR)
+/storage/
+
+# ไฟล์ประกอบของ PDF.js สร้างโดย scripts/copy-pdfjs-assets.mjs
+/public/pdfjs/

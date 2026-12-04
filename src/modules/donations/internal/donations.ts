@@ -14,7 +14,7 @@ import { nameOnRecord } from "@/modules/parties";
 import { reversals } from "@/modules/reversals";
 import { treasury } from "@/modules/treasury";
 import { assertMaker, clean, pageOf } from "./access";
-import { parseDay, seasonOf, toDate, toDay } from "./days";
+import { seasonOf, toDate, toDay } from "./days";
 import { DonationError } from "./errors";
 import { ANONYMOUS_NAME, DONATION, MAX_FILES, PAGE_SIZE, UNKNOWN_NAME } from "./types";
 import type { DonationAction, DonationDetail, DonationDraftPatch, DonationMethod, DonationRow } from "./types";
@@ -109,12 +109,6 @@ export async function saveDraft(tx: Tx, by: Actor, id: string, p: DonationDraftP
   if ((p.method ?? row.method) === "cash" && row.financialAccountId !== null) {
     set("financialAccountId", row.financialAccountId, null);
   }
-  if (p.chequeNo !== undefined) set("chequeNo", row.chequeNo, clean(p.chequeNo));
-  if (p.chequeBank !== undefined) set("chequeBank", row.chequeBank, clean(p.chequeBank));
-  if (p.chequeDate !== undefined) {
-    const day = parseDay(p.chequeDate);
-    set("chequeDate", toDay(row.chequeDate), day, toDate(day));
-  }
   if (p.note !== undefined) set("note", row.note, clean(p.note));
   if (Object.keys(data).length === 0) return;
   await tx.donation.update({ where: { id }, data });
@@ -125,7 +119,6 @@ async function checkForSubmit(tx: Tx, row: DbDonation): Promise<void> {
   const missing = [...(row.amount ? [] : ["amount"]), ...(row.receivedOn ? [] : ["receivedOn"]), ...(row.method ? [] : ["method"])];
   if (missing.length > 0) throw new DonationError("INCOMPLETE", `Missing: ${missing.join(", ")}`, missing);
   const method = row.method as DonationMethod;
-  if (method === "cheque") throw new DonationError("INVALID", "Donations cannot be received by cheque");
   const receivedOn = toDay(row.receivedOn) as string;
   if (method === "cash") return;
   await checkAccount(tx, method, row.financialAccountId, receivedOn);
@@ -169,12 +162,9 @@ async function postDonation(tx: Tx, by: Actor, row: DbDonation, caseId: string):
   const issued = await numbering.next(tx, "DON", at);
   const value = toDb(amount);
   const donorName = nameOnRecord(row.postedAt, row.partyName, row.party?.name ?? ANONYMOUS_NAME);
-  const debit =
-    method === "cash"
-      ? { accountKey: "CASH", debit: value }
-      : account
-        ? { accountKey: account.ledgerKey, debit: value, financialAccountId: account.id }
-        : { accountKey: "CHEQUE_PENDING", debit: value };
+  const debit = account
+    ? { accountKey: account.ledgerKey, debit: value, financialAccountId: account.id }
+    : { accountKey: "CASH", debit: value };
   const { entryId } = await ledger.postEntry(
     tx,
     {
@@ -193,18 +183,6 @@ async function postDonation(tx: Tx, by: Actor, row: DbDonation, caseId: string):
     where: { id: row.id },
     data: { docNumber: issued.number, journalEntryId: entryId, postedAt: at, partyName: donorName },
   });
-  if (method === "cheque") {
-    await tx.cheque.create({
-      data: {
-        sourceType: DONATION,
-        sourceId: row.id,
-        chequeNo: row.chequeNo as string,
-        bank: row.chequeBank as string,
-        chequeDate: row.chequeDate as Date,
-        amount: value,
-      },
-    });
-  }
   await record(tx, {
     actorId: by.id,
     entityType: DONATION,
@@ -275,9 +253,6 @@ export async function get(tx: Tx, actor: Actor, id: string): Promise<DonationDet
   return {
     ...toRow(row, state, names),
     financialAccountId: row.financialAccountId,
-    chequeNo: row.chequeNo,
-    chequeBank: row.chequeBank,
-    chequeDate: toDay(row.chequeDate),
     note: row.note,
     seasonKey: day ? seasonOf(day).key : null,
     seasonLabel: day ? seasonOf(day).label : null,
@@ -378,16 +353,6 @@ export async function requestReversal(tx: Tx, by: Actor, id: string, reason: str
   const { row, state } = await access(tx, by, id);
   if (state.status !== "posted" || !row.journalEntryId || row.amount === null) {
     throw new DonationError("NOT_POSTED", "Only a posted donation can be reversed");
-  }
-  if (row.method === "cheque") {
-    const cheque = await tx.cheque.findUnique({ where: { sourceType_sourceId: { sourceType: DONATION, sourceId: id } } });
-    if (cheque) {
-      const clearing = await tx.chequeClearing.findFirst({ where: { chequeId: cheque.id, postedAt: { not: null } } });
-      if (clearing) {
-        const reversed = await tx.reversal.findFirst({ where: { sourceType: "cheque_clearing", sourceId: clearing.id, postedAt: { not: null } } });
-        if (!reversed) throw new DonationError("CHEQUE_CLEARED", "Reverse the cheque clearing first");
-      }
-    }
   }
   const { id: reversalId } = await reversals.request(tx, by, {
     sourceType: DONATION,

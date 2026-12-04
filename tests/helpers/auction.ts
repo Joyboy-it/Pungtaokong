@@ -6,16 +6,15 @@ import { reversals } from "@/modules/reversals";
 import { checker, daysAgo, maker, pdf, reviewAndApprove, today, world } from "./expenses";
 import type { World } from "./expenses";
 
-export type AuctionWorld = World & { maker: Actor; eventId: string; bidderId: string; eventDate: string };
+export type AuctionWorld = World & { maker: Actor; bidderId: string; eventDate: string };
 
-/** โลกทดสอบของระบบประมูล: โลกการเงินเดิม + รอบประมูล (5 วันก่อน) + ผู้ประมูลหนึ่งคน */
+/** โลกทดสอบของระบบประมูล: โลกการเงินเดิม + วันที่ประมูล (5 วันก่อน) + ผู้ประมูลหนึ่งคน */
 export async function auctionWorld(tx: Tx): Promise<AuctionWorld> {
   const w = await world(tx);
   const by = maker();
   const eventDate = daysAgo(5);
-  const { id: eventId } = await auction.events.create(tx, by, { name: "ประมูลทดสอบ", heldOn: eventDate });
   const { id: bidderId } = await auction.bidders.create(tx, by, { kind: "person", name: "คุณสมชาย ใจดี", phone: "0812345678" });
-  return { ...w, maker: by, eventId, bidderId, eventDate };
+  return { ...w, maker: by, bidderId, eventDate };
 }
 
 /** สินค้าในคลังสำหรับเทส รหัสไม่ซ้ำ จำนวนในทะเบียนไม่เกี่ยวกับยอดขาย */
@@ -38,7 +37,7 @@ export async function catalogProduct(
 
 /** ร่างยอดขาย (รายการเดียว จำนวน 1) ที่กรอกครบ ยังไม่ส่งตรวจ */
 export async function draftSale(tx: Tx, w: AuctionWorld, amount = "50000.00", by: Actor = w.maker): Promise<string> {
-  const { id } = await auction.sales.createDraft(tx, by, { eventId: w.eventId, bidderId: w.bidderId });
+  const { id } = await auction.sales.createDraft(tx, by, { heldOn: w.eventDate, bidderId: w.bidderId });
   const productId = await catalogProduct(tx, by, { salePrice: amount });
   await auction.sales.saveDraft(tx, by, id, { items: [{ productId, price: amount, quantity: 1 }] });
   return id;
@@ -81,13 +80,10 @@ export async function postedOpeningSale(
 
 export type NewPayment = {
   amount?: string;
-  method?: "cash" | "transfer" | "cheque";
+  method?: "cash" | "transfer";
   paidOn?: string;
   financialAccountId?: string;
   withProof?: boolean;
-  chequeNo?: string;
-  chequeBank?: string;
-  chequeDate?: string;
 };
 
 /** ร่างรับชำระที่กรอกครบ (ค่าเริ่มต้น: เงินสด 1,000 วันนี้ โอนแนบสลิปให้เอง) ยังไม่ส่งตรวจ */
@@ -98,13 +94,7 @@ export async function draftPayment(tx: Tx, w: AuctionWorld, saleId: string, o: N
     amount: o.amount ?? "1000.00",
     paidOn: o.paidOn ?? today(),
     method,
-    ...(method === "cheque"
-      ? {
-          chequeNo: o.chequeNo ?? "0012345",
-          chequeBank: o.chequeBank ?? "ธนาคารทดสอบ",
-          chequeDate: o.chequeDate ?? o.paidOn ?? today(),
-        }
-      : { financialAccountId: o.financialAccountId ?? (method === "cash" ? w.financialAccountId : w.bankAccountId) }),
+    financialAccountId: o.financialAccountId ?? (method === "cash" ? w.financialAccountId : w.bankAccountId),
   });
   if (method === "transfer" && o.withProof !== false) {
     await auction.payments.attachProof(tx, w.maker, id, { name: "สลิป.pdf", bytes: pdf() });
@@ -132,27 +122,6 @@ export async function postedWriteOff(tx: Tx, w: AuctionWorld, saleId: string, am
   await auction.writeOffs.act(tx, w.maker, id, "submit");
   await reviewAndApprove((by, action) => auction.writeOffs.act(tx, by, id, action));
   await auction.writeOffs.act(tx, w.maker, id, "post");
-  return id;
-}
-
-/** ยอดขาย + รับเช็คที่ Post แล้ว คืน id ของยอดขาย รับชำระ และเช็ค */
-export async function receivedCheque(
-  tx: Tx,
-  w: AuctionWorld,
-  o: { amount?: string; paidOn?: string; chequeDate?: string } = {},
-): Promise<{ saleId: string; paymentId: string; chequeId: string }> {
-  const amount = o.amount ?? "5000.00";
-  const saleId = await postedSale(tx, w, amount);
-  const paymentId = await paidPayment(tx, w, saleId, { amount, method: "cheque", paidOn: o.paidOn, chequeDate: o.chequeDate });
-  const cheque = await tx.cheque.findFirstOrThrow({ where: { sourceType: "auction_payment", sourceId: paymentId } });
-  return { saleId, paymentId, chequeId: cheque.id };
-}
-
-/** เรียกเก็บเช็คเข้าบัญชีธนาคารของโลกทดสอบจนเสร็จ (ร่าง → ส่งตรวจ → ตรวจ) คืน id การเรียกเก็บ */
-export async function clearedCheque(tx: Tx, w: AuctionWorld, chequeId: string, clearedOn: string = today()): Promise<string> {
-  const { id } = await auction.cheques.createClearing(tx, w.maker, { chequeId, financialAccountId: w.bankAccountId, clearedOn });
-  await auction.cheques.act(tx, w.maker, id, "submit");
-  await auction.cheques.act(tx, checker(), id, "review");
   return id;
 }
 

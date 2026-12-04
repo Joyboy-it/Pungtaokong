@@ -2,7 +2,7 @@ import { can } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
 import { AuctionError } from "./errors";
 
-/** ผู้มีสิทธิ์ใดสิทธิ์หนึ่งเหล่านี้เห็นรอบประมูล ผู้ประมูล และรายงานของประมูลได้ */
+/** ผู้มีสิทธิ์ใดสิทธิ์หนึ่งเหล่านี้เห็นผู้ประมูล ยอดขาย และรายงานของประมูลได้ */
 export const canSeeAuction = (actor: Actor): boolean =>
   can(actor, "record.create") || can(actor, "record.review") || can(actor, "record.approve") || can(actor, "report.view");
 

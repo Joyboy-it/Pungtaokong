@@ -1,4 +1,4 @@
-import { Contact, Gavel, Gift, Landmark, WalletCards } from "lucide-react";
+import { Contact, Gavel, Gift, WalletCards } from "lucide-react";
 import Link from "next/link";
 import { withTransaction } from "@/lib/db";
 import { auction } from "@/modules/auction";
@@ -20,8 +20,8 @@ export default async function IncomePage() {
   }
 
   const data = await withTransaction(async (tx) => {
-    const [receivables, cheques] = await Promise.all([auction.receivables.list(tx, actor), auction.cheques.listPending(tx, actor)]);
-    return { receivables, cheques };
+    const receivables = await auction.receivables.list(tx, actor);
+    return { receivables };
   });
   const overdue = data.receivables.rows.filter((row) => row.bucket !== "not_due").length;
 
@@ -35,7 +35,7 @@ export default async function IncomePage() {
             <Gavel size={32} strokeWidth={2} aria-hidden="true" />
             ประมูล
           </span>
-          <span className={styles.entryNote}>รอบประมูล ยอดขาย รับชำระ และลูกหนี้</span>
+          <span className={styles.entryNote}>ยอดขาย รับชำระ และลูกหนี้</span>
         </Link>
         <Link href="/app/parties" className={`${styles.entry} ${styles.feature}`}>
           <span className={styles.entryHead}>
@@ -60,14 +60,6 @@ export default async function IncomePage() {
           </span>
           <span className={styles.entryFigure}>{money(data.receivables.total)} บาท</span>
           <span className={styles.entryNote}>{overdue > 0 ? `เกินกำหนดแล้ว ${overdue} รายการ` : "ยังไม่มีรายการเกินกำหนด"}</span>
-        </Link>
-        <Link href="/app/auction/cheques" className={styles.entry}>
-          <span className={styles.entryHead}>
-            <Landmark size={28} strokeWidth={2} aria-hidden="true" />
-            เช็คที่รอเรียกเก็บ
-          </span>
-          <span className={styles.entryFigure}>{data.cheques.length} ใบ</span>
-          <span className={styles.entryNote}>ทั้งเช็คจากการประมูลและจากการบริจาค</span>
         </Link>
       </nav>
     </>

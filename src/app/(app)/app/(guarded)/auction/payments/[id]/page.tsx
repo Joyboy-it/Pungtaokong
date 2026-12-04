@@ -101,22 +101,6 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
               <dd>{accountName}</dd>
             </div>
           ) : null}
-          {detail.method === "cheque" ? (
-            <>
-              <div className={styles.summaryRow}>
-                <dt>เลขที่เช็ค</dt>
-                <dd>{detail.chequeNo ?? "ยังไม่ระบุ"}</dd>
-              </div>
-              <div className={styles.summaryRow}>
-                <dt>ธนาคารที่ออกเช็ค</dt>
-                <dd>{detail.chequeBank ?? "ยังไม่ระบุ"}</dd>
-              </div>
-              <div className={styles.summaryRow}>
-                <dt>วันที่บนเช็ค</dt>
-                <dd>{detail.chequeDate ? thaiDay(detail.chequeDate) : "ยังไม่ระบุ"}</dd>
-              </div>
-            </>
-          ) : null}
           {detail.note ? (
             <div className={styles.summaryRow}>
               <dt>หมายเหตุ</dt>

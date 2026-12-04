@@ -7,7 +7,6 @@ const SYSTEM_ACCOUNTS: { key: string; type: AccountType; name: string }[] = [
   { key: "CASH", type: "asset", name: "เงินสด" },
   { key: "BANK", type: "asset", name: "เงินฝากธนาคาร" },
   { key: "OPENING_BALANCE_EQUITY", type: "equity", name: "ยอดยกมา" },
-  { key: "CHEQUE_PENDING", type: "asset", name: "เช็ครอเรียกเก็บ" },
   { key: "AUCTION_RECEIVABLE", type: "asset", name: "ลูกหนี้ประมูล" },
   { key: "AUCTION_REVENUE", type: "revenue", name: "รายได้จากการประมูล" },
   { key: "DONATION_REVENUE", type: "revenue", name: "รายได้จากการบริจาค" },

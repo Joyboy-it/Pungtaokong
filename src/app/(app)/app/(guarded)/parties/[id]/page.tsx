@@ -84,7 +84,7 @@ export default async function PartyDetailPage({ params }: { params: Promise<{ id
                 <span className={styles.rowMain}>
                   <Link href={`/app/auction/sales/${row.saleId}`}>{row.docNumber ?? "ยอดขาย"}</Link>
                   <span className={styles.rowSub}>
-                    {row.eventName ?? "ยอดขายยกมา"} · ครบกำหนด {thaiDay(row.dueOn)} · {BUCKET_LABEL[row.bucket]}
+                    {row.heldOn ? thaiDay(row.heldOn) : "ยอดขายยกมา"} · ครบกำหนด {thaiDay(row.dueOn)} · {BUCKET_LABEL[row.bucket]}
                   </span>
                 </span>
                 <span className={styles.amount}>{money(row.outstanding)} บาท</span>

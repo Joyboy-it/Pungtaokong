@@ -1,7 +1,7 @@
 import type { Tx } from "@/lib/db";
 import { bangkokYear } from "@/lib/time";
 
-export const DOC_TYPES = ["AUC", "SAL", "PAY", "DON", "EXP", "TRF", "RCT", "WOF", "REV", "OPN", "BID", "PTY"] as const;
+export const DOC_TYPES = ["SAL", "PAY", "DON", "EXP", "TRF", "RCT", "WOF", "REV", "OPN", "BID", "PTY"] as const;
 
 export type DocType = (typeof DOC_TYPES)[number];
 

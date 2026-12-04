@@ -59,8 +59,7 @@ describe("parties", () => {
       expect(JSON.stringify(rows)).not.toContain("0877777777");
       expect(JSON.stringify(rows)).not.toContain("ซอย 1");
       await fails(party.update(tx, by, id, { name: "ตั้งชื่อใหม่" }), "INVALID");
-      const { id: eventId } = await auction.events.create(tx, by, { name: "รอบทดสอบ", heldOn: "2026-11-01" });
-      await expect(auction.sales.createDraft(tx, by, { eventId, bidderId: id })).rejects.toMatchObject({ code: "INVALID" });
+      await expect(auction.sales.createDraft(tx, by, { heldOn: "2026-11-01", bidderId: id })).rejects.toMatchObject({ code: "INVALID" });
     });
   });
 

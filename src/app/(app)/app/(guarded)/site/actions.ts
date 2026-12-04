@@ -1,10 +1,14 @@
 "use server";
 
+import { headers } from "next/headers";
 import { z } from "zod";
 import { revalidateSite } from "@/app/site-cache";
+import { IdentityError, can } from "@/modules/identity";
+import { requireActor } from "@/modules/identity/server";
 import { CONTENT_KINDS, SETTING_KEYS, siteContent } from "@/modules/site-content";
 import { INVALID_INPUT, runSettingsAction } from "../settings/run-action";
 import type { ActionResult } from "../settings/run-action";
+import { identityErrorMessage } from "../settings/users/labels";
 import { siteContentErrorMessage } from "./messages";
 
 const kindSchema = z.enum(CONTENT_KINDS);
@@ -57,11 +61,30 @@ export async function archiveItemAction(input: { kind: string; id: string }): Pr
   return run("content.publish", (tx, actor) => siteContent.archiveItem(tx, actor, kind.data, id.data));
 }
 
-export async function rejectAnnouncementAction(input: { id: string; reason: string }): Promise<ActionResult> {
+/** ทิ้งฉบับแก้ไขของรายการที่แสดงอยู่ กลับไปใช้ฉบับที่แสดงอยู่ */
+export async function discardItemDraftAction(input: { kind: string; id: string }): Promise<ActionResult> {
+  const kind = kindSchema.safeParse(input.kind);
   const id = idSchema.safeParse(input.id);
-  const reason = z.string().max(500).safeParse(input.reason);
-  if (!id.success || !reason.success) return INVALID_INPUT;
-  return run("content.publish", (tx, actor) => siteContent.rejectAnnouncement(tx, actor, id.data, reason.data));
+  if (!kind.success || !id.success) return INVALID_INPUT;
+  return run("content.manage", (tx, actor) => siteContent.discardItemDraft(tx, actor, kind.data, id.data));
+}
+
+export type CleanupBooksResult = { ok: true; purged: number; skipped: number } | { ok: false; message: string };
+
+/** ล้างงานอัปโหลดหนังสือที่ค้างตามนโยบายเก็บรักษา (ADR 0015) ทำงานผ่านโมดูลที่ตรวจสิทธิ์และลง audit เอง */
+export async function cleanupBookUploadsAction(): Promise<CleanupBooksResult> {
+  try {
+    const actor = await requireActor(await headers());
+    if (!can(actor, "content.manage")) return { ok: false, message: identityErrorMessage("FORBIDDEN") };
+    const result = await siteContent.cleanupBookUploads(actor);
+    return { ok: true, purged: result.purged.length, skipped: result.skipped.length };
+  } catch (error) {
+    if (error instanceof IdentityError) return { ok: false, message: identityErrorMessage(error.code) };
+    const known = siteContentErrorMessage(error);
+    if (known) return { ok: false, message: known };
+    console.error("cleanup book uploads failed:", error instanceof Error ? error.name : "unknown error");
+    return { ok: false, message: "ล้างงานค้างไม่สำเร็จ กรุณาลองอีกครั้ง" };
+  }
 }
 
 export async function saveSettingAction(input: { key: string; values: Record<string, string> }): Promise<ActionResult> {

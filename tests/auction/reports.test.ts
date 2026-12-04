@@ -18,7 +18,7 @@ describe("auction sales reports", () => {
 
       await postedSale(tx, w, "100.00");
       const productId = await catalogProduct(tx, w.maker, { name: "แจกัน", cost: "30.00", salePrice: "80.00" });
-      const { id: cashId } = await auction.sales.createDraft(tx, w.maker, { eventId: w.eventId, bidderId: w.bidderId });
+      const { id: cashId } = await auction.sales.createDraft(tx, w.maker, { heldOn: w.eventDate, bidderId: w.bidderId });
       await auction.sales.saveDraft(tx, w.maker, cashId, {
         items: [{ productId, price: "80.00", quantity: 2, note: "มีตำหนิ" }],
         settlement: "cash",

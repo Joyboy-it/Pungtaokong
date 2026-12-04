@@ -5,16 +5,14 @@ import { auction } from "@/modules/auction";
 import { ledger } from "@/modules/ledger";
 import {
   auctionWorld,
-  clearedCheque,
   draftSale,
   paidPayment,
   postReversal,
   postedWriteOff,
-  receivedCheque,
 } from "../helpers/auction";
 import type { AuctionWorld } from "../helpers/auction";
 import { disconnect, withRollback } from "../helpers/db";
-import { checker, daysAgo, tempDocumentStorage, today } from "../helpers/expenses";
+import { checker, daysAgo, tempDocumentStorage } from "../helpers/expenses";
 
 tempDocumentStorage();
 
@@ -31,7 +29,6 @@ async function snapshot(tx: Tx, w: AuctionWorld) {
     bank: await read("BANK", w.bankAccountId),
     receivable: await read("AUCTION_RECEIVABLE"),
     revenue: await read("AUCTION_REVENUE"),
-    chequePending: await read("CHEQUE_PENDING"),
     badDebt: await read("BAD_DEBT_EXPENSE"),
   };
 }
@@ -58,7 +55,7 @@ async function assertBalanced(tx: Tx, sourceIds: string[]) {
 }
 
 describe("auction end to end", () => {
-  it("sale 50,000 → cash 10,000 → transfer 20,000 → write-off 5,000 → cheque 15,000 cleared: receivable zero and the ledger agrees", () =>
+  it("sale 50,000 → cash 10,000 → transfer 20,000 → write-off 5,000 → cash 15,000: receivable zero and the ledger agrees", () =>
     withRollback(async (tx) => {
       const w = await auctionWorld(tx);
       const before = await snapshot(tx, w);
@@ -81,28 +78,21 @@ describe("auction end to end", () => {
       const writeOff = await postedWriteOff(tx, w, saleId, "5000.00");
       expect((await auction.sales.get(tx, w.maker, saleId)).outstanding).toBe("15000.00");
 
-      const cheque = await (async () => {
-        const paymentId = await paidPayment(tx, w, saleId, { amount: "15000.00", method: "cheque", paidOn: today() });
-        const row = await tx.cheque.findFirstOrThrow({ where: { sourceType: "auction_payment", sourceId: paymentId } });
-        return { paymentId, chequeId: row.id };
-      })();
-      expect(await snapshot(tx, w).then((s) => change(s, before))).toMatchObject({ chequePending: "15000.00", receivable: "0.00" });
-      const clearing = await clearedCheque(tx, w, cheque.chequeId);
+      const rest = await paidPayment(tx, w, saleId, { amount: "15000.00", method: "cash" });
 
       const sale = await auction.sales.get(tx, w.maker, saleId);
       expect(sale).toMatchObject({ total: "50000.00", paid: "45000.00", writtenOff: "5000.00", outstanding: "0.00" });
       expect(await snapshot(tx, w).then((s) => change(s, before))).toEqual({
-        cash: "10000.00",
-        bank: "35000.00",
+        cash: "25000.00",
+        bank: "20000.00",
         receivable: "0.00",
         revenue: "-50000.00",
-        chequePending: "0.00",
         badDebt: "5000.00",
       });
       expect((await auction.receivables.byBidder(tx, w.maker, w.bidderId)).total).toBe("0.00");
       expect((await auction.receivables.list(tx, w.maker)).rows.some((r) => r.saleId === saleId)).toBe(false);
 
-      await assertBalanced(tx, [saleId, cash, transfer, writeOff, cheque.paymentId, clearing]);
+      await assertBalanced(tx, [saleId, cash, transfer, writeOff, rest]);
     }));
 
   it("reversing a payment brings the debt back, and the receivable in the ledger matches the sales figures", () =>
@@ -127,28 +117,5 @@ describe("auction end to end", () => {
       });
       expect((await auction.receivables.byBidder(tx, w.maker, w.bidderId)).total).toBe("40000.00");
       await assertBalanced(tx, [id, transfer]);
-    }));
-
-  it("a bounced cheque (clearing reversed, then the receipt reversed) puts the money back on the debt", () =>
-    withRollback(async (tx) => {
-      const w = await auctionWorld(tx);
-      const before = await snapshot(tx, w);
-      const { saleId, paymentId, chequeId } = await receivedCheque(tx, w, { amount: "8000.00" });
-      const clearingId = await clearedCheque(tx, w, chequeId);
-      expect(await snapshot(tx, w).then((s) => change(s, before))).toMatchObject({ bank: "8000.00", chequePending: "0.00", receivable: "0.00" });
-
-      const first = await auction.cheques.requestReversal(tx, w.maker, clearingId, "เช็คเด้ง");
-      await postReversal(tx, first.reversalId, w.maker);
-      expect(await snapshot(tx, w).then((s) => change(s, before))).toMatchObject({ bank: "0.00", chequePending: "8000.00" });
-
-      const second = await auction.payments.requestReversal(tx, w.maker, paymentId, "เช็คเด้ง");
-      await postReversal(tx, second.reversalId, w.maker);
-      expect(await snapshot(tx, w).then((s) => change(s, before))).toMatchObject({
-        bank: "0.00",
-        chequePending: "0.00",
-        receivable: "8000.00",
-      });
-      expect((await auction.sales.get(tx, w.maker, saleId)).outstanding).toBe("8000.00");
-      await assertBalanced(tx, [saleId, paymentId, clearingId]);
     }));
 });

@@ -12,13 +12,13 @@ import { sniffImage } from "./sniff";
 import type { MediaMime } from "./sniff";
 
 export const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
-function storageRoot(): string {
+export function storageRoot(): string {
   const dir = process.env.SITE_MEDIA_DIR?.trim();
   if (!dir) throw new SiteContentError("STORAGE_NOT_CONFIGURED", "SITE_MEDIA_DIR is not set");
   return path.resolve(dir);
 }
 
-function resolveInside(root: string, key: string): string {
+export function resolveInside(root: string, key: string): string {
   const resolved = path.resolve(root, key);
   if (!resolved.startsWith(root + path.sep)) throw new SiteContentError("NOT_FOUND", "Storage key points outside the media directory");
   return resolved;
@@ -96,11 +96,23 @@ async function isReferencedByPublished(id: string): Promise<boolean> {
     prisma.siteProject.findFirst({ where: { ...published, coverMediaId: id }, select: { id: true } }),
     prisma.siteNews.findFirst({ where: { ...published, coverMediaId: id }, select: { id: true } }),
     prisma.siteSponsor.findFirst({ where: { ...published, logoMediaId: id }, select: { id: true } }),
-    prisma.siteAnnouncement.findFirst({ where: { ...published, imageMediaId: id }, select: { id: true } }),
+    // หน้าหนังสือ: อ่านเฉพาะคอลัมน์ของฉบับที่แสดงอยู่ ฉบับแก้ไข งานอัปโหลดที่ยังไม่ผูก และหนังสือเลิกแสดงจึงไม่เปิดสาธารณะ (ADR 0015)
+    prisma.siteBook.findFirst({
+      where: { ...published, OR: [{ pageMediaIds: { has: id } }, { thumbMediaIds: { has: id } }] },
+      select: { id: true },
+    }),
   ]);
   if (refs.some((ref) => ref !== null)) return true;
-  const hero = await prisma.siteSetting.findUnique({ where: { key: "hero" }, select: { value: true } });
-  return readStoredSetting("hero", hero?.value)?.imageMediaId === id;
+  const [hero, identity, homeBand] = await Promise.all([
+    prisma.siteSetting.findUnique({ where: { key: "hero" }, select: { value: true } }),
+    prisma.siteSetting.findUnique({ where: { key: "identity" }, select: { value: true } }),
+    prisma.siteSetting.findUnique({ where: { key: "homeBand" }, select: { value: true } }),
+  ]);
+  return (
+    readStoredSetting("hero", hero?.value)?.imageMediaId === id ||
+    readStoredSetting("identity", identity?.value)?.logoMediaId === id ||
+    readStoredSetting("homeBand", homeBand?.value)?.imageMediaId === id
+  );
 }
 
 /** สำหรับผู้เข้าชมทั่วไป: คืนเฉพาะภาพที่ใช้ในเนื้อหาที่เผยแพร่แล้ว นอกนั้นถือว่าไม่พบ */

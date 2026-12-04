@@ -160,18 +160,6 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
               <dt>จากบัญชี</dt>
               <dd>{accountName}</dd>
             </div>
-            {payment.chequeNo ? (
-              <div className={styles.summaryRow}>
-                <dt>เลขที่เช็ค</dt>
-                <dd>{payment.chequeNo}</dd>
-              </div>
-            ) : null}
-            {payment.chequeDate ? (
-              <div className={styles.summaryRow}>
-                <dt>วันที่บนเช็ค</dt>
-                <dd>{thaiDay(payment.chequeDate)}</dd>
-              </div>
-            ) : null}
           </dl>
         </Card>
       ) : null}

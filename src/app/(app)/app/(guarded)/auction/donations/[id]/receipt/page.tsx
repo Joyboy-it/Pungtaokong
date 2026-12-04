@@ -1,4 +1,3 @@
-import { FOUNDATION_NAME } from "@/app/(public)/content";
 import { withTransaction } from "@/lib/db";
 import { donation } from "@/modules/donations";
 import { Banner } from "@/ui/Banner";
@@ -6,6 +5,7 @@ import { requirePageActor } from "../../../../../guard";
 import { BackLink } from "../../../../BackLink";
 import { money, thaiDay } from "../../../../format";
 import { orNotFound, requireId } from "../../../access";
+import { FoundationOrg } from "../../../FoundationOrg";
 import { PAYMENT_METHOD_LABEL } from "../../../labels";
 import { PrintButton } from "../../../receipts/[id]/PrintButton";
 import styles from "../../../receipts/receipt.module.css";
@@ -36,7 +36,7 @@ export default async function DonationReceiptPage({ params }: { params: Promise<
       </div>
       <article className={styles.sheet}>
         <div className={styles.head}>
-          <p className={styles.org}>{FOUNDATION_NAME}</p>
+          <FoundationOrg className={styles.org} logoClassName={styles.logo} />
           <h1>ใบรับเงิน</h1>
           <p className={styles.number}>เลขที่ {row.docNumber}</p>
         </div>

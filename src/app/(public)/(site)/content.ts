@@ -1,3 +1,5 @@
+import { MAP_EMBED_DEFAULT } from "@/modules/site-content/map";
+import { HERO_BUTTON_DEFAULTS, NOTICE_LINK_DEFAULT } from "@/modules/site-content/kinds";
 import { FOUNDATION_NAME } from "../content";
 
 // ข้อความตัวอย่างสำรองของเว็บไซต์สาธารณะ ใช้เฉพาะค่าตั้งที่ยังไม่เคยเผยแพร่จาก /app/site/settings
@@ -10,6 +12,8 @@ export const TAGLINE = "ช่วยเหลือผู้ที่ต้อ�
 export const NOTICE = {
   text: "ประกาศด่วน: ขณะนี้เปิดรับบริจาคช่วยเหลือผู้ประสบภัย",
   linkLabel: "ดูช่องทางบริจาค",
+  href: NOTICE_LINK_DEFAULT as string,
+  showUntil: null as string | null,
 };
 
 export const HERO = {
@@ -19,6 +23,7 @@ export const HERO = {
   imageAlt: "ภาพตัวอย่างของมูลนิธิ",
   imageWidth: 1024,
   imageHeight: 576,
+  ...HERO_BUTTON_DEFAULTS,
 };
 
 export const STATS = [
@@ -39,6 +44,7 @@ export const CONTACT = {
   email: "contact@example.org",
   hours: "จันทร์-ศุกร์ 09:00-16:00",
   lineOa: "ยังไม่ได้ตั้งค่า LINE OA",
+  mapUrl: MAP_EMBED_DEFAULT,
 };
 
 /** ใส่ลิงก์ Social จริงเมื่อพร้อม ถ้าว่าง Footer จะไม่แสดงหัวข้อ Social */

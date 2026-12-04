@@ -14,9 +14,19 @@ import { UserMenu } from "./UserMenu";
 import type { NavItem } from "./nav";
 import styles from "./AppShell.module.css";
 
-type Props = { name: string; items: NavItem[]; initialTextSize: TextSize; initialLanguage?: Language; children: ReactNode };
+type Foundation = { name: string; logoSrc: string };
 
-const ENTRY = /^\/app\/expenses\/([^/]+\/edit|new)$/;
+type Props = {
+  name: string;
+  items: NavItem[];
+  initialTextSize: TextSize;
+  initialLanguage?: Language;
+  /** ชื่อและโลโก้จากข้อมูลมูลนิธิที่เผยแพร่แล้ว ไม่ส่งมา = ชื่อสำรองและไอคอนเดิม */
+  foundation?: Foundation;
+  children: ReactNode;
+};
+
+const ENTRY = /^\/app\/(expenses\/([^/]+\/edit|new)|auction\/sales\/(new|[^/]+\/edit))$/;
 
 /** เมนูของตัวผู้ใช้ อยู่แถบบนข้างชื่อ ไม่อยู่ในเมนูหลัก */
 const USER_ICONS = ["settings", "account"];
@@ -34,13 +44,15 @@ function BrandMark() {
 }
 
 /** โครงหลังบ้าน: แถบบนยาวเต็มจอ หน้าแรกเป็นการ์ดเมนู ไม่มีเมนูข้างบนคอม แถบล่างบนมือถือ หน้าบันทึกรายจ่ายซ่อนแถบล่าง */
-export function AppShell({ name, items, initialTextSize, initialLanguage = "th", children }: Props) {
+export function AppShell({ name, items, initialTextSize, initialLanguage = "th", foundation, children }: Props) {
+  const foundationName = foundation?.name || FOUNDATION_NAME;
+  const logoSrc = foundation?.logoSrc ?? "";
   const [textSize, setTextSize] = useState<TextSize>(initialTextSize);
   const [language, setLanguage] = useState<Language>(initialLanguage);
   const pathname = usePathname();
   const entry = ENTRY.test(pathname);
   const home = pathname === "/app";
-  const wide = pathname === "/app/auction/donations" || entry;
+  const wide = pathname === "/app/auction/donations" || pathname === "/app/auction/products" || entry;
   const mainItems = items.filter((item) => !USER_ICONS.includes(item.icon));
   const userItems = items.filter((item) => USER_ICONS.includes(item.icon));
 
@@ -57,8 +69,13 @@ export function AppShell({ name, items, initialTextSize, initialLanguage = "th",
       <header className={styles.topbar}>
         <p className={styles.product}>
           <Link href="/app" className={styles.brand}>
-            <BrandMark />
-            <span>{FOUNDATION_NAME}</span>
+            {logoSrc ? (
+              // eslint-disable-next-line @next/next/no-img-element -- โลโก้เสิร์ฟจากเส้นทาง /media ของเราเอง ไม่ผ่าน next/image
+              <img className={styles.logo} src={logoSrc} alt="" />
+            ) : (
+              <BrandMark />
+            )}
+            <span className={styles.brandName}>{foundationName}</span>
           </Link>
         </p>
         <div className={styles.topTools}>

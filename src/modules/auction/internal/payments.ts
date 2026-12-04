@@ -13,14 +13,14 @@ import { nameOnRecord } from "@/modules/parties";
 import { reversals } from "@/modules/reversals";
 import { treasury } from "@/modules/treasury";
 import { assertMaker, clean, pageOf } from "./access";
-import { activeClearingOf, assertSaleOpen, figuresOf } from "./balance";
-import { parseDay, parsePastOrToday, toDate, toDay } from "./days";
+import { assertSaleOpen, figuresOf } from "./balance";
+import { parsePastOrToday, toDate, toDay } from "./days";
 import { AuctionError } from "./errors";
 import { access as accessSale, loadSale, occurredOnOf } from "./sales";
 import { MAX_FILES, PAGE_SIZE, PAYMENT, SALE, UNKNOWN_NAME } from "./types";
 import type { PaymentAction, PaymentDetail, PaymentDraftPatch, PaymentMethod, PaymentRow } from "./types";
 
-const METHODS: readonly PaymentMethod[] = ["cash", "transfer", "cheque"];
+const METHODS: readonly PaymentMethod[] = ["cash", "transfer"];
 
 const include = { sale: { select: { docNumber: true, postedAt: true, partyName: true, party: { select: { name: true } } } } };
 
@@ -128,12 +128,6 @@ export async function saveDraft(tx: Tx, by: Actor, id: string, p: PaymentDraftPa
     set("method", row.method, p.method);
   }
   if (p.financialAccountId !== undefined) set("financialAccountId", row.financialAccountId, clean(p.financialAccountId));
-  if (p.chequeNo !== undefined) set("chequeNo", row.chequeNo, clean(p.chequeNo));
-  if (p.chequeBank !== undefined) set("chequeBank", row.chequeBank, clean(p.chequeBank));
-  if (p.chequeDate !== undefined) {
-    const day = parseDay(p.chequeDate);
-    set("chequeDate", toDay(row.chequeDate), day, toDate(day));
-  }
   if (p.note !== undefined) set("note", row.note, clean(p.note));
   if (Object.keys(data).length === 0) return;
 
@@ -166,26 +160,11 @@ async function checkForSubmit(tx: Tx, row: DbPayment): Promise<void> {
 
   const method = row.method as PaymentMethod;
   const paidOn = toDay(row.paidOn) as string;
-  const chequeMissing =
-    method === "cheque"
-      ? [
-          ...(row.chequeNo ? [] : ["chequeNo"]),
-          ...(row.chequeBank ? [] : ["chequeBank"]),
-          ...(row.chequeDate ? [] : ["chequeDate"]),
-        ]
-      : [];
-  if (chequeMissing.length > 0) throw new AuctionError("INCOMPLETE", `Missing: ${chequeMissing.join(", ")}`, chequeMissing);
 
   const sale = await loadSale(tx, row.saleId);
   const saleDay = sale ? occurredOnOf(sale) : null;
   if (saleDay && paidOn < saleDay) throw new AuctionError("DATE_ORDER", "The payment date cannot be before the sale date");
 
-  if (method === "cheque") {
-    if ((toDay(row.chequeDate) as string) < paidOn) {
-      throw new AuctionError("DATE_ORDER", "The cheque date cannot be before the date it was received");
-    }
-    return;
-  }
   await checkAccount(tx, method, row.financialAccountId, paidOn);
   if (method === "transfer") {
     const proof = (await documents.list(tx, PAYMENT, row.id)).some((d) => d.kind === "payment_proof");
@@ -213,7 +192,7 @@ async function submit(tx: Tx, by: Actor, row: DbPayment, state: CaseSummary): Pr
 }
 
 /**
- * ลงสมุดรายวัน ออกเลขใบรับเงิน และสร้างเช็ค (ถ้าเป็นเช็ค)
+ * ลงสมุดรายวันและออกเลขใบรับเงิน
  * ล็อกแถวยอดขายก่อนตรวจยอดค้าง เพื่อให้รับชำระสองรายการพร้อมกันรวมกันเกินยอดไม่ได้
  */
 async function postPayment(tx: Tx, by: Actor, row: DbPayment, caseId: string): Promise<string> {
@@ -228,7 +207,7 @@ async function postPayment(tx: Tx, by: Actor, row: DbPayment, caseId: string): P
 
   const method = row.method as PaymentMethod;
   const paidOn = toDay(row.paidOn) as string;
-  const account = method === "cheque" ? null : await checkAccount(tx, method, row.financialAccountId, paidOn);
+  const account = await checkAccount(tx, method, row.financialAccountId, paidOn);
 
   const at = new Date();
   const issued = await numbering.next(tx, "RCT", at);
@@ -241,9 +220,7 @@ async function postPayment(tx: Tx, by: Actor, row: DbPayment, caseId: string): P
       occurredOn: paidOn,
       memo: `${issued.number} ${row.sale.docNumber ?? ""}`.trim(),
       lines: [
-        account
-          ? { accountKey: account.ledgerKey, debit: value, financialAccountId: account.id }
-          : { accountKey: "CHEQUE_PENDING", debit: value },
+        { accountKey: account.ledgerKey, debit: value, financialAccountId: account.id },
         { accountKey: "AUCTION_RECEIVABLE", credit: value },
       ],
     },
@@ -253,18 +230,6 @@ async function postPayment(tx: Tx, by: Actor, row: DbPayment, caseId: string): P
     where: { id: row.id },
     data: { docNumber: issued.number, journalEntryId: entryId, postedAt: at },
   });
-  if (method === "cheque") {
-    await tx.cheque.create({
-      data: {
-        sourceType: PAYMENT,
-        sourceId: row.id,
-        chequeNo: row.chequeNo as string,
-        bank: row.chequeBank as string,
-        chequeDate: row.chequeDate as Date,
-        amount: value,
-      },
-    });
-  }
   await record(tx, {
     actorId: by.id,
     entityType: PAYMENT,
@@ -343,9 +308,6 @@ export async function get(tx: Tx, actor: Actor, id: string): Promise<PaymentDeta
   return {
     ...toRow(row, state, names),
     financialAccountId: row.financialAccountId,
-    chequeNo: row.chequeNo,
-    chequeBank: row.chequeBank,
-    chequeDate: toDay(row.chequeDate),
     note: row.note,
     files,
     history: history.map((h) => ({
@@ -405,12 +367,6 @@ export async function requestReversal(tx: Tx, by: Actor, id: string, reason: str
   const { row, state } = await access(tx, by, id);
   if (state.status !== "posted" || !row.journalEntryId || row.amount === null) {
     throw new AuctionError("NOT_POSTED", "Only a posted payment can be reversed");
-  }
-  if (row.method === "cheque") {
-    const cheque = await tx.cheque.findUnique({ where: { sourceType_sourceId: { sourceType: PAYMENT, sourceId: id } } });
-    if (cheque && (await activeClearingOf(tx, cheque.id)) !== null) {
-      throw new AuctionError("CHEQUE_CLEARED", "Reverse the cheque clearing first");
-    }
   }
   const { id: reversalId } = await reversals.request(tx, by, {
     sourceType: PAYMENT,

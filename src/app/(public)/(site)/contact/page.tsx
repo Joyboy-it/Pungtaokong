@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { InnerPage } from "../_components/InnerPage";
+import { MapEmbed } from "../_components/MapEmbed";
+import { readEmbedConsent } from "../consent.server";
 import { getConfig } from "../site-data";
 import styles from "../sections.module.css";
 
@@ -9,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ContactPage() {
-  const { contact, social } = await getConfig();
+  const [{ contact, social }, consent] = await Promise.all([getConfig(), readEmbedConsent()]);
   const rows: { label: string; value: string; num?: boolean }[] = [
     { label: "ที่อยู่", value: contact.address },
     { label: "โทรศัพท์", value: contact.phone, num: true },
@@ -17,6 +19,7 @@ export default async function ContactPage() {
     { label: "เวลาทำการ", value: contact.hours },
     { label: "LINE OA", value: contact.lineOa },
   ].filter((row) => row.value !== "");
+  const mapUrl = contact.mapUrl;
   return (
     <InnerPage title="ติดต่อเรา" lead="สอบถามข้อมูล สมัครอาสาสมัคร หรือติดต่อเป็นพันธมิตร">
       <section className={styles.panel} aria-labelledby="contact-details">
@@ -30,9 +33,19 @@ export default async function ContactPage() {
               </div>
             ))}
           </dl>
-        ) : (
+        ) : mapUrl ? null : (
           <p>ยังไม่มีข้อมูลติดต่อ</p>
         )}
+        {mapUrl ? (
+          <MapEmbed
+            allowFullScreen
+            allowed={consent.status === "set" && consent.maps}
+            className={styles.map}
+            facebook={consent.status === "set" && consent.facebook}
+            frameClassName={styles.mapFrame}
+            mapUrl={mapUrl}
+          />
+        ) : null}
         {social.length > 0 ? (
           <ul>
             {social.map((s) => (

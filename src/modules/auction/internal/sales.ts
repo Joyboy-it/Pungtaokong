@@ -30,7 +30,6 @@ import type {
 
 const include = {
   items: { orderBy: { position: "asc" as const } },
-  event: { select: { name: true, heldOn: true } },
   party: { select: { code: true, name: true, anonymizedAt: true } },
 };
 
@@ -50,7 +49,7 @@ async function paymentsApi() {
 }
 
 /** วันที่ลงสมุดรายวัน: วันประมูล หรือวันยกมา */
-export const occurredOnOf = (row: DbSale): string | null => toDay(row.kind === "opening" ? row.asOf : (row.event?.heldOn ?? null));
+export const occurredOnOf = (row: DbSale): string | null => toDay(row.kind === "opening" ? row.asOf : row.heldOn);
 
 const seasonKeyOf = (row: DbSale): string | null => {
   const day = occurredOnOf(row);
@@ -137,7 +136,7 @@ async function syncCash(tx: Tx, by: Actor, row: DbSale): Promise<DbSale> {
     return (await loadSale(tx, row.id)) ?? row;
   }
 
-  const heldOn = toDay(row.event?.heldOn ?? null);
+  const heldOn = toDay(row.heldOn);
   if (!heldOn) throw new AuctionError("INCOMPLETE", "A cash sale needs an auction date", ["settlement"]);
   if (heldOn > bangkokDate(new Date())) throw new AuctionError("DATE_FUTURE", "Cash cannot be taken for an auction date in the future", ["settlement"]);
   if (!row.cashAccountId) return row;
@@ -167,15 +166,14 @@ async function usableBidder(tx: Tx, bidderId: string) {
   if (bidder.anonymizedAt) throw new AuctionError("INVALID", "A sale cannot be made to an anonymized bidder", ["bidderId"]);
 }
 
-export async function createDraft(tx: Tx, by: Actor, i: { eventId: string; bidderId: string }): Promise<{ id: string }> {
+export async function createDraft(tx: Tx, by: Actor, i: { heldOn: string; bidderId: string }): Promise<{ id: string }> {
   assertMaker(by, "create a sale");
-  const event = await tx.auctionEvent.findUnique({ where: { id: i.eventId }, select: { heldOn: true } });
-  if (!event) throw new AuctionError("NOT_FOUND", `Auction event ${i.eventId} not found`);
+  const heldOn = parsePastOrToday(i.heldOn ?? "");
   await usableBidder(tx, i.bidderId);
 
-  const dueOn = addDays(toDay(event.heldOn) as string, DEFAULT_DUE_DAYS);
+  const dueOn = addDays(heldOn, DEFAULT_DUE_DAYS);
   const created = await tx.auctionSale.create({
-    data: { kind: "sale", eventId: i.eventId, partyId: i.bidderId, dueOn: toDate(dueOn), settlement: "installment", makerId: by.id },
+    data: { kind: "sale", heldOn: toDate(heldOn), partyId: i.bidderId, dueOn: toDate(dueOn), settlement: "installment", makerId: by.id },
     select: { id: true },
   });
   const { caseId } = await approval.open(tx, {
@@ -190,7 +188,7 @@ export async function createDraft(tx: Tx, by: Actor, i: { eventId: string; bidde
     entityType: SALE,
     entityId: created.id,
     action: "create",
-    after: { kind: "sale", eventId: i.eventId, bidderId: i.bidderId, dueOn },
+    after: { kind: "sale", heldOn, bidderId: i.bidderId, dueOn },
     approvalCaseId: caseId,
   });
   return created;
@@ -306,8 +304,8 @@ async function submit(
   if (row.kind === "sale" && row.items.length === 0) {
     throw new AuctionError("INCOMPLETE", "Add at least one item before submitting", ["items"]);
   }
-  // วันประมูลของรอบอาจถูกแก้หลังตั้งวันครบกำหนดไว้แล้ว ตรวจซ้ำก่อนส่ง
-  const heldOn = row.kind === "sale" ? toDay(row.event?.heldOn ?? null) : null;
+  // ตรวจวันครบกำหนดกับวันประมูลซ้ำก่อนส่ง
+  const heldOn = row.kind === "sale" ? toDay(row.heldOn) : null;
   if (heldOn && (toDay(row.dueOn) as string) < heldOn) {
     throw new AuctionError("DATE_ORDER", "The due date cannot be before the auction date", ["dueOn"]);
   }
@@ -431,8 +429,7 @@ function toRow(row: DbSale, state: CaseSummary, names: Map<string, string>): Sal
     docNumber: row.docNumber,
     makerId: row.makerId,
     makerName: names.get(row.makerId) ?? UNKNOWN_NAME,
-    eventId: row.eventId,
-    eventName: row.event?.name ?? null,
+    heldOn: toDay(row.heldOn),
     bidderId: row.partyId,
     bidderCode: row.party.code,
     bidderName: nameOnRecord(row.postedAt, row.partyName, row.party.name),
@@ -506,14 +503,13 @@ export async function get(tx: Tx, actor: Actor, id: string): Promise<SaleDetail>
 export async function list(
   tx: Tx,
   actor: Actor,
-  f: { eventId?: string; bidderId?: string; status?: Status; season?: string; page?: number } = {},
+  f: { bidderId?: string; status?: Status; season?: string; page?: number } = {},
 ): Promise<{ rows: SaleRow[]; total: number }> {
   const seesAll =
     can(actor, "record.review") || can(actor, "record.approve") || can(actor, "report.view") || can(actor, "audit.view");
   const rows = await tx.auctionSale.findMany({
     where: {
       ...(seesAll ? {} : { makerId: actor.id }),
-      ...(f.eventId ? { eventId: f.eventId } : {}),
       ...(f.bidderId ? { partyId: f.bidderId } : {}),
     },
     include,

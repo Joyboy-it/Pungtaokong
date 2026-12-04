@@ -20,45 +20,6 @@ const isMaker = (actor: Actor) => can(actor, "record.create");
 type Created = { ok: true; id: string } | { ok: false; message: string };
 type Acted = { ok: true; status: Status } | { ok: false; message: string };
 
-/* ───────── รอบประมูล ───────── */
-
-const eventFields = {
-  name: text(200),
-  heldOn: day,
-  place: text(300).optional(),
-  responsible: text(200).optional(),
-  note: text(1000).optional(),
-};
-
-export async function createEventAction(input: {
-  name: string;
-  heldOn: string;
-  place?: string;
-  responsible?: string;
-  note?: string;
-}): Promise<Created> {
-  const parsed = z.object(eventFields).safeParse(input);
-  if (!parsed.success) return INVALID_INPUT;
-  return runAction<{ id: string }>(isMaker, async (tx, actor) => {
-    const created = await auction.events.create(tx, actor, parsed.data);
-    return { id: created.id };
-  });
-}
-
-export async function updateEventAction(input: {
-  id: string;
-  name?: string;
-  heldOn?: string;
-  place?: string;
-  responsible?: string;
-  note?: string;
-}): Promise<ActionResult> {
-  const parsed = z.object({ id, ...eventFields }).partial({ name: true, heldOn: true }).safeParse(input);
-  if (!parsed.success) return INVALID_INPUT;
-  const { id: eventId, ...patch } = parsed.data;
-  return runAction(isMaker, (tx, actor) => auction.events.update(tx, actor, eventId, patch));
-}
-
 /* ───────── ผู้ประมูล ───────── */
 
 const bidderFields = { kind: z.enum(["person", "company"]), name: text(200), phone: text(50).optional() };
@@ -107,7 +68,7 @@ export async function searchBiddersAction(input: { q: string }): Promise<{ ok: t
 /* ───────── สินค้า ───────── */
 
 const productFields = {
-  code: text(40),
+  code: text(40).optional(),
   name: text(200),
   location: text(200).optional(),
   salePrice: amount,
@@ -129,7 +90,7 @@ export type ProductChoice = {
 };
 
 export async function createProductAction(input: {
-  code: string;
+  code?: string;
   name: string;
   location?: string;
   salePrice: string;
@@ -137,12 +98,12 @@ export async function createProductAction(input: {
   stockQty?: number;
   unit?: string;
   note?: string;
-}): Promise<Created> {
+}): Promise<{ ok: true; id: string; code: string } | { ok: false; message: string }> {
   const parsed = z.object(productFields).safeParse(input);
   if (!parsed.success) return INVALID_INPUT;
-  return runAction<{ id: string }>(isMaker, async (tx, actor) => {
+  return runAction<{ id: string; code: string }>(isMaker, async (tx, actor) => {
     const created = await auction.products.create(tx, actor, parsed.data);
-    return { id: created.id };
+    return { id: created.id, code: created.code };
   });
 }
 
@@ -170,15 +131,6 @@ export async function removeProductAction(input: { id: string }): Promise<Action
   return runAction(isMaker, (tx, actor) => auction.products.remove(tx, actor, parsed.data.id));
 }
 
-export async function searchProductsAction(input: { q: string }): Promise<{ ok: true; rows: ProductChoice[] } | { ok: false; message: string }> {
-  const parsed = z.object({ q: text(100) }).safeParse(input);
-  if (!parsed.success) return INVALID_INPUT;
-  return runAction<{ rows: ProductChoice[] }>(canSeeIncome, async (tx, actor) => {
-    const { rows } = await auction.products.list(tx, actor, { q: parsed.data.q, status: "active" });
-    return { rows: rows.map(({ id: productId, code, name, location, salePrice, unit, stockQty }) => ({ id: productId, code, name, location, salePrice, unit, stockQty })) };
-  });
-}
-
 /* ───────── ยอดขาย ───────── */
 
 const itemSchema = z.object({
@@ -188,8 +140,8 @@ const itemSchema = z.object({
   note: text(500).optional(),
 });
 
-export async function createSaleDraftAction(input: { eventId: string; bidderId: string }): Promise<Created> {
-  const parsed = z.object({ eventId: id, bidderId: id }).safeParse(input);
+export async function createSaleDraftAction(input: { bidderId: string; heldOn: string }): Promise<Created> {
+  const parsed = z.object({ bidderId: id, heldOn: day }).safeParse(input);
   if (!parsed.success) return INVALID_INPUT;
   return runAction<{ id: string }>(isMaker, (tx, actor) => auction.sales.createDraft(tx, actor, parsed.data));
 }
@@ -308,11 +260,8 @@ export async function requestWriteOffReversalAction(input: { id: string; reason:
 const paymentPatch = {
   amount: amount.optional(),
   paidOn: day.optional(),
-  method: z.enum(["cash", "transfer", "cheque"]).optional(),
+  method: z.enum(["cash", "transfer"]).optional(),
   financialAccountId: id.optional(),
-  chequeNo: text(50).optional(),
-  chequeBank: text(200).optional(),
-  chequeDate: day.optional(),
   note: text(1000).optional(),
 };
 
@@ -326,11 +275,8 @@ export async function savePaymentAction(input: {
   id: string;
   amount?: string;
   paidOn?: string;
-  method?: "cash" | "transfer" | "cheque";
+  method?: "cash" | "transfer";
   financialAccountId?: string;
-  chequeNo?: string;
-  chequeBank?: string;
-  chequeDate?: string;
   note?: string;
 }): Promise<ActionResult> {
   const parsed = z.object({ id, ...paymentPatch }).safeParse(input);
@@ -363,34 +309,5 @@ export async function requestPaymentReversalAction(input: { id: string; reason: 
   if (!parsed.success) return INVALID_INPUT;
   return runAction(isMaker, async (tx, actor) => {
     await auction.payments.requestReversal(tx, actor, parsed.data.id, parsed.data.reason);
-  });
-}
-
-/* ───────── เรียกเก็บเช็ค ───────── */
-
-export async function createClearingAction(input: { chequeId: string; financialAccountId: string; clearedOn: string }): Promise<Created> {
-  const parsed = z.object({ chequeId: id, financialAccountId: id, clearedOn: day }).safeParse(input);
-  if (!parsed.success) return INVALID_INPUT;
-  return runAction<{ id: string }>(isMaker, (tx, actor) => auction.cheques.createClearing(tx, actor, parsed.data));
-}
-
-export async function actClearingAction(input: {
-  id: string;
-  action: "submit" | "review" | "sendBack" | "reject";
-  reason?: string;
-}): Promise<Acted> {
-  const parsed = z.object({ id, action: z.enum(["submit", "review", "sendBack", "reject"]), reason: reason.optional() }).safeParse(input);
-  if (!parsed.success) return INVALID_INPUT;
-  return runAction<{ status: Status }>(takesPart, async (tx, actor) => {
-    const result = await auction.cheques.act(tx, actor, parsed.data.id, parsed.data.action, { reason: parsed.data.reason });
-    return { status: result.status };
-  });
-}
-
-export async function requestClearingReversalAction(input: { id: string; reason: string }): Promise<ActionResult> {
-  const parsed = z.object({ id, reason }).safeParse(input);
-  if (!parsed.success) return INVALID_INPUT;
-  return runAction(isMaker, async (tx, actor) => {
-    await auction.cheques.requestReversal(tx, actor, parsed.data.id, parsed.data.reason);
   });
 }

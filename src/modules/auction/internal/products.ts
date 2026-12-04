@@ -72,10 +72,24 @@ async function taken(error: unknown): Promise<never> {
   throw error;
 }
 
-export async function create(tx: Tx, by: Actor, i: ProductInput): Promise<{ id: string }> {
+/** รหัสถัดไปของทะเบียน ล็อกระหว่างทำรายการเพื่อไม่ให้ออกเลขซ้ำ */
+async function nextCode(tx: Tx): Promise<string> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('auction.product_code'))`;
+  const rows = await tx.$queryRaw<{ code: string }[]>`
+    SELECT code FROM auction_products
+    WHERE code ~ '^P[0-9]+$'
+    ORDER BY length(code) DESC, code DESC
+    LIMIT 1
+  `;
+  const current = rows[0] ? Number(rows[0].code.slice(1)) : 0;
+  const next = Number.isSafeInteger(current) ? current + 1 : 1;
+  return `P${String(next).padStart(3, "0")}`;
+}
+
+export async function create(tx: Tx, by: Actor, i: ProductInput): Promise<{ id: string; code: string }> {
   assertMaker(by, "create a product");
   const data = {
-    code: required(i.code, "code"),
+    code: clean(i.code) ?? (await nextCode(tx)),
     name: required(i.name, "name"),
     location: clean(i.location),
     salePrice: money(i.salePrice, "salePrice", true),
@@ -91,7 +105,7 @@ export async function create(tx: Tx, by: Actor, i: ProductInput): Promise<{ id: 
     const row = await tx.auctionProduct.create({ data, select: { id: true } });
     await tx.$executeRaw`RELEASE SAVEPOINT auction_product_write`;
     await record(tx, { actorId: by.id, entityType: "auction_product", entityId: row.id, action: "create", after: { code: data.code, name: data.name, salePrice: data.salePrice, cost: data.cost, stockQty: data.stockQty, status: data.status } });
-    return row;
+    return { id: row.id, code: data.code };
   } catch (error) {
     await tx.$executeRaw`ROLLBACK TO SAVEPOINT auction_product_write`;
     return taken(error);
@@ -144,32 +158,40 @@ export async function list(
   tx: Tx,
   actor: Actor,
   f: { q?: string; status?: ProductStatus; page?: number } = {},
-): Promise<{ rows: ProductRow[]; total: number }> {
+): Promise<{ rows: ProductRow[]; total: number; counts: { all: number; active: number; inactive: number } }> {
   assertCanSee(actor, "Product");
   const q = clean(f.q);
-  const where = {
-    ...(f.status ? { status: f.status } : {}),
-    ...(q
-      ? {
-          OR: [
-            { code: { contains: q, mode: "insensitive" as const } },
-            { name: { contains: q, mode: "insensitive" as const } },
-            { location: { contains: q, mode: "insensitive" as const } },
-          ],
-        }
-      : {}),
-  };
+  const search = q
+    ? {
+        OR: [
+          { code: { contains: q, mode: "insensitive" as const } },
+          { name: { contains: q, mode: "insensitive" as const } },
+          { location: { contains: q, mode: "insensitive" as const } },
+        ],
+      }
+    : {};
+  const where = { ...search, ...(f.status ? { status: f.status } : {}) };
   const page = pageOf(f.page);
-  const [total, rows] = await Promise.all([
+  const [total, rows, all, active, inactive] = await Promise.all([
     tx.auctionProduct.count({ where }),
     tx.auctionProduct.findMany({
       where,
-      orderBy: [{ name: "asc" }, { code: "asc" }],
+      orderBy: [{ code: "asc" }],
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
     }),
+    tx.auctionProduct.count({ where: search }),
+    tx.auctionProduct.count({ where: { ...search, status: "active" } }),
+    tx.auctionProduct.count({ where: { ...search, status: "inactive" } }),
   ]);
-  return { rows: rows.map(toRow), total };
+  return { rows: rows.map(toRow), total, counts: { all, active, inactive } };
+}
+
+/** สินค้าที่ใช้งานอยู่ทั้งหมดเรียงตามรหัส ไม่แบ่งหน้า ใช้เป็นปุ่มเลือกสินค้าในหน้าขาย */
+export async function listActive(tx: Tx, actor: Actor): Promise<ProductRow[]> {
+  assertCanSee(actor, "Product");
+  const rows = await tx.auctionProduct.findMany({ where: { status: "active" }, orderBy: [{ code: "asc" }] });
+  return rows.map(toRow);
 }
 
 /** ลบได้เฉพาะสินค้าที่ยังไม่ถูกใช้ในยอดขาย ของที่ใช้อยู่ปิดใช้งานแทน */

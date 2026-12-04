@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { SiteContentError } from "./errors";
-import { KIND_SPECS, SETTING_SPECS } from "../kinds";
-import type { ContentKind, FieldSpec, SettingKey } from "../kinds";
+import { FACEBOOK_DEFAULTS, parseFacebookPageUrl } from "../facebook";
+import { MAP_EMBED_DEFAULT, parseMapEmbedUrl } from "../map";
+import { HERO_BUTTON_DEFAULTS, KIND_SPECS, LINK_DESTINATIONS, NOTICE_LINK_DEFAULT, SETTING_SPECS } from "../kinds";
+import type { ContentKind, FieldSpec, LinkHref, SettingKey } from "../kinds";
 
 /** ค่าจากฟอร์ม: ทุกช่องเป็นข้อความ ช่องที่ไม่ส่งมานับเป็นค่าว่าง */
 export type FormValues = Record<string, string>;
@@ -14,13 +16,6 @@ const text = (label: string, max: number) =>
     .trim()
     .min(1, `กรุณากรอก${label}`)
     .max(max, `${label}ยาวเกิน ${max} ตัวอักษร`);
-
-const optionalText = (label: string, max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max, `${label}ยาวเกิน ${max} ตัวอักษร`)
-    .transform((value) => (value === "" ? null : value));
 
 const intIn = (label: string, min: number, max: number) =>
   z
@@ -135,6 +130,11 @@ function normalize(fields: FieldSpec[], values: FormValues): FormValues {
   return Object.fromEntries(fields.map((f) => [f.name, (values[f.name] ?? "").toString()]));
 }
 
+/** ค่าฟอร์มของเนื้อหาเฉพาะช่องของประเภทนั้น ตัดช่องว่างหัวท้าย ใช้เก็บเป็นฉบับแก้ไขแล้วตรวจซ้ำด้วย `parseContent` ตอนเผยแพร่ */
+export function normalizeContentValues(kind: ContentKind, values: FormValues): FormValues {
+  return Object.fromEntries(Object.entries(normalize(KIND_SPECS[kind].fields, values)).map(([name, value]) => [name, value.trim()]));
+}
+
 function schemaFor(kind: ContentKind) {
   switch (kind) {
     case "projects":
@@ -181,21 +181,19 @@ function schemaFor(kind: ContentKind) {
           sortOrder: intIn("ลำดับแสดง", -9999, 9999),
         })
         .transform((v) => v as Record<string, unknown>);
-    case "announcements":
+    case "books":
       return z
         .object({
-          title: text("หัวข้อประกาศ", 150),
-          category: oneOf(
-            "หมวด",
-            (KIND_SPECS.announcements.fields.find((f) => f.name === "category")?.options ?? []).map((o) => o.value),
-          ),
-          details: text("รายละเอียด", 2000),
-          contact: optionalText("ช่องทางติดต่อ", 200),
-          imageMediaId: mediaId("ภาพประกอบ"),
-          showFrom: dateField("วันเริ่มแสดง", "start"),
-          showUntil: dateField("วันสิ้นสุดการแสดง", "end"),
+          title: text("ชื่อหนังสือ", 150),
+          issueDate: plainDate("วันที่ออกเล่ม"),
+          uploadId: z
+            .string()
+            .trim()
+            .refine((value) => z.string().uuid().safeParse(value).success, "กรุณาอัปโหลดไฟล์ PDF ของหนังสือ"),
+          sortOrder: intIn("ลำดับแสดง", -9999, 9999),
         })
-        .transform((v) => v as Record<string, unknown>);
+        // คอลัมน์ summary ยังเป็น NOT NULL หนังสือไม่มีช่องสรุปแล้ว จึงเก็บค่าว่าง
+        .transform((v) => ({ ...v, summary: "" }) as Record<string, unknown>);
   }
 }
 
@@ -218,16 +216,33 @@ export const MEDIA_FIELDS: Record<ContentKind, string[]> = {
   news: ["coverMediaId"],
   testimonials: [],
   sponsors: ["logoMediaId"],
-  announcements: ["imageMediaId"],
+  // ภาพของหนังสือมาจากงานอัปโหลดที่เสร็จแล้ว (ตรวจตอนแปลง uploadId เป็นรายการหน้า) ไม่ใช่ช่องภาพเดี่ยว
+  books: [],
 };
 
 // ---------------------------------------------------------------------------
 // ค่าตั้งของหน้าเว็บ
 
-export type NoticeSetting = { enabled: boolean; text: string; linkLabel: string };
-export type HeroSetting = { heading: string; lead: string; imageMediaId: string | null; imageAlt: string };
+export type IdentitySetting = { name: string; tagline: string; logoMediaId: string | null };
+export type NoticeSetting = {
+  enabled: boolean;
+  text: string;
+  linkLabel: string;
+  linkHref: LinkHref;
+  /** วันสุดท้ายที่แสดงแถบ (YYYY-MM-DD ตามเวลาไทย) null = ไม่หมดอายุ */
+  showUntil: string | null;
+};
+export type HomeBandSetting = { imageMediaId: string | null; imageAlt: string };
+export type HeroSetting = {
+  heading: string;
+  lead: string;
+  imageMediaId: string | null;
+  imageAlt: string;
+  primaryLabel: string;
+};
+export type FacebookSetting = { enabled: boolean; pageUrl: string; heading: string };
 export type StatsSetting = { items: { value: string; unit: string; label: string }[] };
-export type ContactSetting = { address: string; phone: string; email: string; hours: string; lineOa: string };
+export type ContactSetting = { address: string; phone: string; email: string; hours: string; lineOa: string; mapUrl: string | null };
 export type SocialSetting = { items: { label: string; href: string }[] };
 export type AboutSetting = {
   history: string;
@@ -240,8 +255,11 @@ export type AboutSetting = {
 export type DonateSetting = { note: string; bankName: string; accountName: string; accountNo: string; promptPay: string };
 
 export type SettingValues = {
+  identity: IdentitySetting;
   notice: NoticeSetting;
   hero: HeroSetting;
+  homeBand: HomeBandSetting;
+  facebook: FacebookSetting;
   stats: StatsSetting;
   contact: ContactSetting;
   social: SocialSetting;
@@ -255,9 +273,54 @@ const optional = (label: string, max: number) =>
     .trim()
     .max(max, `${label}ยาวเกิน ${max} ตัวอักษร`);
 
+/** ปลายทางลิงก์ต้องอยู่ในรายการหน้าที่เปิดแล้ว ค่าว่างใช้ค่าเริ่มต้น */
+const destination = (label: string, fallback: LinkHref) =>
+  z
+    .string()
+    .trim()
+    .transform((value, ctx): LinkHref => {
+      if (value === "") return fallback;
+      const found = LINK_DESTINATIONS.find((item) => item.value === value);
+      if (!found) {
+        ctx.addIssue({ code: "custom", message: `กรุณาเลือก${label}จากรายการ` });
+        return z.NEVER;
+      }
+      return found.value;
+    });
+
+/** วันที่ล้วนแบบ YYYY-MM-DD ที่เก็บเป็นข้อความ (ไม่ใช่ Date) ว่าง = ไม่กำหนด */
+const dayText = (label: string) =>
+  z
+    .string()
+    .trim()
+    .transform((value, ctx): string | null => {
+      if (value === "") return null;
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+      const at = match ? Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : NaN;
+      if (!match || Number.isNaN(at) || new Date(at).toISOString().slice(0, 10) !== value) {
+        ctx.addIssue({ code: "custom", message: `${label}ไม่ถูกต้อง` });
+        return z.NEVER;
+      }
+      return value;
+    });
+
+/** ข้อความว่างใช้ข้อความเดิมของหน้าแรก */
+const labelOr = (label: string, max: number, fallback: string) => optional(label, max).transform((value) => (value === "" ? fallback : value));
+
 const settingSchemas = {
+  identity: z.object({
+    name: text("ชื่อมูลนิธิ", 120),
+    tagline: optional("คำอธิบายสั้น", 200),
+    logoMediaId: mediaId("โลโก้"),
+  }),
   notice: z
-    .object({ enabled: checkbox, text: optional("ข้อความประกาศ", 200), linkLabel: optional("ข้อความลิงก์", 60) })
+    .object({
+      enabled: checkbox,
+      text: optional("ข้อความประกาศ", 200),
+      linkLabel: optional("ข้อความลิงก์", 60),
+      linkHref: destination("ปลายทางลิงก์", NOTICE_LINK_DEFAULT),
+      showUntil: dayText("วันที่แสดงถึง"),
+    })
     .superRefine((v, ctx) => {
       if (v.enabled && v.text === "") ctx.addIssue({ code: "custom", message: "กรุณากรอกข้อความประกาศ หรือเอาเครื่องหมายแสดงแถบออก" });
     }),
@@ -267,10 +330,32 @@ const settingSchemas = {
       lead: text("ข้อความนำ", 400),
       imageMediaId: mediaId("ภาพ"),
       imageAlt: optional("คำอธิบายภาพ", 200),
+      primaryLabel: labelOr("ข้อความปุ่มบริจาค", 40, HERO_BUTTON_DEFAULTS.primaryLabel),
     })
     .superRefine((v, ctx) => {
       if (v.imageMediaId && v.imageAlt === "") ctx.addIssue({ code: "custom", message: "กรุณากรอกคำอธิบายภาพ" });
     }),
+  homeBand: z
+    .object({
+      imageMediaId: mediaId("ภาพพื้นหลัง"),
+      imageAlt: optional("คำอธิบายภาพ", 200),
+    })
+    .superRefine((v, ctx) => {
+      if (v.imageMediaId && v.imageAlt === "") ctx.addIssue({ code: "custom", message: "กรุณากรอกคำอธิบายภาพ" });
+    }),
+  facebook: z.object({
+    enabled: checkbox,
+    pageUrl: optional("ลิงก์เพจ Facebook", 300).transform((value, ctx): string => {
+      if (value === "") return FACEBOOK_DEFAULTS.pageUrl;
+      const page = parseFacebookPageUrl(value);
+      if (!page) {
+        ctx.addIssue({ code: "custom", message: "ลิงก์เพจต้องขึ้นต้นด้วย https:// ของ facebook.com" });
+        return z.NEVER;
+      }
+      return page;
+    }),
+    heading: labelOr("หัวข้อ", 100, FACEBOOK_DEFAULTS.heading),
+  }),
   stats: z.object({ lines: optional("รายการตัวเลข", 1000) }).transform((v, ctx) => {
     const items = splitLines(v.lines).map((line) => {
       const [value = "", unit = "", label = ""] = parts(line);
@@ -288,6 +373,15 @@ const settingSchemas = {
     email: optional("อีเมล", 120),
     hours: optional("เวลาทำการ", 120),
     lineOa: optional("LINE OA", 120),
+    mapUrl: optional("ลิงก์แผนที่", 2000).transform((value, ctx): string | null => {
+      if (value === "") return null;
+      const embed = parseMapEmbedUrl(value);
+      if (!embed) {
+        ctx.addIssue({ code: "custom", message: "ลิงก์แผนที่ต้องเป็นโค้ดฝังของ Google Maps ที่ขึ้นต้นด้วย https://www.google.com/maps/embed" });
+        return z.NEVER;
+      }
+      return embed;
+    }),
   }),
   social: z.object({ lines: optional("รายการลิงก์", 1000) }).transform((v, ctx) => {
     const items = splitLines(v.lines).map((line) => {
@@ -351,10 +445,28 @@ export function settingToForm(key: SettingKey, stored: unknown): FormValues {
   const v = (stored ?? {}) as Record<string, unknown>;
   const str = (name: string) => (typeof v[name] === "string" ? (v[name] as string) : "");
   switch (key) {
+    case "identity":
+      return { name: str("name"), tagline: str("tagline"), logoMediaId: str("logoMediaId") };
     case "notice":
-      return { enabled: v.enabled === true ? "true" : "", text: str("text"), linkLabel: str("linkLabel") };
+      return {
+        enabled: v.enabled === true ? "true" : "",
+        text: str("text"),
+        linkLabel: str("linkLabel"),
+        linkHref: str("linkHref"),
+        showUntil: str("showUntil"),
+      };
     case "hero":
-      return { heading: str("heading"), lead: str("lead"), imageMediaId: str("imageMediaId"), imageAlt: str("imageAlt") };
+      return {
+        heading: str("heading"),
+        lead: str("lead"),
+        imageMediaId: str("imageMediaId"),
+        imageAlt: str("imageAlt"),
+        primaryLabel: str("primaryLabel"),
+      };
+    case "homeBand":
+      return { imageMediaId: str("imageMediaId"), imageAlt: str("imageAlt") };
+    case "facebook":
+      return { enabled: v.enabled === true ? "true" : "", pageUrl: str("pageUrl"), heading: str("heading") };
     case "stats": {
       const items = Array.isArray(v.items) ? (v.items as Record<string, string>[]) : [];
       return { lines: items.map((i) => `${i.value ?? ""} | ${i.unit ?? ""} | ${i.label ?? ""}`).join("\n") };
@@ -373,7 +485,15 @@ export function settingToForm(key: SettingKey, stored: unknown): FormValues {
         license: str("license"),
       };
     case "contact":
-      return { address: str("address"), phone: str("phone"), email: str("email"), hours: str("hours"), lineOa: str("lineOa") };
+      return {
+        address: str("address"),
+        phone: str("phone"),
+        email: str("email"),
+        hours: str("hours"),
+        lineOa: str("lineOa"),
+        // การ์ดที่เผยแพร่ก่อนมีช่องนี้ไม่มีคีย์ mapUrl ให้ใช้แผนที่เริ่มต้น ส่วนที่ตั้งใจเว้นว่างเก็บเป็นค่าว่างและไม่แสดงแผนที่
+        mapUrl: "mapUrl" in v ? str("mapUrl") : MAP_EMBED_DEFAULT,
+      };
     case "donate":
       return {
         note: str("note"),

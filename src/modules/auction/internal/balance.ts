@@ -3,7 +3,7 @@ import type { Tx } from "@/lib/db";
 import { sumMoney } from "@/lib/money";
 import { reversals } from "@/modules/reversals";
 import { AuctionError } from "./errors";
-import { CLEARING, PAYMENT, SALE, WRITE_OFF } from "./types";
+import { PAYMENT, SALE, WRITE_OFF } from "./types";
 
 export type SaleFigures = {
   /** ยอดขายทั้งหมด (ยอดยกมา หรือผลรวมรายการสินค้า) */
@@ -38,21 +38,6 @@ export async function assertSaleOpen(tx: Tx, saleId: string): Promise<void> {
   const state = await reversalState(tx, SALE, saleId);
   if (state === "reversed") throw new AuctionError("SALE_REVERSED", "The sale has been reversed");
   if (state === "pending") throw new AuctionError("REVERSAL_PENDING", "A reversal of the sale is awaiting approval");
-}
-
-/** การเรียกเก็บเช็คที่ใช้งานอยู่ (Post แล้วและไม่ถูกกลับรายการ) คืนรหัสการเรียกเก็บ หรือ null */
-export async function activeClearingOf(tx: Tx, chequeId: string): Promise<string | null> {
-  const clearings = await tx.chequeClearing.findMany({
-    where: { chequeId, postedAt: { not: null } },
-    select: { id: true },
-  });
-  if (clearings.length === 0) return null;
-  const reversed = await tx.reversal.findMany({
-    where: { sourceType: CLEARING, sourceId: { in: clearings.map((c) => c.id) }, postedAt: { not: null } },
-    select: { sourceId: true },
-  });
-  const gone = new Set(reversed.map((r) => r.sourceId));
-  return clearings.find((c) => !gone.has(c.id))?.id ?? null;
 }
 
 /**

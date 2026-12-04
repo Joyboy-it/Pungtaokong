@@ -9,7 +9,7 @@ afterEach(cleanup);
 const OPTIONS = [
   { value: "cash", label: "เงินสด", hint: "จ่ายเป็นเงินสดทันที" },
   { value: "transfer", label: "โอนเงิน" },
-  { value: "cheque", label: "เช็ค" },
+  { value: "promptpay", label: "พร้อมเพย์" },
 ] as const;
 
 describe("RadioCards", () => {
@@ -26,8 +26,8 @@ describe("RadioCards", () => {
     const onChange = vi.fn();
     const user = userEvent.setup();
     render(<RadioCards name="method" legend="จ่ายด้วยวิธีใด" value={null} options={[...OPTIONS]} onChange={onChange} />);
-    await user.click(screen.getByRole("radio", { name: /เช็ค/ }));
-    expect(onChange).toHaveBeenCalledWith("cheque");
+    await user.click(screen.getByRole("radio", { name: /พร้อมเพย์/ }));
+    expect(onChange).toHaveBeenCalledWith("promptpay");
   });
 
   it("links the error text to the group", () => {

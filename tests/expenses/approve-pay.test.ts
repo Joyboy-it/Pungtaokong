@@ -180,25 +180,10 @@ describe("expense payment", () => {
       const transfer = { payment: { paidOn: today(), financialAccountId: w.bankAccountId, method: "transfer" as const } };
       await expectCode(expenses.act(tx, owner, id, "pay", transfer), "PAYMENT_PROOF_REQUIRED");
       await expectCode(
-        expenses.act(tx, owner, id, "pay", { payment: { ...transfer.payment, method: "cheque", chequeNo: "123456" } }),
-        "PAYMENT_PROOF_REQUIRED",
+        expenses.act(tx, owner, id, "pay", { payment: { ...transfer.payment, method: "cheque" as "transfer" } }),
+        "INCOMPLETE",
       );
       expect((await expenses.act(tx, owner, id, "pay", cashPayment(w))).status).toBe("posted");
-    });
-  });
-
-  it("a cheque needs chequeNo and records the cheque fields", async () => {
-    await withRollback(async (tx) => {
-      const w = await world(tx);
-      const owner = maker();
-      const id = await approvedExpense(tx, owner, w);
-      await expenses.attachFile(tx, owner, id, { kind: "payment_proof", file: { name: "เช็ค.pdf", bytes: pdf() } });
-      const base = { paidOn: today(), financialAccountId: w.bankAccountId, method: "cheque" as const };
-      const error = await expenses.act(tx, owner, id, "pay", { payment: base }).catch((e: unknown) => e);
-      expect(error).toMatchObject({ name: "ExpenseError", code: "INCOMPLETE" });
-      expect((error as { fields: string[] }).fields).toEqual(["chequeNo"]);
-      await expenses.act(tx, owner, id, "pay", { payment: { ...base, chequeNo: "0012345", chequeDate: daysAgo(2) } });
-      expect((await expenses.get(tx, owner, id)).payment).toMatchObject({ method: "cheque", chequeNo: "0012345", chequeDate: daysAgo(2) });
     });
   });
 

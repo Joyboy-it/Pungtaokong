@@ -20,7 +20,7 @@ import styles from "../auction.module.css";
 import { DonationFilter } from "./DonationFilter";
 import list from "./donations-table.module.css";
 
-const METHOD_LABEL: Record<DonationMethod, string> = { cash: "เงินสด", transfer: "โอนเงิน", cheque: "เช็ค" };
+const METHOD_LABEL: Record<DonationMethod, string> = { cash: "เงินสด", transfer: "โอนเงิน" };
 const TABS: { status: Status | ""; label: string; icon: LucideIcon }[] = [
   { status: "", label: "ทั้งหมด", icon: List },
   { status: "pending_review", label: "รอตรวจสอบ", icon: Clock },

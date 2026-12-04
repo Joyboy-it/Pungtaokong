@@ -3,9 +3,8 @@ import { z } from "zod";
 import { withTransaction } from "@/lib/db";
 import { formatThaiDate } from "@/lib/time";
 import { can, displayNames } from "@/modules/identity";
-import { KIND_SPECS, SiteContentError, isContentKind, siteContent, statusLabel } from "@/modules/site-content";
+import { KIND_SPECS, SiteContentError, isContentKind, itemStateLabel, siteContent } from "@/modules/site-content";
 import type { AdminDetail } from "@/modules/site-content";
-import { Banner } from "@/ui/Banner";
 import { requirePageActor } from "../../../../guard";
 import { PageHead } from "../../../PageHead";
 import { ItemEditor } from "../../_components/ItemEditor";
@@ -26,7 +25,7 @@ export default async function EditContentPage({ params }: { params: Promise<{ ki
   try {
     loaded = await withTransaction(async (tx) => {
       const detail = await siteContent.getItem(tx, actor, kind, id);
-      const ids = [detail.authorId, ...(detail.publishedBy ? [detail.publishedBy] : [])];
+      const ids = [detail.lastEditorId, ...(detail.publishedBy ? [detail.publishedBy] : [])];
       return { detail, names: await displayNames(tx, ids) };
     });
   } catch (error) {
@@ -42,13 +41,8 @@ export default async function EditContentPage({ params }: { params: Promise<{ ki
       <PageHead
         backHref={`/app/site/${kind}`}
         title={title}
-        description={`สถานะ: ${statusLabel(kind, detail.status)} · แก้ไขล่าสุดโดย ${names.get(detail.authorId) ?? "ไม่ทราบชื่อ"} เมื่อ ${formatThaiDate(detail.updatedAt)}`}
+        description={`สถานะ: ${itemStateLabel(detail.status, detail.hasDraft)} · แก้ไขล่าสุดโดย ${names.get(detail.lastEditorId) ?? "ไม่ทราบชื่อ"} เมื่อ ${formatThaiDate(detail.updatedAt)}`}
       />
-      {detail.status === "rejected" && detail.rejectReason ? (
-        <div className={styles.banner}>
-          <Banner tone="error">ไม่อนุมัติเพราะ: {detail.rejectReason}</Banner>
-        </div>
-      ) : null}
       {detail.status === "published" && detail.publishedBy ? (
         <p className={styles.note}>
           เผยแพร่โดย {names.get(detail.publishedBy) ?? "ไม่ทราบชื่อ"}
@@ -60,12 +54,20 @@ export default async function EditContentPage({ params }: { params: Promise<{ ki
           kind={kind}
           id={id}
           status={detail.status}
-          isLastEditor={detail.authorId === actor.id}
-          reviewQueue={spec.reviewQueue}
-          title={title}
+          hasDraft={detail.hasDraft}
+          isLastEditor={detail.lastEditorId === actor.id}
+          title={detail.hasDraft ? detail.liveTitle || title : title}
         />
       ) : null}
-      <ItemEditor kind={kind} id={id} fields={spec.fields} initial={detail.values} disabled={!can(actor, "content.manage")} />
+      <ItemEditor
+        kind={kind}
+        id={id}
+        fields={spec.fields}
+        initial={detail.values}
+        disabled={!can(actor, "content.manage")}
+        status={detail.status}
+        hasDraft={detail.hasDraft}
+      />
     </>
   );
 }

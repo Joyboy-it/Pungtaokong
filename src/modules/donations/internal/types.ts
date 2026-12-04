@@ -7,7 +7,7 @@ export const MAX_FILES = 10;
 export const ANONYMOUS_NAME = "ไม่ระบุชื่อ";
 export const UNKNOWN_NAME = "ไม่ทราบชื่อ";
 
-export type DonationMethod = "cash" | "transfer" | "cheque";
+export type DonationMethod = "cash" | "transfer";
 export type DonationAction = "submit" | "review" | "sendBack" | "reject";
 
 export type DonorInput = { name: string; phone?: string; address?: string; note?: string };
@@ -25,9 +25,6 @@ export type DonationDraftPatch = {
   amount?: string;
   method?: DonationMethod;
   financialAccountId?: string | null;
-  chequeNo?: string;
-  chequeBank?: string;
-  chequeDate?: string;
   note?: string;
 };
 
@@ -49,9 +46,6 @@ export type DonationRow = {
 
 export type DonationDetail = DonationRow & {
   financialAccountId: string | null;
-  chequeNo: string | null;
-  chequeBank: string | null;
-  chequeDate: string | null;
   note: string | null;
   seasonKey: string | null;
   seasonLabel: string | null;

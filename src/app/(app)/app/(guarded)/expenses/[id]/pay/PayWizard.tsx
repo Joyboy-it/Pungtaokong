@@ -16,7 +16,6 @@ import { focusFirstInvalidSoon } from "@/ui/focus";
 import { LinkButton } from "@/ui/LinkButton";
 import { RadioCards } from "@/ui/RadioCards";
 import { StepProgress } from "@/ui/StepProgress";
-import { TextField } from "@/ui/TextField";
 import { money, thaiDay } from "../../../format";
 import { payExpenseAction } from "../../actions";
 import styles from "../../expenses.module.css";
@@ -36,7 +35,7 @@ type Props = {
   proofs: Proof[];
 };
 
-type Errors = Partial<Record<"method" | "account" | "paidOn" | "chequeNo" | "chequeDate", string>>;
+type Errors = Partial<Record<"method" | "account" | "paidOn", string>>;
 
 const STEP_LABELS = ["วิธีจ่ายและบัญชี", "ตรวจสอบก่อนยืนยัน"];
 const FAILED = "เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง";
@@ -50,8 +49,6 @@ export function PayWizard({ expenseId, payee, total, expenseDate, accounts, proo
   const [method, setMethod] = useState<PaymentMethod | null>(null);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [paidOn, setPaidOn] = useState(() => bangkokDate(new Date()));
-  const [chequeNo, setChequeNo] = useState("");
-  const [chequeDate, setChequeDate] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [proofs, setProofs] = useState<Proof[]>(initialProofs);
   const [uploading, setUploading] = useState(false);
@@ -74,7 +71,7 @@ export function PayWizard({ expenseId, payee, total, expenseDate, accounts, proo
   }, [step, result]);
 
   const account = accounts.find((a) => a.id === accountId) ?? null;
-  const needsProof = method === "transfer" || method === "cheque";
+  const needsProof = method === "transfer";
   const totalText = money(total);
   const methodLabel = PAYMENT_METHODS.find((m) => m.value === method)?.label ?? "";
 
@@ -86,7 +83,6 @@ export function PayWizard({ expenseId, payee, total, expenseDate, accounts, proo
     if (paidOn === "") next.paidOn = "กรุณาเลือกวันที่จ่ายเงิน";
     else if (paidOn > today) next.paidOn = "วันที่จ่ายต้องไม่เป็นวันในอนาคต";
     else if (expenseDate && paidOn < expenseDate) next.paidOn = "วันที่จ่ายต้องไม่ก่อนวันที่ของรายจ่าย";
-    if (method === "cheque" && chequeNo.trim() === "") next.chequeNo = "กรุณากรอกเลขที่เช็ค";
     if (Object.keys(next).length > 0) {
       setErrors(next);
       if (next.method || next.account) {
@@ -144,7 +140,6 @@ export function PayWizard({ expenseId, payee, total, expenseDate, accounts, proo
           paidOn,
           financialAccountId: accountId,
           method,
-          ...(method === "cheque" ? { chequeNo: chequeNo.trim(), ...(chequeDate ? { chequeDate } : {}) } : {}),
         },
       });
       if (outcome.ok) setResult({ warnings: outcome.warnings });
@@ -229,21 +224,6 @@ export function PayWizard({ expenseId, payee, total, expenseDate, accounts, proo
               }}
               error={errors.paidOn}
             />
-            {method === "cheque" ? (
-              <>
-                <TextField
-                  label="เลขที่เช็ค"
-                  value={chequeNo}
-                  onChange={(e) => {
-                    setChequeNo(e.target.value);
-                    setErrors((current) => ({ ...current, chequeNo: undefined }));
-                  }}
-                  autoComplete="off"
-                  error={errors.chequeNo}
-                />
-                <DateField label="วันที่บนเช็ค (ถ้ามี)" value={chequeDate} onChange={setChequeDate} />
-              </>
-            ) : null}
           </>
         ) : (
           <>
@@ -264,25 +244,13 @@ export function PayWizard({ expenseId, payee, total, expenseDate, accounts, proo
                 <dt>วันที่จ่าย</dt>
                 <dd>{thaiDay(paidOn)}</dd>
               </div>
-              {method === "cheque" ? (
-                <div className={styles.summaryRow}>
-                  <dt>เลขที่เช็ค</dt>
-                  <dd>{chequeNo.trim()}</dd>
-                </div>
-              ) : null}
-              {method === "cheque" && chequeDate ? (
-                <div className={styles.summaryRow}>
-                  <dt>วันที่บนเช็ค</dt>
-                  <dd>{thaiDay(chequeDate)}</dd>
-                </div>
-              ) : null}
             </dl>
             <p className={styles.total}>{`จ่าย ${totalText} บาท`}</p>
 
             {needsProof ? (
               <>
                 <h2>หลักฐานการจ่ายเงิน</h2>
-                <p>{method === "cheque" ? "แนบรูปเช็คหรือหลักฐานการจ่ายเช็ค" : "แนบสลิปหรือหลักฐานการโอนเงิน"} ต้องแนบก่อนจึงจะจ่ายเงินได้</p>
+                <p>แนบสลิปหรือหลักฐานการโอนเงิน ต้องแนบก่อนจึงจะจ่ายเงินได้</p>
                 <div className={styles.uploadRow}>
                   <label className={styles.fileLabel}>
                     <Camera size={28} strokeWidth={2} aria-hidden="true" />

@@ -1,5 +1,4 @@
 import { ArrowLeft } from "lucide-react";
-import { FOUNDATION_NAME } from "@/app/(public)/content";
 import { withTransaction } from "@/lib/db";
 import { auction } from "@/modules/auction";
 import { Banner } from "@/ui/Banner";
@@ -8,6 +7,7 @@ import { requirePageActor } from "../../../../guard";
 import { BackLink } from "../../../BackLink";
 import { money, thaiDay } from "../../../format";
 import { orNotFound, requireId } from "../../access";
+import { FoundationOrg } from "../../FoundationOrg";
 import { PAYMENT_METHOD_LABEL } from "../../labels";
 import styles from "../receipt.module.css";
 import { PrintButton } from "./PrintButton";
@@ -49,7 +49,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
       </div>
       <article className={styles.sheet} aria-labelledby="receipt-title">
         <div className={styles.head}>
-          <p className={styles.org}>{FOUNDATION_NAME}</p>
+          <FoundationOrg className={styles.org} logoClassName={styles.logo} />
           <h1 id="receipt-title">ใบรับเงิน</h1>
           <p className={styles.number}>เลขที่ {payment.docNumber}</p>
         </div>
@@ -72,22 +72,12 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
             <dt>วิธีรับเงิน</dt>
             <dd>{PAYMENT_METHOD_LABEL[payment.method]}</dd>
           </div>
-          {payment.method === "cheque" ? (
-            <div className={styles.row}>
-              <dt>เช็คเลขที่</dt>
-              <dd>
-                {payment.chequeNo} {payment.chequeBank}
-                {payment.chequeDate ? ` ลงวันที่ ${thaiDay(payment.chequeDate)}` : ""}
-              </dd>
-            </div>
-          ) : null}
           <div className={styles.row}>
             <dt>ผู้รับเงิน</dt>
             <dd>{payment.makerName}</dd>
           </div>
         </dl>
         <p className={styles.total}>จำนวนเงิน {money(payment.amount)} บาท</p>
-        {payment.method === "cheque" ? <p className={styles.notice}>การรับเงินด้วยเช็คสมบูรณ์เมื่อเรียกเก็บเงินตามเช็คได้แล้ว</p> : null}
         <p className={styles.notice}>ใบรับเงินภายในมูลนิธิ ไม่ใช่ใบเสร็จเพื่อลดหย่อนภาษี</p>
       </article>
       <div className={styles.toolbar}>

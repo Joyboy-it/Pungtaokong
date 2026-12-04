@@ -43,7 +43,7 @@ describe("auction payments", () => {
       const transfer = await paidPayment(tx, w, saleId, { amount: "20000.00", method: "transfer" });
 
       const sale = await auction.sales.get(tx, w.maker, saleId);
-      expect(sale).toMatchObject({ paid: "30000.00", outstanding: "20000.00" });
+      expect(sale).toMatchObject({ total: "50000.00", paid: "30000.00", outstanding: "20000.00" });
       expect(await auction.sales.outstanding(tx, saleId)).toBe("20000.00");
 
       const cashPayment = await auction.payments.get(tx, w.maker, cash);
@@ -64,11 +64,6 @@ describe("auction payments", () => {
       const cashLine = await tx.journalLine.count({ where: { entryId: cashPayment.journalEntryId as string, financialAccountId: w.financialAccountId } });
       expect(cashLine).toBe(1);
 
-      expect(await auction.events.summary(tx, w.maker, w.eventId)).toMatchObject({
-        salesTotal: "50000.00",
-        paidTotal: "30000.00",
-        outstanding: "20000.00",
-      });
       expect((await listAudit(tx, { entityType: "auction_payment", entityId: cash })).map((a) => a.action)).toEqual([
         "create",
         "update",
@@ -144,33 +139,12 @@ describe("auction payments", () => {
       await fails(auction.payments.act(tx, w.maker, beforeAccount, "submit"), "PAID_BEFORE_OPENING");
     }));
 
-  it("needs the cheque details and a cheque date not before the receiving date", () =>
+  it("rejects a cheque before the draft is saved", () =>
     rollbackTest(async (tx) => {
       const w = await auctionWorld(tx);
       const saleId = await postedSale(tx, w);
       const { id } = await auction.payments.createDraft(tx, w.maker, { saleId });
-      await auction.payments.saveDraft(tx, w.maker, id, { amount: "500.00", paidOn: today(), method: "cheque" });
-      await fails(auction.payments.act(tx, w.maker, id, "submit"), "INCOMPLETE");
-      await auction.payments.saveDraft(tx, w.maker, id, { chequeNo: "123", chequeBank: "กรุงไทย", chequeDate: daysAgo(1) });
-      await fails(auction.payments.act(tx, w.maker, id, "submit"), "DATE_ORDER");
-    }));
-
-  it("records a cheque in CHEQUE_PENDING (not cash or bank) and keeps the cheque", () =>
-    rollbackTest(async (tx) => {
-      const w = await auctionWorld(tx);
-      const saleId = await postedSale(tx, w, "5000.00");
-      const id = await paidPayment(tx, w, saleId, { amount: "5000.00", method: "cheque", chequeNo: "0099", chequeBank: "กสิกรไทย" });
-
-      const payment = await auction.payments.get(tx, w.maker, id);
-      expect(await entryLines(tx, payment.journalEntryId as string)).toEqual([
-        { key: "AUCTION_RECEIVABLE", debit: "0.00", credit: "5000.00" },
-        { key: "CHEQUE_PENDING", debit: "5000.00", credit: "0.00" },
-      ]);
-      const cheques = await tx.cheque.findMany({ where: { sourceType: "auction_payment", sourceId: id } });
-      expect(cheques).toHaveLength(1);
-      expect(cheques[0]).toMatchObject({ chequeNo: "0099", bank: "กสิกรไทย" });
-      expect(cheques[0]?.amount.toFixed(2)).toBe("5000.00");
-      expect(await auction.sales.outstanding(tx, saleId)).toBe("0.00");
+      await fails(auction.payments.saveDraft(tx, w.maker, id, { method: "cheque" as "cash" }), "INVALID");
     }));
 
   it("keeps the reviewer apart from the maker and drafts private", () =>
@@ -193,8 +167,7 @@ describe("auction payments", () => {
     rollbackTest(async (tx) => {
       const w = await auctionWorld(tx);
       const both = actor(["maker", "checker"]);
-      const { id: eventId } = await auction.events.create(tx, both, { name: "รอบสอง", heldOn: daysAgo(3) });
-      const sale = await draftSale(tx, { ...w, eventId }, "100.00", both);
+      const sale = await draftSale(tx, { ...w, eventDate: daysAgo(3) }, "100.00", both);
       await auction.sales.act(tx, both, sale, "submit");
       await auction.sales.act(tx, checker(), sale, "review");
 

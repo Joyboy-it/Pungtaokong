@@ -59,7 +59,6 @@ model JournalEntry {
   expense          Expense?
   auctionSale      AuctionSale?
   auctionPayment   AuctionPayment?
-  chequeClearing   ChequeClearing?
   auctionWriteOff  AuctionWriteOff?
   donation         Donation?
 
@@ -279,7 +278,6 @@ model FinancialAccount {
   expenses        Expense[]
   auctionPayments AuctionPayment[]
   cashSales       AuctionSale[]
-  chequeClearings ChequeClearing[]
   donations       Donation[]
 
   @@map("financial_accounts")
@@ -374,8 +372,6 @@ model Expense {
   financialAccountId String?           @map("financial_account_id") @db.Uuid
   financialAccount   FinancialAccount? @relation(fields: [financialAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   method             String?
-  chequeNo           String?           @map("cheque_no")
-  chequeDate         DateTime?         @map("cheque_date") @db.Date
   docNumber          String?           @unique @map("doc_number")
   journalEntryId     String?           @unique @map("journal_entry_id") @db.Uuid
   journalEntry       JournalEntry?     @relation(fields: [journalEntryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -422,22 +418,6 @@ model ApprovalStep {
   @@map("approval_steps")
 }
 
-/// รอบประมูล ไม่ใช่รายการการเงิน เลขที่ AUC ออกตอนสร้าง ไม่มีการลบ
-model AuctionEvent {
-  id          String        @id @default(uuid()) @db.Uuid
-  docNumber   String        @unique @map("doc_number")
-  name        String
-  heldOn      DateTime      @map("held_on") @db.Date
-  place       String?
-  responsible String?
-  note        String?
-  createdBy   String        @map("created_by") @db.Uuid
-  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  sales       AuctionSale[]
-
-  @@map("auction_events")
-}
-
 /// บุคคลภายนอกของรายรับ คนเดียวเป็นได้ทั้งผู้ประมูลและผู้บริจาค ลบได้เฉพาะที่ยังไม่ถูกใช้ ล้างข้อมูลส่วนตัวได้
 model Party {
   id           String        @id @default(uuid()) @db.Uuid
@@ -461,8 +441,8 @@ model Party {
 model AuctionSale {
   id             String            @id @default(uuid()) @db.Uuid
   kind           String            @default("sale")
-  eventId        String?           @map("event_id") @db.Uuid
-  event          AuctionEvent?     @relation(fields: [eventId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// วันที่ประมูล (เฉพาะ kind = sale) เป็นวันรับรู้ยอดขาย ตั้งตอนสร้างร่างและไม่เปลี่ยนอีก
+  heldOn         DateTime?         @map("held_on") @db.Date
   partyId        String            @map("party_id") @db.Uuid
   party          Party             @relation(fields: [partyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   /// ชื่อตอน Post รายการที่ลงบัญชีแล้วไม่เปลี่ยนตามการแก้หรือล้างชื่อในทะเบียน
@@ -490,7 +470,6 @@ model AuctionSale {
   writeOffs      AuctionWriteOff[]
   followUps      AuctionFollowUp[]
 
-  @@index([eventId])
   @@index([partyId])
   @@index([makerId])
   @@map("auction_sales")
@@ -548,9 +527,6 @@ model AuctionPayment {
   method             String?
   financialAccountId String?           @map("financial_account_id") @db.Uuid
   financialAccount   FinancialAccount? @relation(fields: [financialAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  chequeNo           String?           @map("cheque_no")
-  chequeBank         String?           @map("cheque_bank")
-  chequeDate         DateTime?         @map("cheque_date") @db.Date
   note               String?
   makerId            String            @map("maker_id") @db.Uuid
   docNumber          String?           @unique @map("doc_number")
@@ -563,41 +539,6 @@ model AuctionPayment {
   @@index([saleId])
   @@index([makerId])
   @@map("auction_payments")
-}
-
-/// เช็คที่รับไว้ สร้างตอน Post การรับชำระด้วยเช็ค แก้และลบไม่ได้ (สถานะอ่านจากการเรียกเก็บและการกลับรายการ)
-model Cheque {
-  id         String           @id @default(uuid()) @db.Uuid
-  sourceType String           @map("source_type")
-  sourceId   String           @map("source_id") @db.Uuid
-  chequeNo   String           @map("cheque_no")
-  bank       String
-  chequeDate DateTime         @map("cheque_date") @db.Date
-  amount     Decimal          @db.Decimal(18, 2)
-  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  clearings  ChequeClearing[]
-
-  @@unique([sourceType, sourceId])
-  @@map("cheques")
-}
-
-/// การบันทึกว่าเช็คเรียกเก็บได้ สถานะอยู่ที่ approval_cases (record_type = 'cheque_clearing')
-model ChequeClearing {
-  id                 String           @id @default(uuid()) @db.Uuid
-  chequeId           String           @map("cheque_id") @db.Uuid
-  cheque             Cheque           @relation(fields: [chequeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  financialAccountId String           @map("financial_account_id") @db.Uuid
-  financialAccount   FinancialAccount @relation(fields: [financialAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  clearedOn          DateTime         @map("cleared_on") @db.Date
-  makerId            String           @map("maker_id") @db.Uuid
-  journalEntryId     String?          @unique @map("journal_entry_id") @db.Uuid
-  journalEntry       JournalEntry?    @relation(fields: [journalEntryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  postedAt           DateTime?        @map("posted_at") @db.Timestamptz(6)
-
-  @@index([chequeId])
-  @@index([makerId])
-  @@map("cheque_clearings")
 }
 
 /// หนี้สูญ (เลขที่ WOF) สถานะอยู่ที่ approval_cases (record_type = 'auction_write_off') ตัดบางส่วนหรือทั้งยอดค้างได้
@@ -647,9 +588,6 @@ model Donation {
   method             String?
   financialAccountId String?           @map("financial_account_id") @db.Uuid
   financialAccount   FinancialAccount? @relation(fields: [financialAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  chequeNo           String?           @map("cheque_no")
-  chequeBank         String?           @map("cheque_bank")
-  chequeDate         DateTime?         @map("cheque_date") @db.Date
   note               String?
   makerId            String            @map("maker_id") @db.Uuid
   docNumber          String?           @unique @map("doc_number")
@@ -664,30 +602,35 @@ model Donation {
 }
 
 // ---------------------------------------------------------------------------
-// เนื้อหาเว็บสาธารณะ (ADR 0009) สถานะ: draft | published | archived | rejected (rejected ใช้กับประกาศชุมชน)
+// เนื้อหาเว็บสาธารณะ (ADR 0009) สถานะ: draft | published | archived
 // author_id = ผู้แก้ล่าสุด published_by = ผู้เผยแพร่ ต้องไม่ใช่คนเดียวกันเมื่อ status = published (CHECK ใน migration)
+// แก้รายการที่แสดงอยู่ = เขียนลง draft (ADR 0012) เว็บยังแสดงคอลัมน์เนื้อหาเดิมจนกว่าจะเผยแพร่ฉบับแก้ไข
 // ---------------------------------------------------------------------------
 
 /// โครงการ (หน้าแรกและหน้า /projects)
 model SiteProject {
-  id           String    @id @default(uuid()) @db.Uuid
-  slug         String    @unique
-  title        String
-  summary      String
-  body         String
+  id             String    @id @default(uuid()) @db.Uuid
+  slug           String    @unique
+  title          String
+  summary        String
+  body           String
   /// ความคืบหน้า 0-100
-  progress     Int       @default(0)
+  progress       Int       @default(0)
   /// ongoing | done
-  projectState String    @default("ongoing") @map("project_state")
-  featured     Boolean   @default(false)
-  coverMediaId String?   @map("cover_media_id") @db.Uuid
-  sortOrder    Int       @default(0) @map("sort_order")
-  status       String    @default("draft")
-  authorId     String    @map("author_id") @db.Uuid
-  publishedBy  String?   @map("published_by") @db.Uuid
-  publishedAt  DateTime? @map("published_at") @db.Timestamptz(6)
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  projectState   String    @default("ongoing") @map("project_state")
+  featured       Boolean   @default(false)
+  coverMediaId   String?   @map("cover_media_id") @db.Uuid
+  sortOrder      Int       @default(0) @map("sort_order")
+  status         String    @default("draft")
+  authorId       String    @map("author_id") @db.Uuid
+  publishedBy    String?   @map("published_by") @db.Uuid
+  publishedAt    DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  /// ฉบับแก้ไขของรายการที่แสดงอยู่ (ค่าฟอร์ม) ว่าง = ไม่มีฉบับแก้ไข (ADR 0012)
+  draft          Json?
+  draftAuthorId  String?   @map("draft_author_id") @db.Uuid
+  draftUpdatedAt DateTime? @map("draft_updated_at") @db.Timestamptz(6)
 
   @@index([status, sortOrder])
   @@map("site_projects")
@@ -695,20 +638,24 @@ model SiteProject {
 
 /// ข่าวและกิจกรรม
 model SiteNews {
-  id           String    @id @default(uuid()) @db.Uuid
-  slug         String    @unique
-  title        String
-  newsDate     DateTime  @map("news_date") @db.Date
-  summary      String
-  body         String
-  coverMediaId String?   @map("cover_media_id") @db.Uuid
-  sortOrder    Int       @default(0) @map("sort_order")
-  status       String    @default("draft")
-  authorId     String    @map("author_id") @db.Uuid
-  publishedBy  String?   @map("published_by") @db.Uuid
-  publishedAt  DateTime? @map("published_at") @db.Timestamptz(6)
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  id             String    @id @default(uuid()) @db.Uuid
+  slug           String    @unique
+  title          String
+  newsDate       DateTime  @map("news_date") @db.Date
+  summary        String
+  body           String
+  coverMediaId   String?   @map("cover_media_id") @db.Uuid
+  sortOrder      Int       @default(0) @map("sort_order")
+  status         String    @default("draft")
+  authorId       String    @map("author_id") @db.Uuid
+  publishedBy    String?   @map("published_by") @db.Uuid
+  publishedAt    DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  /// ฉบับแก้ไขของรายการที่แสดงอยู่ (ค่าฟอร์ม) ว่าง = ไม่มีฉบับแก้ไข (ADR 0012)
+  draft          Json?
+  draftAuthorId  String?   @map("draft_author_id") @db.Uuid
+  draftUpdatedAt DateTime? @map("draft_updated_at") @db.Timestamptz(6)
 
   @@index([status, newsDate])
   @@map("site_news")
@@ -716,17 +663,21 @@ model SiteNews {
 
 /// เสียงจากผู้รับประโยชน์และผู้บริจาค consent_note = บันทึกว่าได้รับความยินยอมจากเจ้าของคำพูดแล้ว
 model SiteTestimonial {
-  id          String    @id @default(uuid()) @db.Uuid
-  quote       String
-  who         String
-  consentNote String    @map("consent_note")
-  sortOrder   Int       @default(0) @map("sort_order")
-  status      String    @default("draft")
-  authorId    String    @map("author_id") @db.Uuid
-  publishedBy String?   @map("published_by") @db.Uuid
-  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  id             String    @id @default(uuid()) @db.Uuid
+  quote          String
+  who            String
+  consentNote    String    @map("consent_note")
+  sortOrder      Int       @default(0) @map("sort_order")
+  status         String    @default("draft")
+  authorId       String    @map("author_id") @db.Uuid
+  publishedBy    String?   @map("published_by") @db.Uuid
+  publishedAt    DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  /// ฉบับแก้ไขของรายการที่แสดงอยู่ (ค่าฟอร์ม) ว่าง = ไม่มีฉบับแก้ไข (ADR 0012)
+  draft          Json?
+  draftAuthorId  String?   @map("draft_author_id") @db.Uuid
+  draftUpdatedAt DateTime? @map("draft_updated_at") @db.Timestamptz(6)
 
   @@index([status, sortOrder])
   @@map("site_testimonials")
@@ -734,48 +685,29 @@ model SiteTestimonial {
 
 /// ผู้สนับสนุนหลัก show_from/show_until = ช่วงเวลาแสดง (ว่าง = ไม่จำกัด)
 model SiteSponsor {
-  id          String    @id @default(uuid()) @db.Uuid
-  name        String
-  linkUrl     String?   @map("link_url")
-  logoMediaId String?   @map("logo_media_id") @db.Uuid
-  showFrom    DateTime? @map("show_from") @db.Timestamptz(6)
-  showUntil   DateTime? @map("show_until") @db.Timestamptz(6)
-  sortOrder   Int       @default(0) @map("sort_order")
-  status      String    @default("draft")
-  authorId    String    @map("author_id") @db.Uuid
-  publishedBy String?   @map("published_by") @db.Uuid
-  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  id             String    @id @default(uuid()) @db.Uuid
+  name           String
+  linkUrl        String?   @map("link_url")
+  logoMediaId    String?   @map("logo_media_id") @db.Uuid
+  showFrom       DateTime? @map("show_from") @db.Timestamptz(6)
+  showUntil      DateTime? @map("show_until") @db.Timestamptz(6)
+  sortOrder      Int       @default(0) @map("sort_order")
+  status         String    @default("draft")
+  authorId       String    @map("author_id") @db.Uuid
+  publishedBy    String?   @map("published_by") @db.Uuid
+  publishedAt    DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  /// ฉบับแก้ไขของรายการที่แสดงอยู่ (ค่าฟอร์ม) ว่าง = ไม่มีฉบับแก้ไข (ADR 0012)
+  draft          Json?
+  draftAuthorId  String?   @map("draft_author_id") @db.Uuid
+  draftUpdatedAt DateTime? @map("draft_updated_at") @db.Timestamptz(6)
 
   @@index([status, sortOrder])
   @@map("site_sponsors")
 }
 
-/// ประกาศชุมชน (บอร์ดประกาศ) เจ้าหน้าที่กรอกเอง ผ่านการตรวจก่อนขึ้นเว็บ reject_reason ใช้เมื่อ status = rejected
-model SiteAnnouncement {
-  id           String    @id @default(uuid()) @db.Uuid
-  title        String
-  category     String
-  details      String
-  contact      String?
-  imageMediaId String?   @map("image_media_id") @db.Uuid
-  showFrom     DateTime? @map("show_from") @db.Timestamptz(6)
-  showUntil    DateTime? @map("show_until") @db.Timestamptz(6)
-  rejectReason String?   @map("reject_reason")
-  sortOrder    Int       @default(0) @map("sort_order")
-  status       String    @default("draft")
-  authorId     String    @map("author_id") @db.Uuid
-  publishedBy  String?   @map("published_by") @db.Uuid
-  publishedAt  DateTime? @map("published_at") @db.Timestamptz(6)
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
-
-  @@index([status, createdAt])
-  @@map("site_announcements")
-}
-
-/// ค่าตั้งของหน้าเว็บ (แถบประกาศ ฮีโร่ ตัวเลข ช่องทางติดต่อ เกี่ยวกับเรา ช่องทางบริจาค) ฉบับที่แสดงอยู่คือ value
+/// ค่าตั้งของหน้าเว็บ (แถบประกาศ ฮีโร่ ฟีด Facebook ตัวเลข ช่องทางติดต่อ เกี่ยวกับเรา ช่องทางบริจาค) ฉบับที่แสดงอยู่คือ value
 /// ฉบับที่กำลังแก้คือ draft (ว่าง = ไม่มีฉบับร่าง) เผยแพร่แล้ว draft ย้ายเป็น value
 model SiteSetting {
   id          String    @id @default(uuid()) @db.Uuid
@@ -802,4 +734,77 @@ model SiteMedia {
   uploadedAt DateTime @default(now()) @map("uploaded_at") @db.Timestamptz(6)
 
   @@map("site_media")
+}
+
+/// หนังสือ/วารสาร (ADR 0015) page_media_ids/thumb_media_ids คือภาพหน้าเต็มและภาพย่อตามลำดับหน้า (มาจาก upload session ที่เสร็จแล้ว)
+/// ภาพของแถวที่ status = published เปิดสาธารณะผ่าน /media/[id] ได้ ไม่มี FK ไป site_media เหมือนตารางเนื้อหาอื่น
+model SiteBook {
+  id             String    @id @default(uuid()) @db.Uuid
+  slug           String    @unique
+  title          String
+  summary        String
+  issueDate      DateTime  @map("issue_date") @db.Date
+  uploadId       String    @unique @map("upload_id") @db.Uuid
+  pageMediaIds   String[]  @map("page_media_ids") @db.Uuid
+  thumbMediaIds  String[]  @map("thumb_media_ids") @db.Uuid
+  /// ขนาดภาพหน้าแรกเป็นพิกเซล ใช้คงสัดส่วนของหนังสือ
+  pageWidth      Int       @map("page_width")
+  pageHeight     Int       @map("page_height")
+  sortOrder      Int       @default(0) @map("sort_order")
+  status         String    @default("draft")
+  authorId       String    @map("author_id") @db.Uuid
+  publishedBy    String?   @map("published_by") @db.Uuid
+  publishedAt    DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  /// ฉบับแก้ไขของรายการที่แสดงอยู่ (ค่าฟอร์ม) ว่าง = ไม่มีฉบับแก้ไข (ADR 0012)
+  draft          Json?
+  draftAuthorId  String?   @map("draft_author_id") @db.Uuid
+  draftUpdatedAt DateTime? @map("draft_updated_at") @db.Timestamptz(6)
+
+  @@index([status, issueDate])
+  @@index([pageMediaIds], type: Gin)
+  @@index([thumbMediaIds], type: Gin)
+  @@map("site_books")
+}
+
+/// งานอัปโหลดหนังสือ (ADR 0015): สถานะ uploading | complete | cancelled | purged
+/// ต้นฉบับ PDF เก็บใต้ SITE_BOOK_SOURCE_DIR (ส่วนตัว ไม่เปิดสาธารณะ) source_bytes_received คือจำนวนไบต์ที่เขียนแล้ว ใช้ต่อจากจุดที่ค้าง
+model SiteBookUpload {
+  id                  String    @id @default(uuid()) @db.Uuid
+  createdBy           String    @map("created_by") @db.Uuid
+  fileName            String    @map("file_name")
+  fileSize            Int       @map("file_size")
+  /// ลายนิ้วมือของไฟล์ที่แอดมินเลือก ใช้จับคู่เมื่อเลือกไฟล์เดิมซ้ำหลังรีเฟรช
+  fingerprint         String
+  pageCount           Int       @map("page_count")
+  pageWidth           Int       @map("page_width")
+  pageHeight          Int       @map("page_height")
+  sourceStorageKey    String?   @unique @map("source_storage_key")
+  sourceBytesReceived Int       @default(0) @map("source_bytes_received")
+  sourceSha256        String?   @map("source_sha256")
+  status              String    @default("uploading")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  completedAt         DateTime? @map("completed_at") @db.Timestamptz(6)
+  /// เวลาที่หนังสือหรือฉบับแก้ไขอ้างถึงงานนี้ครั้งแรก ว่าง = ยังไม่เคยผูกกับหนังสือ (ใช้เลือกระยะเก็บรักษา)
+  attachedAt          DateTime? @map("attached_at") @db.Timestamptz(6)
+  pages               SiteBookUploadPage[]
+
+  @@index([createdBy, fingerprint, status])
+  @@index([status, updatedAt])
+  @@map("site_book_uploads")
+}
+
+/// หน้าที่อัปโหลดสำเร็จของงานอัปโหลด หนึ่งแถวต่อหนึ่งหน้า ไม่มีแถว = ยังไม่เสร็จ (UNIQUE กันภาพซ้ำของหน้าเดียวกัน)
+model SiteBookUploadPage {
+  uploadId     String         @map("upload_id") @db.Uuid
+  pageNo       Int            @map("page_no")
+  mediaId      String         @map("media_id") @db.Uuid
+  thumbMediaId String         @map("thumb_media_id") @db.Uuid
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  upload       SiteBookUpload @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+
+  @@id([uploadId, pageNo])
+  @@map("site_book_upload_pages")
 }

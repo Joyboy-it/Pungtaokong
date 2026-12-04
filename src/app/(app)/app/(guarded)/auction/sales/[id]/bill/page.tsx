@@ -1,5 +1,4 @@
 import { FileText, Receipt } from "lucide-react";
-import { FOUNDATION_NAME } from "@/app/(public)/content";
 import { withTransaction } from "@/lib/db";
 import { auction } from "@/modules/auction";
 import { Banner } from "@/ui/Banner";
@@ -8,6 +7,7 @@ import { requirePageActor } from "../../../../../guard";
 import { BackLink } from "../../../../BackLink";
 import { money, thaiDay } from "../../../../format";
 import { orNotFound, requireId } from "../../../access";
+import { FoundationOrg } from "../../../FoundationOrg";
 import { PAYMENT_METHOD_LABEL } from "../../../labels";
 import { PrintButton } from "../../../receipts/[id]/PrintButton";
 import styles from "./bill.module.css";
@@ -70,7 +70,7 @@ export default async function SaleBillPage({ params, searchParams }: { params: P
       </div>
       <article className={`${styles.sheet} ${slip ? styles.slip : ""}`} aria-labelledby="bill-title">
         <div className={styles.head}>
-          <p className={styles.org}>{FOUNDATION_NAME}</p>
+          <FoundationOrg className={styles.org} logoClassName={styles.logo} />
           <h1 id="bill-title">บิลยอดขายประมูล</h1>
           <p className={styles.number}>เลขที่ {sale.docNumber}</p>
           <p className={styles.note}>เอกสารภายใน ไม่ใช่ใบเสร็จรับเงินทางภาษี</p>
@@ -78,7 +78,7 @@ export default async function SaleBillPage({ params, searchParams }: { params: P
         <p>
           ผู้ประมูล {sale.bidderName} ({sale.bidderCode})
           <br />
-          {sale.eventName ? `รอบ ${sale.eventName}` : "ยอดขาย"} {sale.occurredOn ? thaiDay(sale.occurredOn) : ""}
+          {sale.kind === "opening" ? "ยอดขายยกมา" : "วันที่ประมูล"} {sale.occurredOn ? thaiDay(sale.occurredOn) : ""}
           <br />
           {sale.settlement === "cash" ? "เงินสดเต็มจำนวน" : "ผ่อนชำระ"}
           {sale.seasonLabel ? ` · ซีซัน ${sale.seasonLabel}` : ""}

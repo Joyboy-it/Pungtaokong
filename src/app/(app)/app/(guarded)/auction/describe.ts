@@ -2,7 +2,7 @@ import type { Tx } from "@/lib/db";
 import { AuctionError, auction } from "@/modules/auction";
 import type { Actor } from "@/modules/identity";
 
-export const AUCTION_RECORD_TYPES = ["auction_sale", "auction_payment", "cheque_clearing", "auction_write_off"] as const;
+export const AUCTION_RECORD_TYPES = ["auction_sale", "auction_payment", "auction_write_off"] as const;
 
 export type AuctionRecordType = (typeof AUCTION_RECORD_TYPES)[number];
 
@@ -13,14 +13,12 @@ export const auctionHref = (type: AuctionRecordType, id: string): string =>
   ({
     auction_sale: `/app/auction/sales/${id}`,
     auction_payment: `/app/auction/payments/${id}`,
-    cheque_clearing: `/app/auction/clearings/${id}`,
     auction_write_off: `/app/auction/write-offs/${id}`,
   })[type];
 
 const TYPE_LABEL: Record<AuctionRecordType, string> = {
   auction_sale: "ยอดขายประมูล",
   auction_payment: "รับชำระประมูล",
-  cheque_clearing: "เรียกเก็บเช็ค",
   auction_write_off: "ตัดหนี้สูญ",
 };
 
@@ -46,10 +44,6 @@ export async function describeAuctionRecord(
       case "auction_payment": {
         const payment = await auction.payments.get(tx, actor, id);
         return { href, title: `รับชำระ ${payment.bidderName}`, amount: payment.amount };
-      }
-      case "cheque_clearing": {
-        const clearing = await auction.cheques.getClearing(tx, actor, id);
-        return { href, title: `เรียกเก็บเช็ค ${clearing.chequeNo} ${clearing.bank}`, amount: clearing.amount };
       }
       case "auction_write_off": {
         const writeOff = await auction.writeOffs.get(tx, actor, id);

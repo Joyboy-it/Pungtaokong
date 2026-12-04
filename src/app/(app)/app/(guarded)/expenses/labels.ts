@@ -27,5 +27,4 @@ export const FILTER_STATUSES: { value: Status; label: string }[] = [
 export const PAYMENT_METHODS: { value: PaymentMethod; label: string; hint: string }[] = [
   { value: "cash", label: "เงินสด", hint: "จ่ายเป็นเงินสดจากบัญชีเงินสด" },
   { value: "transfer", label: "โอนเงิน", hint: "ต้องแนบสลิปหรือหลักฐานการโอน" },
-  { value: "cheque", label: "เช็ค", hint: "ต้องกรอกเลขที่เช็คและแนบหลักฐาน" },
 ];

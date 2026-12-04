@@ -66,7 +66,7 @@ export function ProductForm({ product }: { product?: Product }) {
     event.preventDefault();
     if (busy.current) return;
     const next: typeof errors = {};
-    if (code.trim() === "") next.code = "กรุณากรอกรหัสสินค้า";
+    if (product && code.trim() === "") next.code = "กรุณากรอกรหัสสินค้า";
     if (name.trim() === "") next.name = "กรุณากรอกชื่อสินค้า";
     const price = parseMoneyInput(salePrice);
     if (salePrice.trim() === "" || price === null || price.lt(0)) next.salePrice = "กรุณากรอกราคาขายเป็นตัวเลขที่ไม่ติดลบ";
@@ -83,7 +83,7 @@ export function ProductForm({ product }: { product?: Product }) {
     setPending(true);
     setFailure(null);
     const payload = {
-      code: code.trim(),
+      ...(product ? { code: code.trim() } : {}),
       name: name.trim(),
       location: location.trim(),
       salePrice: toDb(price as Decimal),
@@ -116,7 +116,11 @@ export function ProductForm({ product }: { product?: Product }) {
       <form onSubmit={submit} className={styles.form} noValidate>
         <ErrorSummary problems={problems} summaryRef={summary} />
         {failure ? <Banner tone="error">{failure}</Banner> : null}
-        <TextField id="product-code" label="รหัสสินค้า" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" error={errors.code} />
+        {product ? (
+          <TextField id="product-code" label="รหัสสินค้า" helper="ระบบออกให้ตอนเพิ่ม แก้ได้ถ้าต้องการเปลี่ยน" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" error={errors.code} />
+        ) : (
+          <p>รหัสสินค้าจะออกให้อัตโนมัติเมื่อบันทึก</p>
+        )}
         <TextField id="product-name" label="ชื่อสินค้า" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" error={errors.name} />
         <TextField id="product-location" label="สถานที่" helper="ไม่บังคับ" value={location} onChange={(e) => setLocation(e.target.value)} autoComplete="off" />
         <MoneyField id="product-sale-price" label="ราคาขาย (บาท)" value={salePrice} onChange={setSalePrice} error={errors.salePrice} />

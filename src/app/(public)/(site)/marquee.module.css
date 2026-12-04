@@ -1,0 +1,201 @@
+/*
+ * แถบโลโก้ผู้สนับสนุนบนหน้าแรก (ADR 0014)
+ * ค่าเริ่มต้นคือโลโก้นิ่งแบบห่อบรรทัดตรงกลาง ผู้ใช้ที่ปิดการเคลื่อนไหวเห็นแบบนี้ โลโก้ครบทุกราย ไม่มีอะไรซ่อนหลัง animation
+ * เฉพาะ prefers-reduced-motion: no-preference เท่านั้นที่เป็นแถวเดียวเลื่อนขวาไปซ้ายด้วย CSS ล้วน ไม่มี timer
+ * การ์ด: ภาพเต็มความกว้างการ์ด ข้อความอยู่ใต้ภาพ
+ */
+
+.root {
+  --card-w: 240px;
+  --gap: 16px;
+  /* วินาทีต่อการ์ดหนึ่งใบ ความเร็วประมาณ 60px ต่อวินาทีทุกขนาดจอ */
+  --step: 4.3s;
+}
+
+@media (min-width: 640px) {
+  .root {
+    --card-w: 290px;
+    --gap: 20px;
+    --step: 5.2s;
+  }
+}
+
+@media (min-width: 1024px) {
+  .root {
+    --card-w: 340px;
+    --gap: 24px;
+    --step: 6.1s;
+  }
+}
+
+.head {
+  margin: 0 0 var(--space-sm);
+}
+
+.viewport {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 var(--space-md);
+}
+
+.track {
+  display: block;
+}
+
+.set,
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ชุดที่ซ้ำไว้ให้เลื่อนไร้รอยต่อ ไม่แสดงเมื่อโลโก้นิ่ง */
+.copy,
+.dup {
+  display: none;
+}
+
+.item {
+  flex: none;
+  width: var(--card-w);
+  min-width: 0;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: 1px solid var(--color-divider);
+  border-radius: 12px;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  text-align: center;
+}
+
+.card:has(.link):hover {
+  border-color: var(--site-brand);
+}
+
+.link {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* ทั้งการ์ดกดได้ ชื่อของลิงก์คือชื่อผู้สนับสนุนที่อยู่ใต้ภาพ */
+.link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.link:focus-visible {
+  outline: none;
+}
+
+.link:focus-visible::after {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+/* ภาพเต็มความกว้างการ์ด อัตราส่วน 2:1 เท่ากันทุกใบ (ตรงกับโลโก้ตัวอย่าง 480x240) ตัดส่วนเกินให้เต็มช่อง */
+.logo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  border-radius: 11px 11px 0 0;
+  object-fit: cover;
+}
+
+/* ยังไม่มีโลโก้: ช่องภาพว่างสีอ่อน ชื่ออยู่ใต้ภาพช่องเดียว ไม่ซ้ำสองที่ */
+.blank {
+  background: var(--color-muted);
+}
+
+/* ชื่อผู้สนับสนุนใต้ภาพ สูงเท่ากันทุกใบแม้ชื่อสั้น เพื่อให้แถบเสมอกัน */
+.caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: calc(1.4em * 2 + 24px);
+  padding: 12px var(--space-sm);
+  border-top: 1px solid var(--color-divider);
+  color: var(--color-foreground);
+  font-size: calc(1.0625rem * var(--text-scale, 1));
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* แถวเดียวตัดขอบ ปลายซ้ายขวาจางเข้าพื้นหลังเดิมของส่วนนี้ ไม่ใช้สีตายตัว */
+  .live {
+    max-width: none;
+    padding: 6px 0;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 8%, #000 92%, transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 8%, #000 92%, transparent 100%);
+  }
+
+  .live .track {
+    display: flex;
+    width: max-content;
+    will-change: transform;
+    animation: marquee linear infinite;
+    animation-duration: calc(var(--count) * var(--step));
+  }
+
+  /* ทุกการ์ดมีระยะห่างท้ายเท่ากัน ความกว้างหนึ่งชุดจึงเท่ากับครึ่งของ track พอดี */
+  .live .set,
+  .live .copy {
+    display: flex;
+    flex: none;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 0;
+  }
+
+  .live .item {
+    margin-inline-end: var(--gap);
+  }
+
+  .live .dup {
+    display: block;
+  }
+
+  /* แตะค้างหรือโฟกัสด้วยคีย์บอร์ดแล้วหยุด */
+  .live:active .track,
+  .live:focus-within .track {
+    animation-play-state: paused;
+  }
+}
+
+/* เมาส์ชี้แล้วหยุด เฉพาะอุปกรณ์ที่มีเมาส์จริง */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .live:hover .track {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}

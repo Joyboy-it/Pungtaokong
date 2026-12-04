@@ -31,11 +31,8 @@ describe("party registry schema", () => {
       expect(rows).toHaveLength(2);
 
       const saleId = randomUUID();
-      const eventId = randomUUID();
-      await tx.$executeRaw`INSERT INTO auction_events (id, doc_number, name, held_on, created_by)
-        VALUES (${eventId}::uuid, ${`AUC-T-${first.slice(0, 8)}`}, 'รอบ', ${DAY}::date, ${USER}::uuid)`;
-      await tx.$executeRaw`INSERT INTO auction_sales (id, kind, event_id, party_id, due_on, maker_id, settlement)
-        VALUES (${saleId}::uuid, 'sale', ${eventId}::uuid, ${first}::uuid, ${DAY}::date, ${USER}::uuid, 'installment')`;
+      await tx.$executeRaw`INSERT INTO auction_sales (id, kind, held_on, party_id, due_on, maker_id, settlement)
+        VALUES (${saleId}::uuid, 'sale', ${DAY}::date, ${first}::uuid, ${DAY}::date, ${USER}::uuid, 'installment')`;
       const linked = await tx.$queryRaw<{ party_id: string }[]>`SELECT party_id::text AS party_id FROM auction_sales WHERE id = ${saleId}::uuid`;
       expect(linked[0]?.party_id).toBe(first);
     });
@@ -46,11 +43,8 @@ describe("party registry schema", () => {
         const saleId = randomUUID();
         await tx.$executeRaw`INSERT INTO parties (id, code, kind, name, created_by)
           VALUES (${id}::uuid, ${`PTY-U-${id.slice(0, 8)}`}, 'person', 'ถูกใช้แล้ว', ${USER}::uuid)`;
-        const eventId = randomUUID();
-        await tx.$executeRaw`INSERT INTO auction_events (id, doc_number, name, held_on, created_by)
-          VALUES (${eventId}::uuid, ${`AUC-U-${id.slice(0, 8)}`}, 'รอบ', ${DAY}::date, ${USER}::uuid)`;
-        await tx.$executeRaw`INSERT INTO auction_sales (id, kind, event_id, party_id, due_on, maker_id, settlement)
-          VALUES (${saleId}::uuid, 'sale', ${eventId}::uuid, ${id}::uuid, ${DAY}::date, ${USER}::uuid, 'installment')`;
+        await tx.$executeRaw`INSERT INTO auction_sales (id, kind, held_on, party_id, due_on, maker_id, settlement)
+          VALUES (${saleId}::uuid, 'sale', ${DAY}::date, ${id}::uuid, ${DAY}::date, ${USER}::uuid, 'installment')`;
         await tx.$executeRaw`DELETE FROM parties WHERE id = ${id}::uuid`;
       }),
     ).rejects.toThrow(/foreign key|restrict/i);

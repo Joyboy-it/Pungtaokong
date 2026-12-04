@@ -46,7 +46,6 @@ export async function summary(tx: Tx, actor: Actor, f: { season?: string } = {})
     where: { kind: "sale", postedAt: { not: null } },
     include: {
       items: true,
-      event: { select: { heldOn: true } },
       party: { select: { name: true } },
     },
   });
@@ -54,7 +53,7 @@ export async function summary(tx: Tx, actor: Actor, f: { season?: string } = {})
 
   const live = sales.flatMap((sale) => {
     const figure = figures.get(sale.id);
-    const day = toDay(sale.event?.heldOn ?? null);
+    const day = toDay(sale.heldOn);
     if (!figure || figure.reversed || !day) return [];
     return [{ sale, figure, day, season: seasonOf(day) }];
   });

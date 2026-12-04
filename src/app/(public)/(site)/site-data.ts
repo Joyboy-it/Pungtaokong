@@ -2,7 +2,7 @@ import { unstable_cache } from "next/cache";
 import { SITE_CACHE_TAG } from "@/app/site-cache";
 import { RAIL_LIMIT, siteContent } from "@/modules/site-content";
 import type {
-  PublicAnnouncement,
+  PublicBookCard,
   PublicNews,
   PublicPage,
   PublicProject,
@@ -13,7 +13,7 @@ import { resolveConfig } from "./config";
 import type { SiteConfig } from "./config";
 
 // ทางเข้าเดียวที่หน้าเว็บสาธารณะใช้อ่านเนื้อหา: แคชด้วยแท็กเดียว (SITE_CACHE_TAG) ล้างทันทีเมื่อมีการเผยแพร่ เลิกแสดง หรือแก้เนื้อหา
-// และมีอายุสูงสุด 1 ชั่วโมง เพื่อให้ผู้สนับสนุนและประกาศที่หมดช่วงเวลาแสดงหายไปเอง
+// และมีอายุสูงสุด 1 ชั่วโมง เพื่อให้ผู้สนับสนุนที่หมดช่วงเวลาแสดงหายไปเอง
 
 const REVALIDATE_SECONDS = 3600;
 
@@ -35,41 +35,52 @@ function strictCached<A extends unknown[], T>(name: string, read: (...args: A) =
   return unstable_cache(read, ["site-data", name], { tags: [SITE_CACHE_TAG], revalidate: REVALIDATE_SECONDS });
 }
 
+/** จำนวนหนังสือล่าสุดบนหน้าแรก */
+const HOME_BOOK_COUNT = 3;
+/** ชุดผู้สนับสนุนที่หน้าแรกสุ่มได้ สูงสุดเท่านี้ เรียงคงที่ตอนอ่านเพื่อให้แคชเก็บชุดเดิม */
+const HOME_SPONSOR_POOL = 100;
+
 const emptyPage = <T>(): PublicPage<T> => ({ items: [], total: 0, page: 1, pageSize: RAIL_LIMIT });
 
 export type HomeData = {
   projects: PublicPage<PublicProject>;
   news: PublicPage<PublicNews>;
-  announcements: PublicPage<PublicAnnouncement>;
   testimonials: PublicPage<PublicTestimonial>;
   sponsors: PublicPage<PublicSponsor>;
+  books: PublicPage<PublicBookCard>;
 };
 
-export const getConfig = safeCached("config", async (): Promise<SiteConfig> => resolveConfig(await siteContent.getPublicSettings()), resolveConfig({}));
+// ชื่อคีย์แคชไม่ผูกกับโค้ด รายการเก่าที่ค้างในดิสก์ (.next/cache) อยู่ได้ถึง 1 ชั่วโมงแม้เปลี่ยนโค้ดแล้ว
+// เมื่อรูปร่างของ SiteConfig เปลี่ยน ให้เพิ่มเลขท้ายชื่อนี้ ไม่เช่นนั้นหน้าเว็บจะได้ค่าเก่าที่ขาดช่องใหม่
+// (เช่น แถบประกาศไม่มี href ทำให้ <Link> ล้ม): v2 = เพิ่ม href/showUntil ของแถบประกาศและข้อความปุ่ม Hero, v3 = เพิ่มฟีด Facebook, v4 = เพิ่มแผนที่ในข้อมูลติดต่อ, v5 = เพิ่มข้อมูลมูลนิธิ (ชื่อ โลโก้), v6 = เพิ่มภาพพื้นหลังโซนโครงการ ข่าว และวารสาร
+// ข้อมูลหน้าแรก (getHome): home-v2 = เพิ่มส่วนหนังสือ (books), home-v3 = ผู้สนับสนุนสูงสุด 100 รายเพื่อสุ่มบนหน้าแรก เหตุผลเดียวกับด้านบน
+export const getConfig = safeCached("config-v6", async (): Promise<SiteConfig> => resolveConfig(await siteContent.getPublicSettings()), resolveConfig({}));
 
 export const getHome = safeCached<[], HomeData>(
-  "home",
+  "home-v3",
   async (): Promise<HomeData> => {
     const o = { pageSize: RAIL_LIMIT };
-    const [projects, news, announcements, testimonials, sponsors] = await Promise.all([
+    const [projects, news, testimonials, sponsors, books] = await Promise.all([
       siteContent.listProjects({ ...o, featuredOnly: true }),
       siteContent.listNews(o),
-      siteContent.listAnnouncements(o),
       siteContent.listTestimonials(o),
-      siteContent.listSponsors(o),
+      siteContent.listSponsors({ pageSize: HOME_SPONSOR_POOL }),
+      siteContent.listBooks({ pageSize: HOME_BOOK_COUNT }),
     ]);
-    return { projects, news, announcements, testimonials, sponsors };
+    return { projects, news, testimonials, sponsors, books };
   },
-  { projects: emptyPage(), news: emptyPage(), announcements: emptyPage(), testimonials: emptyPage(), sponsors: emptyPage() },
+  { projects: emptyPage(), news: emptyPage(), testimonials: emptyPage(), sponsors: emptyPage(), books: emptyPage() },
 );
 
 export const getProjectsPage = safeCached("projects", (page: number) => siteContent.listProjects({ page }), emptyPage<PublicProject>());
 export const getNewsPage = safeCached("news", (page: number) => siteContent.listNews({ page }), emptyPage<PublicNews>());
-export const getAnnouncementsPage = safeCached("announcements", (page: number) => siteContent.listAnnouncements({ page }), emptyPage<PublicAnnouncement>());
 export const getTestimonialsPage = safeCached("testimonials", (page: number) => siteContent.listTestimonials({ page }), emptyPage<PublicTestimonial>());
 export const getSponsorsPage = safeCached("sponsors", (page: number) => siteContent.listSponsors({ page }), emptyPage<PublicSponsor>());
 
+export const getBooksPage = safeCached("books", (page: number) => siteContent.listBooks({ page }), emptyPage<PublicBookCard>());
+
 export const getProject = strictCached("project", (slug: string) => siteContent.getProjectBySlug(slug));
 export const getNews = strictCached("news-item", (slug: string) => siteContent.getNewsBySlug(slug));
+export const getBook = strictCached("book-item", (slug: string) => siteContent.getBookBySlug(slug));
 
-export const getSlugs = safeCached("slugs", () => siteContent.listPublishedSlugs(), { projects: [] as string[], news: [] as string[] });
+export const getSlugs = safeCached("slugs", () => siteContent.listPublishedSlugs(), { projects: [] as string[], news: [] as string[], books: [] as string[] });

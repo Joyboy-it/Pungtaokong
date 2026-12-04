@@ -44,9 +44,6 @@ export default async function EditPaymentPage({ params }: { params: Promise<{ id
           paidOn: payment.paidOn,
           method: payment.method,
           financialAccountId: payment.financialAccountId,
-          chequeNo: payment.chequeNo,
-          chequeBank: payment.chequeBank,
-          chequeDate: payment.chequeDate,
           note: payment.note,
           proofs: payment.files
             .filter((f) => f.removedAt === null)

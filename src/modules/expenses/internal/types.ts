@@ -6,7 +6,7 @@ export const PAGE_SIZE = 10;
 export const MAX_FILES = 10;
 
 export type ExpenseFlag = "backdated" | "no_evidence" | "duplicate";
-export type PaymentMethod = "cash" | "transfer" | "cheque";
+export type PaymentMethod = "cash" | "transfer";
 
 /** quantity และ unitPrice ส่งมาพร้อมกันหรือไม่ส่งเลย ไม่ส่ง = จำนวน 1 ราคาเท่า amount ส่งแล้ว amount ต้องเท่ากับ จำนวน × ราคา ปัด 2 ตำแหน่ง */
 export type ExpenseLineInput = { categoryId: string; description: string; amount: string; quantity?: string; unitPrice?: string };
@@ -27,8 +27,6 @@ export type PaymentInput = {
   paidOn: string;
   financialAccountId: string;
   method: PaymentMethod;
-  chequeNo?: string;
-  chequeDate?: string;
 };
 
 export type ExpenseAction = "submit" | "review" | "approve" | "sendBack" | "reject" | "cancel" | "pay";
@@ -82,8 +80,6 @@ export type ExpenseDetail = ExpenseRow & {
     paidOn: string;
     financialAccountId: string;
     method: PaymentMethod;
-    chequeNo: string | null;
-    chequeDate: string | null;
     journalEntryId: string;
   } | null;
   reversal: { id: string; status: Status; reason: string; docNumber: string | null } | null;

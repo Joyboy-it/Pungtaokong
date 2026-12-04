@@ -1,16 +1,24 @@
 import { HeartHandshake, LogIn, Menu } from "lucide-react";
 import Link from "next/link";
-import { FOUNDATION_NAME } from "../content";
-import { DONATE_HREF, LOGIN_HREF, siteNavItems } from "../site-nav";
+import type { Identity } from "../identity";
+import { LOGIN_HREF, siteNavItems } from "../site-nav";
 import styles from "../site.module.css";
 
-export function SiteHeader() {
+export function SiteHeader({ identity }: { identity: Identity }) {
   const items = siteNavItems();
   return (
     <header className={styles.header}>
       <div className={styles.headerInner}>
         <Link href="/" className={styles.brand}>
-          {FOUNDATION_NAME}
+          {identity.logoSrc ? (
+            // eslint-disable-next-line @next/next/no-img-element -- โลโก้ที่อัปโหลดเสิร์ฟจากเส้นทาง /media ของเราเอง ไม่ผ่าน next/image
+            <img className={styles.brandLogo} src={identity.logoSrc} alt={identity.name} />
+          ) : (
+            <span className={styles.brandPlate}>
+              <HeartHandshake className={styles.brandIcon} size={32} strokeWidth={2} aria-hidden="true" />
+              <span className={styles.srOnly}>{identity.name}</span>
+            </span>
+          )}
         </Link>
 
         <nav aria-label="เมนูหลัก" className={styles.navDesktop}>
@@ -29,10 +37,6 @@ export function SiteHeader() {
           <Link href={LOGIN_HREF} className={styles.loginLink}>
             <LogIn size={24} strokeWidth={2} aria-hidden="true" />
             <span>เข้าสู่ระบบ</span>
-          </Link>
-          <Link href={DONATE_HREF} className={`${styles.donate} ${styles.donateHeader}`}>
-            <HeartHandshake size={24} strokeWidth={2} aria-hidden="true" />
-            <span>บริจาค</span>
           </Link>
         </div>
 

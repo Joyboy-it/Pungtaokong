@@ -98,11 +98,11 @@ describe("PaymentForm", () => {
     const amount = screen.getByLabelText("ยอดที่รับ (บาท)") as HTMLInputElement;
     expect(amount.value).toBe("8,000.00");
     expect(amount.getAttribute("inputmode")).toBe("decimal");
-    expect(screen.queryByLabelText("เลขที่เช็ค")).toBeNull();
+    expect(screen.queryByRole("radio", { name: /เช็ค/ })).toBeNull();
     expect(screen.queryByText("สลิปหรือหลักฐานการโอน")).toBeNull();
   });
 
-  it("changes the fields with the method: cash shows cash accounts, transfer shows bank accounts and a slip, cheque shows cheque details", async () => {
+  it("changes the fields with the method: cash shows cash accounts and transfer shows bank accounts and a slip", async () => {
     const user = userEvent.setup();
     form();
     await user.click(screen.getByRole("radio", { name: /^เงินสด/ }));
@@ -113,12 +113,7 @@ describe("PaymentForm", () => {
     expect(screen.getByRole("radio", { name: "ธนาคารกรุงไทย" })).toBeTruthy();
     expect(screen.queryByRole("radio", { name: "บัญชีหน้างาน" })).toBeNull();
     expect(screen.getByText("สลิปหรือหลักฐานการโอน")).toBeTruthy();
-
-    await user.click(screen.getByRole("radio", { name: /^เช็ค/ }));
-    expect(screen.getByLabelText("เลขที่เช็ค")).toBeTruthy();
-    expect(screen.getByLabelText("ธนาคารที่ออกเช็ค")).toBeTruthy();
-    expect(screen.getByLabelText("วันที่บนเช็ค")).toBeTruthy();
-    expect(screen.queryByRole("radio", { name: "ธนาคารกรุงไทย" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: /เช็ค/ })).toBeNull();
   });
 
   it("shows each problem beside its field and in the summary, keeps what was typed, and calls no server action", async () => {
@@ -134,18 +129,12 @@ describe("PaymentForm", () => {
     expect(mocks.createPaymentAction).not.toHaveBeenCalled();
   });
 
-  it("requires an account for cash and all cheque details", async () => {
+  it("requires an account for cash", async () => {
     const user = userEvent.setup();
     form();
     await user.click(screen.getByRole("radio", { name: /^เงินสด/ }));
     await submit(user);
     expect(screen.getAllByText("กรุณาเลือกบัญชีเงินสดที่รับเงิน").length).toBeGreaterThanOrEqual(1);
-
-    await user.click(screen.getByRole("radio", { name: /^เช็ค/ }));
-    await submit(user);
-    expect(screen.getAllByText("กรุณากรอกเลขที่เช็ค").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("กรุณากรอกธนาคารที่ออกเช็ค").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("กรุณาเลือกวันที่บนเช็ค").length).toBeGreaterThanOrEqual(1);
     expect(mocks.createPaymentAction).not.toHaveBeenCalled();
   });
 
@@ -209,21 +198,6 @@ describe("PaymentForm", () => {
     expect(mocks.fetch.mock.invocationCallOrder[0]).toBeLessThan(mocks.actPaymentAction.mock.invocationCallOrder[0]);
   });
 
-  it("sends a cheque with its details", async () => {
-    const user = userEvent.setup();
-    form();
-    await user.click(screen.getByRole("radio", { name: /^เช็ค/ }));
-    await user.type(screen.getByLabelText("เลขที่เช็ค"), "0012345");
-    await user.type(screen.getByLabelText("ธนาคารที่ออกเช็ค"), "กสิกรไทย");
-    fireEvent.change(screen.getByLabelText("วันที่บนเช็ค"), { target: { value: "2099-01-01" } });
-    await submit(user);
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "ยืนยันส่งตรวจสอบ" }));
-    await waitFor(() => expect(mocks.push).toHaveBeenCalled());
-    expect(mocks.savePaymentAction).toHaveBeenCalledWith(
-      expect.objectContaining({ method: "cheque", chequeNo: "0012345", chequeBank: "กสิกรไทย", chequeDate: "2099-01-01" }),
-    );
-  });
-
   it("keeps the draft when submitting fails and does not create a second one on retry", async () => {
     mocks.actPaymentAction.mockResolvedValueOnce({ ok: false, message: "ส่งตรวจสอบไม่สำเร็จ ลองใหม่อีกครั้ง" });
     const user = userEvent.setup();
@@ -255,9 +229,6 @@ describe("PaymentForm", () => {
           paidOn: "2026-11-20",
           method: "transfer",
           financialAccountId: ACCOUNTS[1].id,
-          chequeNo: null,
-          chequeBank: null,
-          chequeDate: null,
           note: "โอนผ่านแอป",
           proofs: [{ id: "d0000000-0000-4000-8000-000000000002", fileName: "slip-old.pdf", kind: "payment_proof", size: 2048 }],
         }}
@@ -303,7 +274,7 @@ describe("pay page", () => {
 
   it("refuses a sale that is still a draft", async () => {
     await openAs((w) => w.maker, async (w, tx) => {
-      const { id } = await auction.sales.createDraft(tx, w.maker, { eventId: w.eventId, bidderId: w.bidderId });
+      const { id } = await auction.sales.createDraft(tx, w.maker, { heldOn: w.eventDate, bidderId: w.bidderId });
       return id;
     });
     expect(screen.getByRole("status").textContent).toContain("รับชำระได้เฉพาะยอดขายที่บันทึกบัญชีแล้ว");

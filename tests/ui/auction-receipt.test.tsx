@@ -116,14 +116,6 @@ describe("receipt page", () => {
     expect(css).toContain("nav");
   });
 
-  it("shows cheque details and a note that the cheque is not final until cleared", async () => {
-    await openAs(ReceiptPage, (w) => w.maker, async (w, tx) =>
-      paidPayment(tx, w, await postedSale(tx, w, "5000.00"), { amount: "5000.00", method: "cheque", chequeNo: "0012345", chequeBank: "กสิกรไทย" }),
-    );
-    expect(screen.getByText(/0012345 กสิกรไทย/)).toBeTruthy();
-    expect(screen.getByText(/สมบูรณ์เมื่อเรียกเก็บเงินตามเช็คได้แล้ว/)).toBeTruthy();
-  });
-
   it("issues no receipt for a draft or a payment waiting for review", async () => {
     await openAs(ReceiptPage, (w) => w.maker, async (w, tx) => draftPayment(tx, w, await postedSale(tx, w)));
     expect(screen.getByRole("status").textContent).toContain("ออกได้เมื่อการรับชำระผ่านการตรวจสอบ");

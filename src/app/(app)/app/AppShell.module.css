@@ -54,6 +54,8 @@
 
 .product {
   margin: 0;
+  min-width: 0;
+  flex: 1 1 12rem;
 }
 
 .brand {
@@ -65,10 +67,21 @@
   text-decoration: none;
 }
 
-.mark {
+.mark,
+.logo {
   width: 40px;
   height: 40px;
   flex: none;
+}
+
+.logo {
+  object-fit: contain;
+  background: transparent;
+}
+
+.brandName {
+  min-width: 0;
+  line-height: 1.25;
 }
 
 .topTools {

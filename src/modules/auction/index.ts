@@ -1,27 +1,19 @@
 import * as bidders from "./internal/bidders";
 import * as products from "./internal/products";
 import * as reports from "./internal/reports";
-import * as events from "./internal/events";
 import * as followUps from "./internal/follow-ups";
 import * as receivables from "./internal/receivables";
-import * as clearings from "./internal/clearings";
 import * as payments from "./internal/payments";
 import * as sales from "./internal/sales";
 import * as writeOffs from "./internal/write-offs";
 
 export const auction = {
-  events: {
-    create: events.create,
-    update: events.update,
-    get: events.get,
-    list: events.list,
-    summary: events.summary,
-  },
   products: {
     create: products.create,
     update: products.update,
     get: products.get,
     list: products.list,
+    listActive: products.listActive,
     remove: products.remove,
   },
   reports: {
@@ -54,13 +46,6 @@ export const auction = {
     get: payments.get,
     list: payments.list,
     requestReversal: payments.requestReversal,
-  },
-  cheques: {
-    listPending: clearings.listPending,
-    createClearing: clearings.createClearing,
-    act: clearings.act,
-    getClearing: clearings.getClearing,
-    requestReversal: clearings.requestReversal,
   },
   writeOffs: {
     createDraft: writeOffs.createDraft,
@@ -96,13 +81,6 @@ export type {
   ProductRow,
   ProductStatus,
   Settlement,
-  ChequeRow,
-  ClearingAction,
-  ClearingDetail,
-  EventDetail,
-  EventInput,
-  EventRow,
-  EventSummary,
   OpeningSaleInput,
   PaymentAction,
   PaymentDetail,

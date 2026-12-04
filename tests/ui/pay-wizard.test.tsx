@@ -75,15 +75,11 @@ describe("pay wizard step 1", () => {
     expect(screen.getByRole("radio", { name: /เงินสดหลัก/ }).closest("label")?.textContent).not.toContain("เงินคงเหลือ");
   });
 
-  it("asks for the cheque number only when paying by cheque, and requires it", async () => {
-    const user = userEvent.setup();
+  it("offers cash and transfer, and no cheque", () => {
     renderWizard();
-    expect(screen.queryByLabelText("เลขที่เช็ค")).toBeNull();
-    await fillStepOne(user, /เช็ค/, /เงินสดหลัก/);
-    expect(screen.getByLabelText("เลขที่เช็ค")).toBeTruthy();
-    await next(user);
-    expect(screen.getByText("กรุณากรอกเลขที่เช็ค")).toBeTruthy();
-    expect(screen.getByText("ขั้นที่ 1 จาก 2")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /^เงินสด(?!หลัก)/ })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /โอนเงิน/ })).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: /เช็ค/ })).toBeNull();
   });
 
   it("rejects a pay date before the expense date", async () => {
@@ -139,25 +135,6 @@ describe("pay wizard step 2", () => {
     expect(mocks.fetch.mock.calls[0]?.[0]).toBe(`/app/expenses/${ID}/files`);
     expect(body.get("kind")).toBe("payment_proof");
     expect((screen.getByRole("button", { name: "จ่ายเงิน" }) as HTMLButtonElement).disabled).toBe(false);
-  });
-
-  it("a cheque shows its number on the summary and sends it with the payment", async () => {
-    const user = userEvent.setup();
-    renderWizard();
-    await fillStepOne(user, /เช็ค/, /เงินสดหลัก/);
-    await user.type(screen.getByLabelText("เลขที่เช็ค"), "0012345");
-    await next(user);
-    expect(screen.getByText("0012345")).toBeTruthy();
-    await user.upload(screen.getByLabelText("เลือกไฟล์หลักฐาน"), new File(["%PDF-1.4"], "เช็ค.pdf", { type: "application/pdf" }));
-    await screen.findByText("เช็ค.pdf");
-    await user.click(screen.getByRole("button", { name: "จ่ายเงิน" }));
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "ยืนยันจ่ายเงิน" }));
-    await waitFor(() =>
-      expect(mocks.payExpenseAction).toHaveBeenCalledWith({
-        id: ID,
-        payment: { paidOn: bangkokDate(new Date()), financialAccountId: CASH, method: "cheque", chequeNo: "0012345" },
-      }),
-    );
   });
 
   it("keeps a low-balance warning on screen after paying", async () => {

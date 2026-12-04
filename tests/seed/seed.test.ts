@@ -17,7 +17,6 @@ describe("seedChart (test data awaiting accountant confirmation)", () => {
       for (const key of [
         "CASH",
         "BANK",
-        "CHEQUE_PENDING",
         "AUCTION_RECEIVABLE",
         "AUCTION_REVENUE",
         "DONATION_REVENUE",

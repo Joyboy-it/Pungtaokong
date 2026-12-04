@@ -28,27 +28,38 @@ export type PublicNews = {
   coverMediaId: string | null;
 };
 
-export type PublicTestimonial = { id: string; quote: string; who: string };
-export type PublicSponsor = { id: string; name: string; linkUrl: string | null; logoMediaId: string | null };
-export type PublicAnnouncement = {
-  id: string;
+export type PublicBook = {
+  slug: string;
   title: string;
-  category: string;
-  details: string;
-  contact: string | null;
-  imageMediaId: string | null;
-  /** YYYY-MM-DD วันที่เผยแพร่ตามเวลาไทย */
+  /** YYYY-MM-DD */
   date: string;
+  summary: string;
+  /** ภาพเต็มของแต่ละหน้า ตามลำดับหน้า */
+  pageMediaIds: string[];
+  /** ภาพย่อของแต่ละหน้า (จำนวนเท่ากับหน้าเต็ม) */
+  thumbMediaIds: string[];
+  /** ขนาดภาพหน้าแรก ใช้คงสัดส่วน */
+  pageWidth: number;
+  pageHeight: number;
 };
 
+/** รายการหนังสือไม่ส่งรายการหน้าทั้งหมด (อาจหลายร้อยหน้า) ส่งเฉพาะภาพปกและจำนวนหน้า */
+export type PublicBookCard = {
+  slug: string;
+  title: string;
+  date: string;
+  summary: string;
+  coverMediaId: string;
+  pageCount: number;
+};
+
+export type PublicTestimonial = { id: string; quote: string; who: string };
+export type PublicSponsor = { id: string; name: string; linkUrl: string | null; logoMediaId: string | null };
 const paragraphs = (body: string): string[] =>
   body
     .split(/\r?\n\s*\r?\n/)
     .map((part) => part.trim())
     .filter((part) => part.length > 0);
-
-const bangkokDay = (value: Date | null): string =>
-  new Date((value ?? new Date()).getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 const clampPage = (page: number | undefined) => Math.max(1, Math.floor(page ?? 1));
 
@@ -136,6 +147,59 @@ export async function getNewsBySlug(slug: string): Promise<PublicNews | null> {
   return row ? toNews(row) : null;
 }
 
+const toBook = (row: {
+  slug: string;
+  title: string;
+  issueDate: Date;
+  summary: string;
+  pageMediaIds: string[];
+  thumbMediaIds: string[];
+  pageWidth: number;
+  pageHeight: number;
+}): PublicBook => ({
+  slug: row.slug,
+  title: row.title,
+  date: row.issueDate.toISOString().slice(0, 10),
+  summary: row.summary,
+  pageMediaIds: row.pageMediaIds,
+  thumbMediaIds: row.thumbMediaIds,
+  pageWidth: row.pageWidth,
+  pageHeight: row.pageHeight,
+});
+
+export async function listBooks(o: { page?: number; pageSize?: number } = {}): Promise<PublicPage<PublicBookCard>> {
+  const page = clampPage(o.page);
+  const pageSize = o.pageSize ?? PUBLIC_PAGE_SIZE;
+  const where = { status: "published" };
+  const [rows, total] = await Promise.all([
+    prisma.siteBook.findMany({
+      where,
+      orderBy: [{ sortOrder: "asc" }, { issueDate: "desc" }],
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.siteBook.count({ where }),
+  ]);
+  return {
+    items: rows.map((row) => ({
+      slug: row.slug,
+      title: row.title,
+      date: row.issueDate.toISOString().slice(0, 10),
+      summary: row.summary,
+      coverMediaId: row.thumbMediaIds[0],
+      pageCount: row.pageMediaIds.length,
+    })),
+    total,
+    page,
+    pageSize,
+  };
+}
+
+export async function getBookBySlug(slug: string): Promise<PublicBook | null> {
+  const row = await prisma.siteBook.findFirst({ where: { slug, status: "published" } });
+  return row ? toBook(row) : null;
+}
+
 export async function listTestimonials(o: { page?: number; pageSize?: number } = {}): Promise<PublicPage<PublicTestimonial>> {
   const page = clampPage(o.page);
   const pageSize = o.pageSize ?? PUBLIC_PAGE_SIZE;
@@ -173,40 +237,12 @@ export async function listSponsors(o: { page?: number; pageSize?: number } = {})
   };
 }
 
-export async function listAnnouncements(o: { page?: number; pageSize?: number } = {}): Promise<PublicPage<PublicAnnouncement>> {
-  const page = clampPage(o.page);
-  const pageSize = o.pageSize ?? PUBLIC_PAGE_SIZE;
-  const where = { status: "published", ...inWindow(new Date()) };
-  const [rows, total] = await Promise.all([
-    prisma.siteAnnouncement.findMany({
-      where,
-      orderBy: [{ publishedAt: "desc" }],
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-    }),
-    prisma.siteAnnouncement.count({ where }),
-  ]);
-  return {
-    items: rows.map((r) => ({
-      id: r.id,
-      title: r.title,
-      category: r.category,
-      details: r.details,
-      contact: r.contact,
-      imageMediaId: r.imageMediaId,
-      date: bangkokDay(r.publishedAt),
-    })),
-    total,
-    page,
-    pageSize,
-  };
-}
-
 /** สลักของโครงการและข่าวที่เผยแพร่แล้วทั้งหมด (ใช้ทำแผนผังเว็บ) */
-export async function listPublishedSlugs(): Promise<{ projects: string[]; news: string[] }> {
-  const [projects, news] = await Promise.all([
+export async function listPublishedSlugs(): Promise<{ projects: string[]; news: string[]; books: string[] }> {
+  const [projects, news, books] = await Promise.all([
     prisma.siteProject.findMany({ where: { status: "published" }, select: { slug: true }, orderBy: { publishedAt: "desc" } }),
     prisma.siteNews.findMany({ where: { status: "published" }, select: { slug: true }, orderBy: { newsDate: "desc" } }),
+    prisma.siteBook.findMany({ where: { status: "published" }, select: { slug: true }, orderBy: { issueDate: "desc" } }),
   ]);
-  return { projects: projects.map((p) => p.slug), news: news.map((n) => n.slug) };
+  return { projects: projects.map((p) => p.slug), news: news.map((n) => n.slug), books: books.map((b) => b.slug) };
 }

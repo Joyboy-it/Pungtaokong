@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { formatDate } from "@/i18n";
 import type {
-  PublicAnnouncement,
+  PublicBookCard,
   PublicNews,
   PublicProject,
   PublicSponsor,
@@ -16,10 +16,10 @@ const STATE_LABEL = { ongoing: "กำลังดำเนินการ", don
 
 /** ภาพที่อัปโหลดผ่านหลังบ้าน เปิดผ่าน /media/[id] (เฉพาะภาพของเนื้อหาที่เผยแพร่แล้ว) alt ว่างเมื่อภาพเป็นแค่ประกอบหัวข้อข้างเคียง */
 export function MediaImage({ id, alt = "", className }: { id: string; alt?: string; className?: string }) {
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- ภาพจากเส้นทาง /media ที่ตรวจสิทธิ์เอง ไม่ผ่านตัวปรับขนาดของ next/image
-    <img src={`/media/${id}`} alt={alt} loading="lazy" decoding="async" className={className ?? styles.cardImage} />
-  );
+  // eslint-disable-next-line @next/next/no-img-element -- ภาพจากเส้นทาง /media ที่ตรวจสิทธิ์เอง ไม่ผ่านตัวปรับขนาดของ next/image
+  const image = <img src={`/media/${id}`} alt={alt} loading="lazy" decoding="async" className={className ?? styles.cardImage} />;
+  // ภาพปกการ์ดอยู่ในกรอบที่ตัดขอบ เพื่อให้ซูมตอน hover ได้โดยไม่ล้นการ์ด
+  return className ? image : <span className={styles.imageFrame} data-frame="">{image}</span>;
 }
 
 export function ProjectCard({ project }: { project: PublicProject }) {
@@ -29,7 +29,7 @@ export function ProjectCard({ project }: { project: PublicProject }) {
       <h3>{project.title}</h3>
       <p>{project.summary}</p>
       <div className={styles.progressTrack} aria-hidden="true">
-        <div className={styles.progressFill} style={{ width: `${project.progress}%` }} />
+        <div className={styles.progressFill} style={{ width: `${project.progress}%` }} data-progress="" />
       </div>
       <p className={styles.progressText}>
         ความคืบหน้า {project.progress}% · {STATE_LABEL[project.state]}
@@ -57,16 +57,17 @@ export function NewsCard({ item }: { item: PublicNews }) {
   );
 }
 
-export function AnnouncementCard({ item }: { item: PublicAnnouncement }) {
+export function BookCard({ book }: { book: PublicBookCard }) {
   return (
-    <article className={styles.boardItem}>
-      <span className={styles.tag}>{item.category}</span>
-      <h3 className={styles.boardTitle}>{item.title}</h3>
-      {item.imageMediaId ? <MediaImage id={item.imageMediaId} /> : null}
-      <p className={styles.boardText}>{item.details}</p>
-      {item.contact ? <p className={styles.boardText}>ติดต่อ: {item.contact}</p> : null}
-      <time dateTime={item.date}>{thaiDate(item.date)}</time>
-    </article>
+    <Link href={`/books/${book.slug}`} className={styles.projectCard}>
+      <MediaImage id={book.coverMediaId} alt={`ปกหนังสือ ${book.title}`} className={styles.bookCover} />
+      <time dateTime={book.date}>{thaiDate(book.date)}</time>
+      <h3>{book.title}</h3>
+      <span className={styles.more}>
+        อ่านแบบพลิกหน้า ({book.pageCount} หน้า)
+        <ChevronRight size={24} strokeWidth={2} aria-hidden="true" />
+      </span>
+    </Link>
   );
 }
 
@@ -92,17 +93,5 @@ export function SponsorCard({ item }: { item: PublicSponsor }) {
         face
       )}
     </div>
-  );
-}
-
-/** ใบสุดท้ายของแถวเลื่อน พาไปหน้ารายการเต็ม */
-export function AllCard({ href, label }: { href: string; label: string }) {
-  return (
-    <Link href={href} className={`${styles.projectCard} ${styles.allCard}`}>
-      <span className={styles.more}>
-        {label}
-        <ChevronRight size={24} strokeWidth={2} aria-hidden="true" />
-      </span>
-    </Link>
   );
 }

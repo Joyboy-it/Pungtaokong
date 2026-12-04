@@ -10,26 +10,21 @@ import { ledger } from "@/modules/ledger";
 import { numbering } from "@/modules/numbering";
 import { settings } from "@/modules/settings";
 import { treasury } from "@/modules/treasury";
-import { parseDay, parsePastOrToday, toDay, dayDiff } from "./days";
+import { parsePastOrToday, toDay, dayDiff } from "./days";
 import { ExpenseError } from "./errors";
 import { totalOf } from "./read";
 import type { ExpenseDbRow } from "./read";
 import { RECORD_TYPE } from "./types";
 import type { ExpenseWarning, PaymentInput } from "./types";
 
-const METHODS = ["cash", "transfer", "cheque"] as const;
+const METHODS = ["cash", "transfer"] as const;
 
 /** ตรวจข้อมูลการจ่ายทั้งหมดก่อนเขียนอะไร ลำดับ: ครบถ้วน → วันที่ → บัญชี → หลักฐาน */
 async function checkPayment(tx: Tx, row: ExpenseDbRow, p: PaymentInput | undefined) {
   if (!p) throw new ExpenseError("INCOMPLETE", "Payment details are required", ["payment"]);
   if (!METHODS.includes(p.method)) throw new ExpenseError("INCOMPLETE", "Choose a payment method", ["method"]);
-  const chequeNo = p.method === "cheque" ? (p.chequeNo?.trim() ?? "") : "";
-  if (p.method === "cheque" && chequeNo === "") {
-    throw new ExpenseError("INCOMPLETE", "A cheque number is required", ["chequeNo"]);
-  }
 
   const paidOn = parsePastOrToday(p.paidOn);
-  const chequeDate = p.method === "cheque" && p.chequeDate ? parseDay(p.chequeDate) : null;
   const expenseDate = toDay(row.expenseDate) as string;
   if (dayDiff(paidOn, expenseDate) < 0) {
     throw new ExpenseError("PAID_BEFORE_EXPENSE", "The payment date cannot be before the expense date");
@@ -41,11 +36,11 @@ async function checkPayment(tx: Tx, row: ExpenseDbRow, p: PaymentInput | undefin
     throw new ExpenseError("PAID_BEFORE_OPENING", "The payment date is before the account's opening balance (or it has none)");
   }
 
-  if (p.method !== "cash") {
+  if (p.method === "transfer") {
     const proof = (await documents.list(tx, RECORD_TYPE, row.id)).some((d) => d.kind === "payment_proof");
-    if (!proof) throw new ExpenseError("PAYMENT_PROOF_REQUIRED", "Attach payment proof for a transfer or cheque");
+    if (!proof) throw new ExpenseError("PAYMENT_PROOF_REQUIRED", "Attach payment proof for a transfer");
   }
-  return { paidOn, chequeNo: chequeNo === "" ? null : chequeNo, chequeDate, account };
+  return { paidOn, account };
 }
 
 export async function pay(
@@ -107,8 +102,6 @@ export async function pay(
       paidOn: new Date(`${checked.paidOn}T00:00:00.000Z`),
       financialAccountId: checked.account.id,
       method: input.method,
-      chequeNo: checked.chequeNo,
-      chequeDate: checked.chequeDate ? new Date(`${checked.chequeDate}T00:00:00.000Z`) : null,
       docNumber: issued.number,
       journalEntryId: entryId,
       postedAt: at,

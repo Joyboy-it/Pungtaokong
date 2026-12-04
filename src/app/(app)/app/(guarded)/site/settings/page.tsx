@@ -1,8 +1,9 @@
-import { CheckCircle2, FileEdit } from "lucide-react";
+import { CheckCircle2, Eye, FileEdit } from "lucide-react";
 import { withTransaction } from "@/lib/db";
 import { formatThaiDate } from "@/lib/time";
 import { can, displayNames } from "@/modules/identity";
 import { SETTING_SPECS, siteContent } from "@/modules/site-content";
+import { LinkButton } from "@/ui/LinkButton";
 import { requirePageActor } from "../../../guard";
 import { PageHead } from "../../PageHead";
 import { NoAccess } from "../_components/NoAccess";
@@ -27,6 +28,13 @@ export default async function SiteSettingsPage() {
         title="ตั้งค่าหน้าเว็บ"
         description="แต่ละการ์ดบันทึกเป็นฉบับร่างก่อน แล้วผู้เผยแพร่อีกคนตรวจและเผยแพร่ ระหว่างนั้นเว็บยังแสดงฉบับเดิม"
       />
+      {cards.some((card) => card.hasDraft) ? (
+        <div className={styles.actions}>
+          <LinkButton href="/app/site/preview" variant="secondary" icon={Eye}>
+            ดูตัวอย่างหน้าแรก
+          </LinkButton>
+        </div>
+      ) : null}
       <ul className={styles.cards}>
         {cards.map((card) => {
           const spec = SETTING_SPECS[card.key];

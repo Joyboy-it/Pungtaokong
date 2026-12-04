@@ -1,17 +1,26 @@
 import Link from "next/link";
 import type { SiteConfig } from "../config";
-import { FOUNDATION_NAME } from "../content";
 import { LOGIN_HREF, PRIVACY_HREF, siteNavItems } from "../site-nav";
 import styles from "../site.module.css";
+import { MapEmbed } from "./MapEmbed";
 
-export function SiteFooter({ config }: { config: SiteConfig }) {
-  const { contact, social } = config;
+export function SiteFooter({
+  config,
+  facebookAllowed,
+  mapsAllowed,
+}: {
+  config: SiteConfig;
+  facebookAllowed: boolean;
+  mapsAllowed: boolean;
+}) {
+  const { contact, social, identity } = config;
+  const mapUrl = contact.mapUrl;
   return (
     <footer className={styles.footer}>
       <div className={styles.footerInner}>
         <section aria-labelledby="footer-contact">
           <h2 id="footer-contact" className={styles.footerHeading}>
-            ติดต่อ {FOUNDATION_NAME}
+            ติดต่อ {identity.name}
           </h2>
           <address className={styles.address}>
             {contact.address ? <p>{contact.address}</p> : null}
@@ -19,6 +28,15 @@ export function SiteFooter({ config }: { config: SiteConfig }) {
             {contact.email ? <p>อีเมล {contact.email}</p> : null}
             {contact.hours ? <p>เวลาทำการ {contact.hours}</p> : null}
           </address>
+          {mapUrl ? (
+            <MapEmbed
+              allowed={mapsAllowed}
+              facebook={facebookAllowed}
+              frameClassName={styles.footerMap}
+              linkClassName={styles.footerMapLink}
+              mapUrl={mapUrl}
+            />
+          ) : null}
         </section>
 
         <nav aria-labelledby="footer-links">
@@ -57,7 +75,7 @@ export function SiteFooter({ config }: { config: SiteConfig }) {
           </nav>
         ) : null}
       </div>
-      <p className={styles.copyright}>© {FOUNDATION_NAME}</p>
+      <p className={styles.copyright}>© {identity.name}</p>
     </footer>
   );
 }

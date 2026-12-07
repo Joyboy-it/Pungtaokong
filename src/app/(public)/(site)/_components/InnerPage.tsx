@@ -9,15 +9,17 @@ type Props = {
   lead?: string;
   /** หน้าลูกมีปุ่มย้อนกลับที่ป้ายชัดเจนอยู่บนสุด */
   backHref?: string;
+  /** กว้างได้ถึง 1600px สำหรับเนื้อหาที่ต้องการพื้นที่มาก เช่น หน้าอ่านหนังสือ */
+  wide?: boolean;
   children: ReactNode;
 };
 
 /** โครงหน้าภายในของเว็บสาธารณะ: ย้อนกลับ (ถ้ามี) หัวข้อ คำอธิบายสั้นหนึ่งบรรทัด แล้วเนื้อหา บนพื้นครีมเดียวกับหน้าเกี่ยวกับเรา */
-export function InnerPage({ title, lead, backHref, children }: Props) {
+export function InnerPage({ title, lead, backHref, wide, children }: Props) {
   return (
     <main id="main" className={styles.innerPage}>
       <LotusCorners />
-      <div className={styles.inner}>
+      <div className={wide ? `${styles.inner} ${styles.innerWide}` : styles.inner}>
         {backHref ? (
           <Link href={backHref} className={styles.back}>
             <ChevronLeft size={24} strokeWidth={2} aria-hidden="true" />

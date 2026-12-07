@@ -207,6 +207,14 @@ describe("site pages", () => {
     expect(screen.getByText("ยังไม่มีโครงการที่เผยแพร่ในขณะนี้")).toBeTruthy();
   });
 
+  it("the news list shows each item's cover image", async () => {
+    const coverMediaId = "11111111-1111-4111-8111-111111111111";
+    vi.mocked(data.getNewsPage).mockResolvedValueOnce(page([{ ...NEWS[0]!, coverMediaId }]));
+    const { container } = render(await NewsPage());
+    expect(container.querySelector("img")?.getAttribute("src")).toBe(`/media/${coverMediaId}`);
+    expect(screen.getByRole("link", { name: NEWS[0]!.title }).getAttribute("href")).toBe(`/news/${NEWS[0]!.slug}`);
+  });
+
   it("list pages page through results with labelled links and read ?page=", async () => {
     vi.mocked(data.getNewsPage).mockResolvedValueOnce({ items: NEWS, total: 30, page: 2, pageSize: 12 });
     render(await NewsPage({ searchParams: Promise.resolve({ page: "2" }) }));

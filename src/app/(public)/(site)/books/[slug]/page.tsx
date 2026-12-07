@@ -17,7 +17,7 @@ export default async function BookDetailPage({ params }: Props) {
   const book = await getBook((await params).slug);
   if (!book) notFound();
   return (
-    <InnerPage title={book.title} backHref="/books">
+    <InnerPage title={book.title} backHref="/books" wide>
       <time dateTime={book.date} className={styles.helper}>
         {thaiDate(book.date)}
       </time>

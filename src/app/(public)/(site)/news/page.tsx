@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InnerPage } from "../_components/InnerPage";
-import { thaiDate } from "../_components/Cards";
+import { MediaImage, thaiDate } from "../_components/Cards";
 import { Pager, pageNumber } from "../_components/Pager";
 import { getNewsPage } from "../site-data";
 import styles from "../sections.module.css";
@@ -20,12 +20,21 @@ export default async function NewsPage({ searchParams }: { searchParams?: Promis
       ) : (
         <ul className={`${styles.plainList} ${styles.newsList}`}>
           {news.items.map((n) => (
-            <li key={n.slug} className={styles.newsItem}>
-              <time dateTime={n.date}>{thaiDate(n.date)}</time>
-              <Link href={`/news/${n.slug}`} className={styles.itemTitle}>
-                {n.title}
+            <li key={n.slug} className={n.coverMediaId ? `${styles.newsItem} ${styles.newsItemWithImage}` : styles.newsItem}>
+              <Link href={`/news/${n.slug}`} className={styles.newsLink} aria-labelledby={`news-${n.slug}`}>
+                {n.coverMediaId ? (
+                  <span className={styles.newsThumbFrame}>
+                    <MediaImage id={n.coverMediaId} className={styles.newsThumb} />
+                  </span>
+                ) : null}
+                <span className={styles.newsText}>
+                  <time dateTime={n.date}>{thaiDate(n.date)}</time>
+                  <span id={`news-${n.slug}`} className={styles.itemTitle}>
+                    {n.title}
+                  </span>
+                  <p>{n.summary}</p>
+                </span>
               </Link>
-              <p>{n.summary}</p>
             </li>
           ))}
         </ul>

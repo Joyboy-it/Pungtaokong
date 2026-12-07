@@ -200,6 +200,14 @@
   list-style: none;
 }
 
+.cards li {
+  list-style: none;
+}
+
+.cards li::marker {
+  content: none;
+}
+
 .projectCard {
   display: flex;
   flex-direction: column;
@@ -257,10 +265,44 @@
   flex-direction: column;
   gap: 4px;
   padding: 20px 24px;
+  overflow: hidden;
   border: 1px solid var(--site-gold-line, var(--color-divider));
   border-radius: 20px;
   background: rgb(255 253 247 / 0.94);
   box-shadow: 0 4px 14px rgb(138 95 10 / 0.08);
+}
+
+.newsItemWithImage {
+  position: relative;
+  padding-left: 192px;
+}
+
+.newsLink {
+  display: flex;
+  color: inherit;
+  text-decoration: none;
+}
+
+.newsThumbFrame {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 168px;
+}
+
+.newsThumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--color-muted);
+}
+
+.newsText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 
 .newsItem time {
@@ -482,6 +524,15 @@
   max-width: 1200px;
   margin: 0 auto;
   padding: var(--space-lg) var(--space-md) var(--space-xl);
+}
+
+.innerWide {
+  max-width: 1600px;
+}
+
+/* โหมดอ่านเต็มหน้าต่างของหน้าอ่านหนังสือต้องอยู่เหนือ Header (20) และการ์ดถามการฝัง (25) */
+.inner:has([data-immersive]) {
+  z-index: 40;
 }
 
 .prose {

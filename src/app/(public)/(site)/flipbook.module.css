@@ -1,42 +1,214 @@
 /* ตัวอ่านหนังสือพลิกหน้า ใช้โทเคนของเว็บไซต์สาธารณะ (design-system pages/public-site.md) */
+/* โต๊ะอ่านครีม-ทองเข้าธีมเว็บ (ตัวแปร --site-* มาจาก .innerPage) */
 .reader {
+  --reader-ink: var(--color-foreground);
+  --reader-accent: var(--site-brand);
+  --stage-height: clamp(440px, 84vh, 1000px);
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
   padding: var(--space-md);
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-card);
-  background: var(--color-muted);
+  border: 1px solid var(--site-gold-line, var(--color-divider));
+  border-radius: 20px;
+  background: linear-gradient(180deg, #fffdf7 0%, #fdf0e2 100%);
+  box-shadow: 0 6px 20px rgb(138 95 10 / 0.1);
 }
 
-.reader:fullscreen {
-  padding: var(--space-sm);
+/* โหมดอ่านเต็มจอ: ทั้งแบบ Fullscreen API และแบบคลุมเต็มหน้าต่าง พื้นมืดอบอุ่นให้เล่มเด่นที่สุด */
+.reader[data-immersive] {
+  --reader-ink: #fffaf0;
+  --reader-accent: #fde68a;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
   border: 0;
   border-radius: 0;
-  overflow-y: auto;
+  background: radial-gradient(ellipse at 50% 30%, #4a1d17 0%, #2b0f0c 75%);
+  box-shadow: none;
+  color: var(--reader-ink);
+  overflow: hidden;
+}
+
+.immersiveBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.immersiveBar[hidden] {
+  display: none;
+}
+
+.immersiveBar .button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.immersiveTitle {
+  margin: 0;
+  overflow: hidden;
+  color: var(--reader-ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layout {
+  position: relative;
+  display: flex;
+  gap: var(--space-md);
+  min-height: 0;
+}
+
+.reader[data-immersive] .layout {
+  flex: 1;
+}
+
+/* แถบภาพย่อด้านซ้าย: เนื้อในวางแบบ absolute เพื่อให้สูงเท่าเล่มและเลื่อนเองได้ ไม่ดันความสูงของแถว */
+.sidebar {
+  position: relative;
+  flex: 0 0 136px;
+}
+
+.sidebar[hidden] {
+  display: none;
+}
+
+.sidebarInner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+/* แท็บซ่อน/แสดงแถบภาพย่อ: คร่อมรอยต่อระหว่างแถบกับเล่มที่ขอบซ้ายกลางเล่ม (แถบปิดอยู่ ชิดขอบซ้ายของโต๊ะอ่าน) */
+.sidebarHandle {
+  position: absolute;
+  z-index: 5;
+  top: 50%;
+  left: calc(2px - var(--space-md));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 72px;
+  padding: 0;
+  border: 1px solid var(--site-gold-line, var(--color-divider));
+  border-radius: 14px;
+  background: #fffdf7;
+  box-shadow: 0 4px 12px rgb(138 95 10 / 0.25);
+  color: var(--site-brand);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.sidebarHandle[data-open] {
+  left: calc(var(--space-md) / -2 - 14px);
+}
+
+/* พื้นที่แตะกว้างขึ้นเป็น 48px ตามระบบดีไซน์ โดยไม่ขยายรูปทรงที่เห็น */
+.sidebarHandle::after {
+  content: "";
+  position: absolute;
+  inset: -4px -10px;
+}
+
+.sidebarHandle:hover {
+  border-color: var(--site-brand);
+  background: var(--site-brand-soft, #fef2f2);
+}
+
+.sidebarHandle:focus-visible {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  min-height: 0;
 }
 
 .stageWrap {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.reader[data-immersive] .stageWrap {
+  flex: 1;
 }
 
 .stage {
+  position: relative;
   width: 100%;
-  height: clamp(360px, 72vh, 900px);
+  height: var(--stage-height);
   border-radius: var(--radius-control);
-  background: var(--color-card);
-  /* เงาใต้เล่มหนังสือ เป็นของตกแต่งเท่านั้น */
-  filter: drop-shadow(0 12px 18px rgb(15 23 42 / 0.25));
+  background: transparent;
   overflow: hidden;
 }
 
-.reader:fullscreen .stage {
-  height: calc(100dvh - 190px);
+/* เงาพื้นใต้เล่ม เป็นของตกแต่งเท่านั้น (ไม่ใช้ filter บนกล่องใหญ่ เพื่อไม่ให้หน่วงตอนพลิก) */
+.stage::before {
+  content: "";
+  position: absolute;
+  right: 10%;
+  bottom: 1%;
+  left: 10%;
+  height: 5%;
+  background: radial-gradient(ellipse at center, rgb(90 50 10 / 0.3), transparent 70%);
+  filter: blur(6px);
+  pointer-events: none;
+}
+
+.reader[data-immersive] .stage {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.reader[data-immersive] .stage::before {
+  background: radial-gradient(ellipse at center, rgb(0 0 0 / 0.55), transparent 70%);
+}
+
+.progress {
+  align-self: center;
+  width: min(100%, 560px);
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(138 95 10 / 0.2);
+  overflow: hidden;
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--reader-accent);
+}
+
+.reader[data-immersive] .progress {
+  background: rgb(255 250 240 / 0.25);
 }
 
 .stage:focus-visible {
   outline: 3px solid var(--color-ring);
   outline-offset: 4px;
+}
+
+/* ตอนปกพลิก page-flip วาดหน้าซ้ายที่ left:0 โดยไม่บวกขอบเล่ม จึงห่างจากสันหนังสือ ชดเชยด้วยค่าที่ FlipBook ตั้งไว้ */
+.stage :global(.stf__item.--hard.--left):not(:global(.--simple)) {
+  margin-left: var(--book-left, 0px);
 }
 
 /* หน้าหนึ่งหน้า page-flip กำหนดขนาดให้เอง ที่นี่กำหนดเฉพาะหน้าตา */
@@ -124,6 +296,15 @@
   outline-offset: 2px;
 }
 
+/* ปุ่มเครื่องมืออยู่เหนือเล่ม ชิดขวา เพื่อไม่ปนกับปุ่มพลิกหน้าและไม่ทับมุมภาพ */
+.toolBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+}
+
 .controls {
   display: flex;
   flex-wrap: wrap;
@@ -140,13 +321,86 @@
   font-variant-numeric: tabular-nums;
 }
 
+.controls .counter {
+  color: var(--reader-ink);
+}
+
+/* ปุ่มเครื่องมือ (ซ่อนภาพย่อ ขยายภาพ เต็มจอ) เป็นปุ่มขอบ ให้ปุ่มพลิกหน้าเป็นปุ่มหลักสีแดงทึบ */
+.tool {
+  background: rgb(255 253 247 / 0.9);
+  color: var(--site-brand);
+}
+
+.tool:hover:not(:disabled) {
+  background: var(--site-brand-soft, #fef2f2);
+  border-color: var(--site-brand);
+  color: var(--site-brand);
+}
+
+.tool[hidden] {
+  display: none;
+}
+
+.reader[data-immersive] .controls .button,
+.reader[data-immersive] .immersiveBar .button {
+  border-color: #fffaf0;
+  background: #fffaf0;
+  color: #450a0a;
+}
+
+.reader[data-immersive] .controls .button:hover:not(:disabled) {
+  border-color: #fde68a;
+  background: #fde68a;
+  color: #450a0a;
+}
+
+.reader[data-immersive] .controls .button:disabled {
+  border-color: rgb(255 250 240 / 0.25);
+  background: transparent;
+  color: rgb(255 250 240 / 0.55);
+}
+
+.reader[data-immersive] .controls .tool,
+.reader[data-immersive] .toolBar .tool,
+.reader[data-immersive] .immersiveBar .tool {
+  border-color: rgb(255 250 240 / 0.7);
+  background: transparent;
+  color: #fffaf0;
+}
+
+.reader[data-immersive] .controls .tool:hover:not(:disabled),
+.reader[data-immersive] .toolBar .tool:hover:not(:disabled),
+.reader[data-immersive] .immersiveBar .tool:hover:not(:disabled) {
+  border-color: #fffaf0;
+  background: rgb(255 250 240 / 0.14);
+  color: #fffaf0;
+}
+
+.reader[data-immersive] .button:focus-visible,
+.reader[data-immersive] .thumb:focus-visible,
+.reader[data-immersive] .stage:focus-visible {
+  outline-color: #fde68a;
+}
+
+.thumbs {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 6px;
+  border: 1px solid var(--site-gold-line, var(--color-divider));
+  border-radius: 14px;
+  background: rgb(255 253 247 / 0.75);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
 .thumbs ol {
   display: flex;
+  flex-direction: column;
   gap: var(--space-xs);
   margin: 0;
-  padding: 0 0 var(--space-xs);
+  padding: 0;
   list-style: none;
-  overflow-x: auto;
 }
 
 .thumb {
@@ -154,24 +408,51 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  width: 100%;
   padding: 4px;
-  border: 2px solid var(--color-divider);
-  border-radius: var(--radius-control);
+  border: 2px solid var(--site-gold-line, var(--color-divider));
+  border-radius: 12px;
   background: var(--color-card);
   color: var(--color-foreground);
   font: inherit;
+  font-size: 0.875rem;
   cursor: pointer;
 }
 
 .thumb img {
   display: block;
-  width: 80px;
+  width: 100%;
   height: auto;
+  border-radius: 6px;
   background: var(--color-muted);
 }
 
+/* หน้าปัจจุบัน: ขอบแดง วงแหวน และเลขตัวหนา ไม่พึ่งสีอย่างเดียว */
 .thumb[aria-current="page"] {
   border-color: var(--site-brand);
+  background: var(--site-brand-soft, #fef2f2);
+  box-shadow: 0 0 0 2px var(--site-brand);
+  font-weight: 700;
+}
+
+.thumb[aria-current="page"] span {
+  color: var(--site-brand);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .thumbs {
+    scroll-behavior: smooth;
+  }
+
+  .thumb {
+    transition:
+      box-shadow 150ms ease,
+      background-color 150ms ease;
+  }
+
+  .progress span {
+    transition: width 250ms ease;
+  }
 }
 
 .zoom {
@@ -238,15 +519,44 @@
 
 @media (max-width: 767px) {
   .reader {
+    --stage-height: clamp(320px, 66vh, 720px);
     padding: var(--space-sm);
+    border-radius: 16px;
   }
 
-  .stage {
-    height: clamp(320px, 66vh, 720px);
+  /* มือถือ: แถบภาพย่อเป็นแผงทับด้านซ้าย ไม่ดันเล่มหนังสือ */
+  .sidebar {
+    position: absolute;
+    z-index: 4;
+    top: 0;
+    left: 0;
+    flex: none;
+    width: min(44%, 160px);
+    height: var(--stage-height);
+  }
+
+  .reader[data-immersive] .sidebar {
+    height: auto;
+    bottom: 0;
+  }
+
+  .sidebarInner {
+    padding: 6px;
+    border: 1px solid var(--site-gold-line, var(--color-divider));
+    border-radius: 14px;
+    background: #fffdf7;
+    box-shadow: 0 10px 24px rgb(0 0 0 / 0.25);
+  }
+
+  /* แผงทับ: แท็บอยู่ที่ขอบขวาของแผง */
+  .sidebarHandle[data-open] {
+    left: calc(min(44%, 160px) - 14px);
   }
 
   .controls .button {
     flex: 1 1 40%;
+    padding: 0 var(--space-sm);
+    white-space: nowrap;
   }
 
   .counter {

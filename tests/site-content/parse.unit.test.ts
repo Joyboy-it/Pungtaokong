@@ -167,7 +167,7 @@ describe("settings", () => {
       stats: { lines: "1 | คน | ก" },
       contact: { address: "ที่อยู่", phone: "02", email: "a@b.c", hours: "จ-ศ", lineOa: "@x", mapUrl: "" },
       social: { lines: "FB | https://facebook.com/x" },
-      about: { history: "ก", vision: "ข", mission: "ค\nง", board: "", team: "", license: "" },
+      about: { history: "ก", vision: "ข", mission: "ค\nง", board: "", team: "", licenseMediaId: "", deedMediaId: "" },
       donate: { note: "n", bankName: "b", accountName: "a", accountNo: "1", promptPay: "2" },
     } as const;
     for (const key of Object.keys(SETTING_SPECS) as (keyof typeof samples)[]) {
@@ -175,6 +175,14 @@ describe("settings", () => {
       expect(settingToForm(key, stored)).toEqual({ ...Object.fromEntries(SETTING_SPECS[key].fields.map((f) => [f.name, ""])), ...samples[key] });
       expect(readStoredSetting(key, stored)).toEqual(stored);
     }
+  });
+
+  it("treats an about card saved as registration text as having no images", () => {
+    expect(readStoredSetting("about", { history: "ก", vision: "", mission: [], board: "", team: "", license: "เลขเก่า" })).toMatchObject({
+      history: "ก",
+      licenseMediaId: null,
+      deedMediaId: null,
+    });
   });
 
   it("treats malformed stored values as absent", () => {

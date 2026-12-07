@@ -103,15 +103,19 @@ async function isReferencedByPublished(id: string): Promise<boolean> {
     }),
   ]);
   if (refs.some((ref) => ref !== null)) return true;
-  const [hero, identity, homeBand] = await Promise.all([
+  const [hero, identity, homeBand, about] = await Promise.all([
     prisma.siteSetting.findUnique({ where: { key: "hero" }, select: { value: true } }),
     prisma.siteSetting.findUnique({ where: { key: "identity" }, select: { value: true } }),
     prisma.siteSetting.findUnique({ where: { key: "homeBand" }, select: { value: true } }),
+    prisma.siteSetting.findUnique({ where: { key: "about" }, select: { value: true } }),
   ]);
+  const aboutValue = readStoredSetting("about", about?.value);
   return (
     readStoredSetting("hero", hero?.value)?.imageMediaId === id ||
     readStoredSetting("identity", identity?.value)?.logoMediaId === id ||
-    readStoredSetting("homeBand", homeBand?.value)?.imageMediaId === id
+    readStoredSetting("homeBand", homeBand?.value)?.imageMediaId === id ||
+    aboutValue?.licenseMediaId === id ||
+    aboutValue?.deedMediaId === id
   );
 }
 

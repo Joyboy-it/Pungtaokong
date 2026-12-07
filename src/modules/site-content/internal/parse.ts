@@ -250,7 +250,10 @@ export type AboutSetting = {
   mission: string[];
   board: string;
   team: string;
-  license: string;
+  /** ใบอนุญาตจัดตั้ง */
+  licenseMediaId: string | null;
+  /** โฉนดที่ดิน */
+  deedMediaId: string | null;
 };
 export type DonateSetting = { note: string; bankName: string; accountName: string; accountNo: string; promptPay: string };
 
@@ -411,7 +414,8 @@ const settingSchemas = {
       mission: optional("พันธกิจ", 2000),
       board: optional("คณะกรรมการ", 2000),
       team: optional("ทีมงาน", 2000),
-      license: optional("เลขทะเบียน", 500),
+      licenseMediaId: mediaId("ใบอนุญาตจัดตั้ง"),
+      deedMediaId: mediaId("โฉนดที่ดิน"),
     })
     .transform((v) => ({ ...v, mission: splitLines(v.mission) })),
   donate: z.object({
@@ -482,7 +486,9 @@ export function settingToForm(key: SettingKey, stored: unknown): FormValues {
         mission: Array.isArray(v.mission) ? (v.mission as string[]).join("\n") : "",
         board: str("board"),
         team: str("team"),
-        license: str("license"),
+        // ค่าเก่าเก็บข้อความ license ไม่ใช่รหัสภาพ จึงไม่นำกลับมาแสดง
+        licenseMediaId: str("licenseMediaId"),
+        deedMediaId: str("deedMediaId"),
       };
     case "contact":
       return {

@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const consent = vi.hoisted(() => ({ value: undefined as string | undefined, set: vi.fn() }));
+const pathname = vi.hoisted(() => ({ value: "/" }));
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({
@@ -13,7 +14,10 @@ vi.mock("next/headers", () => ({
     set: consent.set,
   }),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  usePathname: () => pathname.value,
+}));
 vi.mock("next/server", () => ({ connection: async () => undefined }));
 vi.mock("@/app/(public)/(site)/site-data", async () => (await import("../helpers/site-fixtures")).siteDataMock());
 
@@ -30,6 +34,7 @@ import { BOOKS, NEWS, PROJECTS } from "../helpers/site-fixtures";
 
 afterEach(() => {
   consent.value = undefined;
+  pathname.value = "/";
   consent.set.mockClear();
   cleanup();
 });
@@ -55,6 +60,25 @@ describe("site shell", () => {
     const logo = brand.querySelector("img");
     expect(logo?.getAttribute("src")).toBe("/media/abc");
     expect(logo?.getAttribute("alt")).toBe("มูลนิธิตัวอย่าง");
+  });
+
+  it("marks the current section in the desktop menu and the phone menu", () => {
+    pathname.value = "/projects/abc";
+    render(<SiteHeader identity={{ name: "มูลนิธิตัวอย่าง", tagline: "ก", logoSrc: "" }} />);
+    for (const name of ["เมนูหลัก", "เมนูหลักบนมือถือ"]) {
+      const nav = screen.getByRole("navigation", { name });
+      expect(within(nav).getByRole("link", { name: "โครงการและกิจกรรม" }).getAttribute("aria-current")).toBe("page");
+      expect(within(nav).getByRole("link", { name: "เกี่ยวกับเรา" }).getAttribute("aria-current")).toBeNull();
+      expect(within(nav).getByRole("link", { name: "ข่าวสารและบทความ" }).getAttribute("aria-current")).toBeNull();
+      expect(within(nav).getByRole("link", { name: "วารสารและหนังสือ" }).getAttribute("aria-current")).toBeNull();
+      expect(within(nav).getByRole("link", { name: "ติดต่อเรา" }).getAttribute("aria-current")).toBeNull();
+    }
+  });
+
+  it("highlights no section on the home page", () => {
+    pathname.value = "/";
+    render(<SiteHeader identity={{ name: "มูลนิธิตัวอย่าง", tagline: "ก", logoSrc: "" }} />);
+    expect(within(screen.getByRole("banner")).queryByRole("link", { current: "page" })).toBeNull();
   });
 
   it("shows an icon, still named after the foundation, until a logo is set", () => {

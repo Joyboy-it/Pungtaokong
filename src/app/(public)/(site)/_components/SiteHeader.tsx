@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Identity } from "../identity";
 import { LOGIN_HREF, siteNavItems } from "../site-nav";
 import styles from "../site.module.css";
+import { SiteNavLinks } from "./SiteNavLinks";
 
 export function SiteHeader({ identity }: { identity: Identity }) {
   const items = siteNavItems();
@@ -23,13 +24,7 @@ export function SiteHeader({ identity }: { identity: Identity }) {
 
         <nav aria-label="เมนูหลัก" className={styles.navDesktop}>
           <ul className={styles.navList}>
-            {items.map((item) => (
-              <li key={item.href}>
-                <Link href={item.href} className={styles.navLink}>
-                  {item.label}
-                </Link>
-              </li>
-            ))}
+            <SiteNavLinks items={items} linkClass={styles.navLink} />
           </ul>
         </nav>
 
@@ -47,13 +42,7 @@ export function SiteHeader({ identity }: { identity: Identity }) {
           </summary>
           <nav aria-label="เมนูหลักบนมือถือ" className={styles.menuPanel}>
             <ul className={styles.menuList}>
-              {items.map((item) => (
-                <li key={item.href}>
-                  <Link href={item.href} className={styles.menuLink}>
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
+              <SiteNavLinks items={items} linkClass={styles.menuLink} />
               <li>
                 <Link href={LOGIN_HREF} className={styles.menuLink}>
                   เข้าสู่ระบบ

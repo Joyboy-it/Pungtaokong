@@ -62,16 +62,39 @@ describe("site pages", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(title);
   });
 
-  it("the about page has the five agreed sections when the sample text is used", async () => {
+  it("the about page shows the sample sections and hides the license until images are published", async () => {
     const { container } = render(await AboutPage());
-    for (const id of ["history", "vision", "board", "team", "license"]) {
+    for (const id of ["history", "vision", "board", "team"]) {
       expect(container.querySelector(`#${id}`), id).not.toBeNull();
     }
+    expect(container.querySelector("#license")).toBeNull();
+  });
+
+  it("the about page shows the establishment license before the land deed", async () => {
+    vi.mocked(data.getConfig).mockResolvedValueOnce(
+      resolveConfig({
+        about: {
+          history: "ประวัติของเรา",
+          vision: "",
+          mission: [],
+          board: "",
+          team: "",
+          licenseMediaId: "00000000-0000-4000-8000-000000000001",
+          deedMediaId: "00000000-0000-4000-8000-000000000002",
+        },
+      }),
+    );
+    const { container } = render(await AboutPage());
+    const images = container.querySelectorAll("#license img");
+    expect(images[0]?.getAttribute("alt")).toBe("ใบอนุญาตจัดตั้งมูลนิธิ");
+    expect(images[0]?.getAttribute("src")).toBe("/media/00000000-0000-4000-8000-000000000001");
+    expect(images[1]?.getAttribute("alt")).toBe("โฉนดที่ดินของมูลนิธิ");
+    expect(images[1]?.getAttribute("src")).toBe("/media/00000000-0000-4000-8000-000000000002");
   });
 
   it("the about page hides sections the foundation left empty", async () => {
     vi.mocked(data.getConfig).mockResolvedValueOnce(
-      resolveConfig({ about: { history: "ประวัติของเรา", vision: "", mission: [], board: "", team: "", license: "" } }),
+      resolveConfig({ about: { history: "ประวัติของเรา", vision: "", mission: [], board: "", team: "", licenseMediaId: null, deedMediaId: null } }),
     );
     const { container } = render(await AboutPage());
     expect(container.querySelector("#history")).not.toBeNull();

@@ -25,7 +25,7 @@ export type SiteConfig = {
   /** mapUrl = null คือไม่แสดงแผนที่ */
   contact: { address: string; phone: string; email: string; hours: string; lineOa: string; mapUrl: string | null };
   social: { label: string; href: string }[];
-  about: { history: string; vision: string; mission: string[]; board: string; team: string; license: string };
+  about: { history: string; vision: string; mission: string[]; board: string; team: string; licenseMediaId: string | null; deedMediaId: string | null };
   donate: { note: string; bankName: string; accountName: string; accountNo: string; promptPay: string };
 };
 

@@ -32,7 +32,7 @@ export default async function HomePage() {
             <div
               className={sections.storyPhoto}
               data-photo="home"
-              style={{ backgroundImage: `linear-gradient(rgb(255 255 255 / 0.72), rgb(255 255 255 / 0.72)), url("${config.homeBand.imageSrc}")` }}
+              style={{ backgroundImage: `linear-gradient(rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.2)), url("${config.homeBand.imageSrc}")` }}
               aria-hidden="true"
             />
           ) : null}

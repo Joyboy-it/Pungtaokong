@@ -58,16 +58,20 @@ export async function listSettingCards(tx: Tx, actor: Actor): Promise<SettingCar
 export async function saveSettingDraft(tx: Tx, actor: Actor, key: SettingKey, values: FormValues): Promise<void> {
   if (!can(actor, "content.manage")) throw new SiteContentError("FORBIDDEN", "Missing permission content.manage");
   const parsed = parseSetting(key, values);
-  const imageId =
+  const imageIds =
     key === "hero"
-      ? (parsed as SettingValues["hero"]).imageMediaId
+      ? [(parsed as SettingValues["hero"]).imageMediaId]
       : key === "homeBand"
-        ? (parsed as SettingValues["homeBand"]).imageMediaId
+        ? [(parsed as SettingValues["homeBand"]).imageMediaId]
         : key === "identity"
-          ? (parsed as SettingValues["identity"]).logoMediaId
-          : null;
-  if (imageId && !(await tx.siteMedia.findUnique({ where: { id: imageId }, select: { id: true } }))) {
-    throw new SiteContentError("INVALID_INPUT", "ไม่พบภาพที่เลือก กรุณาอัปโหลดภาพใหม่");
+          ? [(parsed as SettingValues["identity"]).logoMediaId]
+          : key === "about"
+            ? [(parsed as SettingValues["about"]).licenseMediaId, (parsed as SettingValues["about"]).deedMediaId]
+            : [];
+  for (const imageId of imageIds) {
+    if (imageId && !(await tx.siteMedia.findUnique({ where: { id: imageId }, select: { id: true } }))) {
+      throw new SiteContentError("INVALID_INPUT", "ไม่พบภาพที่เลือก กรุณาอัปโหลดภาพใหม่");
+    }
   }
   const draft = parsed as unknown as Prisma.InputJsonValue;
   const before = await tx.siteSetting.findUnique({ where: { key } });

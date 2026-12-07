@@ -330,7 +330,8 @@ export const SETTING_SPECS: Record<SettingKey, SettingCardSpec> = {
       { name: "mission", label: "พันธกิจ (บรรทัดละหนึ่งข้อ)", type: "textarea", rows: 4 },
       { name: "board", label: "คณะกรรมการ", type: "textarea", rows: 3 },
       { name: "team", label: "ทีมงาน", type: "textarea", rows: 3 },
-      { name: "license", label: "เลขทะเบียนและใบอนุญาต", type: "textarea", rows: 2 },
+      { name: "licenseMediaId", label: "ใบอนุญาตจัดตั้ง", type: "image", hint: "ภาพใบอนุญาตจัดตั้งสมาคมหรือองค์การ" },
+      { name: "deedMediaId", label: "โฉนดที่ดิน", type: "image", hint: "ภาพโฉนดที่ดิน ใส่โฉนดหลายฉบับในรูปเดียวกันได้" },
     ],
   },
   donate: {

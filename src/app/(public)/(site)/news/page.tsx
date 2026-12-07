@@ -18,7 +18,7 @@ export default async function NewsPage({ searchParams }: { searchParams?: Promis
       {news.items.length === 0 ? (
         <p className={styles.helper}>ยังไม่มีข่าวที่เผยแพร่ในขณะนี้</p>
       ) : (
-        <ul className={styles.plainList}>
+        <ul className={`${styles.plainList} ${styles.newsList}`}>
           {news.items.map((n) => (
             <li key={n.slug} className={styles.newsItem}>
               <time dateTime={n.date}>{thaiDate(n.date)}</time>

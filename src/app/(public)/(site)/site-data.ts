@@ -52,9 +52,9 @@ export type HomeData = {
 
 // ชื่อคีย์แคชไม่ผูกกับโค้ด รายการเก่าที่ค้างในดิสก์ (.next/cache) อยู่ได้ถึง 1 ชั่วโมงแม้เปลี่ยนโค้ดแล้ว
 // เมื่อรูปร่างของ SiteConfig เปลี่ยน ให้เพิ่มเลขท้ายชื่อนี้ ไม่เช่นนั้นหน้าเว็บจะได้ค่าเก่าที่ขาดช่องใหม่
-// (เช่น แถบประกาศไม่มี href ทำให้ <Link> ล้ม): v2 = เพิ่ม href/showUntil ของแถบประกาศและข้อความปุ่ม Hero, v3 = เพิ่มฟีด Facebook, v4 = เพิ่มแผนที่ในข้อมูลติดต่อ, v5 = เพิ่มข้อมูลมูลนิธิ (ชื่อ โลโก้), v6 = เพิ่มภาพพื้นหลังโซนโครงการ ข่าว และวารสาร
+// (เช่น แถบประกาศไม่มี href ทำให้ <Link> ล้ม): v2 = เพิ่ม href/showUntil ของแถบประกาศและข้อความปุ่ม Hero, v3 = เพิ่มฟีด Facebook, v4 = เพิ่มแผนที่ในข้อมูลติดต่อ, v5 = เพิ่มข้อมูลมูลนิธิ (ชื่อ โลโก้), v6 = เพิ่มภาพพื้นหลังโซนโครงการ ข่าว และวารสาร, v7 = หน้าเกี่ยวกับเราใช้รูปใบอนุญาตและโฉนดแทนข้อความเลขทะเบียน
 // ข้อมูลหน้าแรก (getHome): home-v2 = เพิ่มส่วนหนังสือ (books), home-v3 = ผู้สนับสนุนสูงสุด 100 รายเพื่อสุ่มบนหน้าแรก เหตุผลเดียวกับด้านบน
-export const getConfig = safeCached("config-v6", async (): Promise<SiteConfig> => resolveConfig(await siteContent.getPublicSettings()), resolveConfig({}));
+export const getConfig = safeCached("config-v7", async (): Promise<SiteConfig> => resolveConfig(await siteContent.getPublicSettings()), resolveConfig({}));
 
 export const getHome = safeCached<[], HomeData>(
   "home-v3",

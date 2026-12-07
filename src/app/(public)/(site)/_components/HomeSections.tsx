@@ -57,37 +57,39 @@ export function NoticeBar({ notice, now = new Date() }: { notice: SiteConfig["no
 export function Hero({ hero }: { hero: SiteConfig["hero"] }) {
   const hasImage = hero.imageSrc !== "";
   return (
-    <section className={`${sections.wrap} ${sections.hero} ${hasImage ? "" : sections.heroPlain}`} aria-labelledby="hero-heading">
-      <div className={sections.heroText}>
-        <h1 id="hero-heading" className={`${motion.heroIn} ${motion.d1}`}>
-          {hero.heading}
-        </h1>
-        <p className={`${motion.heroIn} ${motion.d2}`}>{hero.lead}</p>
-        <div className={`${sections.heroButtons} ${motion.heroIn} ${motion.d3}`}>
-          <Link href={DONATE_HREF} className={`${shell.donate} ${sections.heroDonate} ${motion.donateGlow}`}>
-            <HeartHandshake size={36} strokeWidth={2} aria-hidden="true" />
-            <span>{hero.primaryLabel}</span>
-          </Link>
+    <div className={sections.heroBand}>
+      <section className={`${sections.wrap} ${sections.hero} ${hasImage ? "" : sections.heroPlain}`} aria-labelledby="hero-heading">
+        <div className={sections.heroText}>
+          <h1 id="hero-heading" className={`${motion.heroIn} ${motion.d1}`}>
+            {hero.heading}
+          </h1>
+          <p className={`${motion.heroIn} ${motion.d2}`}>{hero.lead}</p>
+          <div className={`${sections.heroButtons} ${motion.heroIn} ${motion.d3}`}>
+            <Link href={DONATE_HREF} className={`${shell.donate} ${sections.heroDonate} ${motion.donateGlow}`}>
+              <HeartHandshake size={36} strokeWidth={2} aria-hidden="true" />
+              <span>{hero.primaryLabel}</span>
+            </Link>
+          </div>
         </div>
-      </div>
-      {hasImage ? (
-        <div className={motion.heroFrame}>
-          {hero.uploaded ? (
-            // eslint-disable-next-line @next/next/no-img-element -- ภาพจากเส้นทาง /media ที่ตรวจสิทธิ์เอง ไม่ทราบขนาดล่วงหน้า
-            <img src={hero.imageSrc} alt={hero.imageAlt} className={sections.heroImage} decoding="async" />
-          ) : (
-            <Image
-              src={hero.imageSrc}
-              alt={hero.imageAlt}
-              width={HERO.imageWidth}
-              height={HERO.imageHeight}
-              className={sections.heroImage}
-              priority
-            />
-          )}
-        </div>
-      ) : null}
-    </section>
+        {hasImage ? (
+          <div className={`${motion.heroFrame} ${sections.heroFramed}`}>
+            {hero.uploaded ? (
+              // eslint-disable-next-line @next/next/no-img-element -- ภาพจากเส้นทาง /media ที่ตรวจสิทธิ์เอง ไม่ทราบขนาดล่วงหน้า
+              <img src={hero.imageSrc} alt={hero.imageAlt} className={sections.heroImage} decoding="async" />
+            ) : (
+              <Image
+                src={hero.imageSrc}
+                alt={hero.imageAlt}
+                width={HERO.imageWidth}
+                height={HERO.imageHeight}
+                className={sections.heroImage}
+                priority
+              />
+            )}
+          </div>
+        ) : null}
+      </section>
+    </div>
   );
 }
 
@@ -114,7 +116,7 @@ export function FeaturedProjects({ projects }: { projects: PublicPage<PublicProj
   if (projects.items.length === 0) return null;
   return (
     <section className={sections.wrap} aria-labelledby="featured-projects">
-      <h2 id="featured-projects" className={motion.reveal}>โครงการเด่น</h2>
+      <h2 id="featured-projects" className={`${motion.reveal} ${sections.sectionTitle}`}>โครงการเด่น</h2>
       <div className={motion.reveal}>
         <CardGrid className={sections.cols3}>
           {projects.items.slice(0, HOME_COUNT.projects).map((p) => (
@@ -146,7 +148,7 @@ export function NewsAndFacebook({
     <div className={`${sections.wrap} ${hasNews && facebook ? sections.newsBoard : ""}`}>
       {hasNews ? (
         <section aria-labelledby="latest-news" className={sections.railSection}>
-          <h2 id="latest-news" className={motion.reveal}>ข่าวและกิจกรรมล่าสุด</h2>
+          <h2 id="latest-news" className={`${motion.reveal} ${sections.sectionTitle}`}>ข่าวและกิจกรรมล่าสุด</h2>
           <div className={motion.reveal}>
             <CardGrid className={sections.cols2}>
               {news.items.slice(0, HOME_COUNT.news).map((n) => (
@@ -170,7 +172,7 @@ export function HomeBooks({ books }: { books: PublicPage<PublicBookCard> }) {
   if (books.items.length === 0) return null;
   return (
     <section className={sections.wrap} aria-labelledby="home-books">
-      <h2 id="home-books" className={motion.reveal}>วารสารและหนังสือ</h2>
+      <h2 id="home-books" className={`${motion.reveal} ${sections.sectionTitle}`}>วารสารและหนังสือ</h2>
       <div className={motion.reveal}>
         <CardGrid className={sections.cols3}>
           {books.items.slice(0, HOME_COUNT.books).map((book) => (
@@ -189,7 +191,7 @@ export function Ways() {
   return (
     <section className={sections.band} aria-labelledby="ways">
       <div className={sections.wrap}>
-        <h2 id="ways" className={motion.reveal}>วิธีมีส่วนร่วม</h2>
+        <h2 id="ways" className={`${motion.reveal} ${sections.sectionTitle}`}>วิธีมีส่วนร่วม</h2>
         <div className={sections.cards}>
           {WAYS.map((w) => (
             <Link key={w.title} href={w.href} className={sections.projectCard}>
@@ -212,7 +214,7 @@ export function Testimonials({ testimonials }: { testimonials: PublicPage<Public
   const shown = testimonials.items.slice(0, HOME_COUNT.testimonials);
   return (
     <section className={sections.wrap} aria-labelledby="voices">
-      <h2 id="voices" className={motion.reveal}>เสียงจากผู้รับประโยชน์และผู้บริจาค</h2>
+      <h2 id="voices" className={`${motion.reveal} ${sections.sectionTitle}`}>เสียงจากผู้รับประโยชน์และผู้บริจาค</h2>
       <div className={motion.reveal}>
         <CardGrid className={sections.cols3}>
           {shown.map((t) => (
@@ -259,7 +261,7 @@ export function Sponsors({ sponsors }: { sponsors: PublicPage<PublicSponsor> }) 
   return (
     <section className={sections.band} aria-labelledby="sponsors">
       <div className={sections.wrap}>
-        <h2 id="sponsors">ผู้สนับสนุนหลัก</h2>
+        <h2 id="sponsors" className={sections.sectionTitle}>ผู้สนับสนุนหลัก</h2>
         <ul className={`${sections.grid} ${sections.homeSponsors}`}>
           {sponsors.items.map((item, index) => (
             <li

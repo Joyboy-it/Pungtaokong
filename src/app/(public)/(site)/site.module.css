@@ -220,7 +220,6 @@
 }
 
 .brand:hover,
-.navLink:hover,
 .loginLink:hover {
   text-decoration: underline;
 }
@@ -319,13 +318,52 @@
   display: flex;
   align-items: center;
   min-height: 56px;
+  padding-left: var(--space-sm);
   color: #ffffff;
   text-decoration: none;
   border-bottom: 1px solid rgb(255 255 255 / 0.25);
 }
 
-.menuLink:hover {
+.menuLink:not(:has(.navLabel)):hover {
   text-decoration: underline;
+}
+
+.menuLink[aria-current="page"] {
+  font-weight: 700;
+  background: rgb(255 255 255 / 0.16);
+  box-shadow: inset 4px 0 0 #ffffff;
+}
+
+/* เส้นใต้ของข้อความเมนู ขยายจากกลางคำ หน้าปัจจุบันค้างไว้ */
+.navLabel {
+  position: relative;
+  display: inline-block;
+}
+
+.navLink[aria-current="page"],
+.menuLink[aria-current="page"] .navLabel {
+  font-weight: 700;
+}
+
+.navLabel::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 100%;
+  height: 2px;
+  background: #ffffff;
+  transform: translateX(-50%) scaleX(0);
+  transform-origin: center;
+}
+
+.navLink:hover .navLabel::after,
+.navLink:focus-visible .navLabel::after,
+.navLink[aria-current="page"] .navLabel::after,
+.menuLink:hover .navLabel::after,
+.menuLink:focus-visible .navLabel::after,
+.menuLink[aria-current="page"] .navLabel::after {
+  transform: translateX(-50%) scaleX(1);
 }
 
 .header :focus-visible {
@@ -360,7 +398,11 @@
 
 /* Footer */
 .footer {
-  background: var(--site-brand);
+  --footer-gold: #f0cf7a;
+  border-top: 4px solid var(--footer-gold);
+  background:
+    radial-gradient(ellipse 50% 70% at 100% 0%, rgb(255 255 255 / 0.08), transparent 70%),
+    linear-gradient(180deg, var(--site-brand) 0%, #651616 100%);
   color: #ffffff;
 }
 
@@ -381,11 +423,54 @@
 }
 
 .footerHeading {
+  position: relative;
+  margin: 0 0 var(--space-md);
+  padding-bottom: var(--space-xs);
+  border-bottom: 1px solid rgb(255 255 255 / 0.25);
   font-size: var(--fs-h3);
 }
 
+.footerHeading::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 56px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--footer-gold);
+}
+
 .address {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
   font-style: normal;
+}
+
+.address p {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  margin: 0;
+}
+
+.contactIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--footer-gold);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--footer-gold);
+}
+
+.address p > span:last-child {
+  padding-top: 5px;
+  overflow-wrap: anywhere;
 }
 
 .footerMap {
@@ -393,8 +478,8 @@
   width: 100%;
   max-width: 320px;
   height: 160px;
-  margin-top: var(--space-sm);
-  border: 0;
+  margin-top: var(--space-md);
+  border: 2px solid var(--footer-gold);
   border-radius: var(--radius-card);
 }
 
@@ -411,7 +496,41 @@
 .footerList a {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-xs);
   min-height: var(--tap-min);
+  text-decoration: none;
+}
+
+.footerList a svg {
+  color: var(--footer-gold);
+}
+
+.footerList a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.socialList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.footer .socialLink {
+  padding: 0 var(--space-md);
+  border: 2px solid var(--footer-gold);
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.footer .socialLink:hover {
+  background: var(--footer-gold);
+  color: var(--site-brand);
+  text-decoration: none;
+}
+
+.footer .socialLink:hover svg {
+  color: var(--site-brand);
 }
 
 .copyright {
@@ -419,6 +538,7 @@
   padding: var(--space-md);
   text-align: center;
   border-top: 1px solid rgb(255 255 255 / 0.25);
+  background: rgb(0 0 0 / 0.15);
 }
 
 @media (min-width: 1024px) {
@@ -488,5 +608,23 @@
 @media (prefers-reduced-motion: no-preference) {
   .donate:hover {
     transform: translateY(-2px);
+  }
+
+  .navLabel::after {
+    transition: transform 200ms ease;
+  }
+
+  .footerList a svg {
+    transition: transform 200ms ease;
+  }
+
+  .footerList a:hover svg {
+    transform: translateX(3px);
+  }
+
+  .socialLink {
+    transition:
+      background-color 200ms ease,
+      color 200ms ease;
   }
 }

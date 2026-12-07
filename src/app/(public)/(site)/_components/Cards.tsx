@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Heart } from "lucide-react";
 import Link from "next/link";
 import { formatDate } from "@/i18n";
 import type {
@@ -74,6 +74,11 @@ export function BookCard({ book }: { book: PublicBookCard }) {
 export function TestimonialCard({ item }: { item: PublicTestimonial }) {
   return (
     <figure className={styles.quote}>
+      <div className={styles.quoteMark} aria-hidden="true">
+        <span />
+        <Heart className={styles.quoteHeart} size={18} strokeWidth={2} fill="currentColor" aria-hidden="true" />
+        <span />
+      </div>
       <blockquote>{item.quote}</blockquote>
       <figcaption>{item.who}</figcaption>
     </figure>

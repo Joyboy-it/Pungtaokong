@@ -195,6 +195,9 @@
 .cards {
   display: grid;
   gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .projectCard {
@@ -302,26 +305,50 @@
   background: var(--color-muted);
 }
 
-/* เสียงผู้รับประโยชน์ */
+/* เสียงผู้รับประโยชน์: กรอบทองเท่ากันทุกด้าน พื้นครีม ชื่อเป็นสีแบรนด์ */
 .quote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
   margin: 0;
   padding: 24px;
-  border-left: 4px solid var(--site-brand);
+  border: 1px solid var(--site-gold-line);
   border-radius: 20px;
-  background: var(--site-cream);
-  border-top: 1px solid var(--site-gold-line);
-  border-right: 1px solid var(--site-gold-line);
-  border-bottom: 1px solid var(--site-gold-line);
+  background: linear-gradient(180deg, #fffdf8 0%, var(--site-cream) 100%);
   box-shadow: 0 4px 14px rgb(138 95 10 / 0.08);
 }
 
+.quoteMark {
+  display: flex;
+  align-self: center;
+  align-items: center;
+  gap: var(--space-xs);
+  width: 132px;
+}
+
+.quoteMark > span {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--site-gold));
+}
+
+.quoteMark > span:last-child {
+  background: linear-gradient(270deg, transparent, var(--site-gold));
+}
+
+.quoteHeart {
+  flex: none;
+  color: var(--site-gold);
+}
+
 .quote blockquote {
-  margin: 0 0 var(--space-xs);
+  margin: 0;
   font-size: var(--fs-h3);
 }
 
 .quote figcaption {
-  color: var(--color-muted-foreground);
+  color: var(--site-brand);
+  font-weight: 600;
 }
 
 /* ผู้สนับสนุนบนหน้าแรก: คอม 5 คอลัมน์ 50 ใบ, จอกลาง 3 คอลัมน์ 24 ใบ, มือถือ 2 คอลัมน์ 10 ใบ */

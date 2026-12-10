@@ -24,6 +24,8 @@ function classify(info: AuthRequestInfo): Described {
       return info.newSession ? { action: "sign_in", method: "password" } : null;
     case "/sign-in/username":
       return info.newSession ? { action: "sign_in", method: "username" } : null;
+    case "/callback/line":
+      return info.newSession ? { action: "sign_in", method: "line" } : null;
     case "/change-password":
       return { action: "change_password" };
     default:

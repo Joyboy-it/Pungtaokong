@@ -52,7 +52,11 @@ export function AppShell({ name, items, initialTextSize, initialLanguage = "th",
   const pathname = usePathname();
   const entry = ENTRY.test(pathname);
   const home = pathname === "/app";
-  const wide = pathname === "/app/auction/donations" || pathname === "/app/auction/products" || entry;
+  const wide =
+    pathname === "/app/auction/donations" ||
+    pathname === "/app/auction/products" ||
+    pathname === "/app/settings/users" ||
+    entry;
   const mainItems = items.filter((item) => !USER_ICONS.includes(item.icon));
   const userItems = items.filter((item) => USER_ICONS.includes(item.icon));
 

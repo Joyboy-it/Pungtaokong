@@ -96,12 +96,14 @@ export function NewUserForm() {
         autoComplete="new-password"
         error={errors.password}
       />
-      <Button variant="secondary" icon={show ? EyeOff : Eye} onClick={() => setShow((shown) => !shown)}>
-        {show ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
-      </Button>
-      <Button type="submit" icon={UserPlus} pending={pending}>
-        เพิ่มผู้ใช้
-      </Button>
+      <div className={styles.cardActions}>
+        <Button variant="secondary" icon={show ? EyeOff : Eye} onClick={() => setShow((shown) => !shown)}>
+          {show ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+        </Button>
+        <Button type="submit" icon={UserPlus} pending={pending}>
+          เพิ่มผู้ใช้
+        </Button>
+      </div>
     </form>
   );
 }

@@ -182,6 +182,27 @@ describe("resetPassword", () => {
     });
   });
 
+  it("leaves a LINE link in place while replacing the password and dropping sessions", async () => {
+    await withRollback(async (tx) => {
+      const { userId } = await createUser(tx, ADMIN, { name: "มีไลน์", email: newEmail(), password: PASSWORD });
+      const lineUserId = "U-kept-line-id";
+      await tx.authAccount.create({ data: { userId, accountId: lineUserId, providerId: "line" } });
+      await tx.session.create({
+        data: { userId, token: randomUUID(), expiresAt: new Date(Date.now() + 3_600_000) },
+      });
+
+      await resetPassword(tx, ADMIN, userId, "another-long-password", "ลืมรหัส แต่ LINE ยังอยู่");
+
+      expect(await tx.authAccount.count({ where: { userId, providerId: "line", accountId: lineUserId } })).toBe(1);
+      expect(await tx.session.count({ where: { userId } })).toBe(0);
+      const listed = await listUsers(tx, ADMIN);
+      const found = listed.find((user) => user.id === userId);
+      expect(found?.lineLinked).toBe(true);
+      expect(JSON.stringify(found)).not.toContain(lineUserId);
+      expect(Object.keys(found ?? {})).not.toContain("lineUserId");
+    });
+  });
+
   it("validates permission, reason, password strength and the user", async () => {
     await withRollback(async (tx) => {
       const { userId } = await createUser(tx, ADMIN, { name: "x", email: newEmail(), password: PASSWORD });

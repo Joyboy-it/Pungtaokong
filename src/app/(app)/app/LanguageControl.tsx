@@ -46,7 +46,7 @@ export function LanguageControl({
   }
 
   return (
-    <div role="group" aria-labelledby="language-label" className={styles.group}>
+    <div role="group" aria-labelledby="language-label" className={styles.group} data-mode={mode}>
       <div className={styles.bar}>
         <span id="language-label" className={styles.label}>
           <Languages size={20} strokeWidth={2} aria-hidden="true" />

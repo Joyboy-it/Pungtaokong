@@ -143,7 +143,9 @@ The public foundation website (`/`, `/about`, `/projects`, `/news`, `/donate`, `
 
 ## Sign-in
 
+- The card shows a primary "เข้าด้วย LINE" button above the password form. The button has a verb label and an icon, and is at least 56px tall on a phone.
 - Short username or full email, plus password (labels visible, "แสดงรหัสผ่าน" button, `autocomplete` set, paste allowed). A value containing `@` is the email. Anything else is the username.
+- A wrong password still uses the generic message ("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง กรุณาลองอีกครั้ง") and does not reveal whether an account exists. The one exception is a LINE account that is not linked: tell the person to sign in with username and password, then link LINE from the account page.
 
 ## Vocabulary (interface wording, proposal)
 

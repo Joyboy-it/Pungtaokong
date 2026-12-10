@@ -1,25 +1,17 @@
-import { ChevronRight, UserPlus } from "lucide-react";
-import Link from "next/link";
+import { UserPlus } from "lucide-react";
 import { withTransaction } from "@/lib/db";
 import { can, listUsers } from "@/modules/identity";
 import { LinkButton } from "@/ui/LinkButton";
 import { requirePageActor } from "../../../guard";
 import { PageHead } from "../../PageHead";
 import { NoPermission } from "./NoPermission";
-import { roleLabel } from "./labels";
-import styles from "./users.module.css";
-
-function initial(name: string): string {
-  const trimmed = name.trim();
-  return trimmed ? [...trimmed][0] : "?";
-}
+import { UsersDirectory } from "./UsersDirectory";
 
 export default async function UsersPage() {
   const actor = await requirePageActor();
   if (!can(actor, "users.manage")) return <NoPermission />;
 
   const users = await withTransaction((tx) => listUsers(tx, actor));
-  const withoutRole = users.filter((user) => user.roles.length === 0).length;
 
   return (
     <>
@@ -33,43 +25,16 @@ export default async function UsersPage() {
           </LinkButton>
         }
       />
-      <p className={styles.count}>
-        เจ้าหน้าที่ {users.length} คน
-        {withoutRole > 0 ? ` · ยังไม่มีบทบาท ${withoutRole} คน` : ""}
-      </p>
-      {users.length === 0 ? (
-        <p className={styles.empty}>ยังไม่มีผู้ใช้ กดเพิ่มผู้ใช้เพื่อเริ่มต้น</p>
-      ) : (
-        <ul className={styles.directory}>
-          {users.map((user) => (
-            <li key={user.id}>
-              <Link href={`/app/settings/users/${user.id}`} className={styles.person}>
-                <span className={styles.avatar} aria-hidden="true">
-                  {initial(user.name)}
-                </span>
-                <span className={styles.identity}>
-                  <strong>{user.name}</strong>
-                  <span className={styles.handle}>{user.username ?? "ยังไม่ได้ตั้งชื่อผู้ใช้"}</span>
-                  <span className={styles.email}>{user.email}</span>
-                </span>
-                <span className={styles.roles}>
-                  {user.roles.length === 0 ? (
-                    <span className={styles.badge}>ยังไม่มีบทบาท</span>
-                  ) : (
-                    user.roles.map((r) => (
-                      <span key={r.role} className={styles.badge}>
-                        {roleLabel(r.role)}
-                        {r.approverTier !== null ? ` ระดับ ${r.approverTier}` : ""}
-                      </span>
-                    ))
-                  )}
-                </span>
-                <ChevronRight className={styles.chevron} size={28} aria-hidden="true" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      <UsersDirectory
+        users={users.map((user) => ({
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          username: user.username,
+          lineLinked: user.lineLinked,
+          roles: user.roles,
+        }))}
+      />
     </>
   );
 }

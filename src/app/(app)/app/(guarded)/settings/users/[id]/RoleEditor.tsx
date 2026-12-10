@@ -1,6 +1,18 @@
 ﻿"use client";
 
-import { Eye, EyeOff, KeyRound, Save, UserRound } from "lucide-react";
+import {
+  CheckCircle2,
+  CircleDashed,
+  Eye,
+  EyeOff,
+  Info,
+  KeyRound,
+  Link2Off,
+  MessageCircle,
+  Save,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
@@ -12,7 +24,7 @@ import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { focusFirstInvalidSoon } from "@/ui/focus";
 import { TextField } from "@/ui/TextField";
 import { normalizeUsername } from "@/modules/identity/internal/username";
-import { assignRolesAction, resetPasswordAction, setUsernameAction } from "../actions";
+import { assignRolesAction, resetPasswordAction, setUsernameAction, unlinkLineAction } from "../actions";
 import { ROLES, identityErrorMessage, roleDescription, roleLabel } from "../labels";
 import styles from "../users.module.css";
 
@@ -22,17 +34,23 @@ export type EditableUser = {
   email: string;
   username: string | null;
   roles: { role: Role; approverTier: number | null }[];
+  lineLinked: boolean;
 };
 
 type Notice = { tone: "success" | "error"; text: string };
 
 export function RoleEditor({ user }: { user: EditableUser }) {
   return (
-    <>
-      <UsernameCard user={user} />
-      <RolesCard user={user} />
-      <ResetPasswordCard user={user} />
-    </>
+    <div className={styles.editorGrid}>
+      <div className={styles.editorCol}>
+        <UsernameCard user={user} />
+        <UnlinkLineCard user={user} />
+        <ResetPasswordCard user={user} />
+      </div>
+      <div className={styles.editorCol}>
+        <RolesCard user={user} />
+      </div>
+    </div>
   );
 }
 
@@ -86,8 +104,16 @@ function UsernameCard({ user }: { user: EditableUser }) {
 
   return (
     <Card>
-      <h2>ชื่อสำหรับเข้าสู่ระบบ</h2>
-      <p>ผู้ใช้พิมพ์ชื่อนี้แทนอีเมล อีเมลของบัญชีนี้คือ {user.email} รหัสผ่านเดิมยังใช้ได้</p>
+      <div className={styles.cardHead}>
+        <span className={styles.iconTileViolet} aria-hidden="true">
+          <UserRound size={24} strokeWidth={2} />
+        </span>
+        <div className={styles.headText}>
+          <h2>ชื่อสำหรับเข้าสู่ระบบ</h2>
+          <p className={styles.cardSubtitle}>อีเมลบัญชี: {user.email} · รหัสผ่านเดิมยังใช้ได้</p>
+        </div>
+      </div>
+
       <div ref={formRef} className={styles.form}>
         <TextField
           label="ชื่อผู้ใช้"
@@ -100,9 +126,11 @@ function UsernameCard({ user }: { user: EditableUser }) {
           error={error}
         />
         {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
-        <Button icon={UserRound} onClick={requestSave}>
-          บันทึกชื่อผู้ใช้
-        </Button>
+        <div className={styles.cardActionsEnd}>
+          <Button icon={UserRound} onClick={requestSave}>
+            บันทึกชื่อผู้ใช้
+          </Button>
+        </div>
       </div>
       <ConfirmDialog
         open={confirming}
@@ -184,42 +212,53 @@ function RolesCard({ user }: { user: EditableUser }) {
 
   return (
     <Card>
-      <h2>บทบาท</h2>
+      <div className={styles.cardHead}>
+        <span className={styles.iconTileAmber} aria-hidden="true">
+          <ShieldCheck size={24} strokeWidth={2} />
+        </span>
+        <div className={styles.headText}>
+          <h2>บทบาท</h2>
+          <p className={styles.cardSubtitle}>เลือกได้หลายบทบาทตามหน้าที่รับผิดชอบของเจ้าหน้าที่</p>
+        </div>
+      </div>
+
       <div ref={cardRef}>
-      <fieldset className={styles.roleCards}>
-        <legend>เลือกได้หลายบทบาท</legend>
-        {ROLES.map((role) => (
-          <div key={role}>
-            <label className={styles.roleCard}>
-              <input type="checkbox" checked={selected.has(role)} onChange={() => toggle(role)} />
-              <span className={styles.roleText}>
-                <strong>{roleLabel(role)}</strong>
-                <span className={styles.roleDescription}>{roleDescription(role)}</span>
-              </span>
-            </label>
-            {role === "approver" && selected.has("approver") ? (
-              <div className={styles.tier}>
-                <TextField
-                  label="ระดับผู้อนุมัติ"
-                  helper="ระดับ 1 คือต่ำสุด ใช้กำหนดว่าอนุมัติรายการวงเงินใดได้"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  step={1}
-                  value={tier}
-                  onChange={(e) => setTier(e.target.value)}
-                  error={tierError}
-                />
-              </div>
-            ) : null}
-          </div>
-        ))}
-      </fieldset>
+        <fieldset className={styles.roleCards}>
+          <legend>เลือกได้หลายบทบาท</legend>
+          {ROLES.map((role) => (
+            <div key={role}>
+              <label className={styles.roleCard}>
+                <input type="checkbox" checked={selected.has(role)} onChange={() => toggle(role)} />
+                <span className={styles.roleText}>
+                  <strong>{roleLabel(role)}</strong>
+                  <span className={styles.roleDescription}>{roleDescription(role)}</span>
+                </span>
+              </label>
+              {role === "approver" && selected.has("approver") ? (
+                <div className={styles.tier}>
+                  <TextField
+                    label="ระดับผู้อนุมัติ"
+                    helper="ระดับ 1 คือต่ำสุด ใช้กำหนดว่าอนุมัติรายการวงเงินใดได้"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    step={1}
+                    value={tier}
+                    onChange={(e) => setTier(e.target.value)}
+                    error={tierError}
+                  />
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </fieldset>
       </div>
       {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
-      <Button icon={Save} onClick={requestSave}>
-        บันทึกบทบาท
-      </Button>
+      <div className={styles.cardActionsEnd}>
+        <Button icon={Save} onClick={requestSave}>
+          บันทึกบทบาท
+        </Button>
+      </div>
       <ConfirmDialog
         open={confirming}
         title={`บันทึกบทบาทของ ${user.name}`}
@@ -294,8 +333,16 @@ function ResetPasswordCard({ user }: { user: EditableUser }) {
 
   return (
     <Card>
-      <h2>รหัสผ่าน</h2>
-      <p>ใช้เมื่อผู้ใช้ลืมรหัสผ่าน ระบบไม่ส่งอีเมล กรุณาแจ้งรหัสผ่านใหม่ให้ผู้ใช้ด้วยตนเอง</p>
+      <div className={styles.cardHead}>
+        <span className={styles.iconTileBlue} aria-hidden="true">
+          <KeyRound size={24} strokeWidth={2} />
+        </span>
+        <div className={styles.headText}>
+          <h2>รหัสผ่าน</h2>
+          <p className={styles.cardSubtitle}>ใช้เมื่อผู้ใช้ลืมรหัสผ่าน ระบบไม่ส่งอีเมล กรุณาแจ้งรหัสผ่านใหม่ให้ผู้ใช้ด้วยตนเอง</p>
+        </div>
+      </div>
+
       <div ref={formRef} className={styles.form}>
         <TextField
           label="รหัสผ่านใหม่"
@@ -306,13 +353,15 @@ function ResetPasswordCard({ user }: { user: EditableUser }) {
           autoComplete="new-password"
           error={error}
         />
-        <Button variant="secondary" icon={show ? EyeOff : Eye} onClick={() => setShow((shown) => !shown)}>
-          {show ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
-        </Button>
         {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
-        <Button icon={KeyRound} onClick={requestReset}>
-          ตั้งรหัสผ่านใหม่
-        </Button>
+        <div className={styles.cardActions}>
+          <Button variant="secondary" icon={show ? EyeOff : Eye} onClick={() => setShow((shown) => !shown)}>
+            {show ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+          </Button>
+          <Button icon={KeyRound} onClick={requestReset}>
+            ตั้งรหัสผ่านใหม่
+          </Button>
+        </div>
       </div>
       <ConfirmDialog
         open={confirming}
@@ -325,6 +374,99 @@ function ResetPasswordCard({ user }: { user: EditableUser }) {
       >
         <p>ผู้ใช้จะถูกออกจากระบบทุกเครื่อง และต้องใช้รหัสผ่านใหม่ในการเข้าสู่ระบบครั้งต่อไป</p>
       </ConfirmDialog>
+    </Card>
+  );
+}
+
+function UnlinkLineCard({ user }: { user: EditableUser }) {
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const busy = useRef(false);
+
+  async function unlink(reason?: string) {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    try {
+      const result = await unlinkLineAction({ userId: user.id, reason: reason ?? "" });
+      setConfirming(false);
+      if (result.ok) {
+        setNotice({ tone: "success", text: `ปลด LINE ของ ${user.name} แล้ว และออกจากระบบทุกเครื่องของผู้ใช้แล้ว` });
+        router.refresh();
+      } else {
+        setNotice({ tone: "error", text: result.message });
+      }
+    } catch {
+      setConfirming(false);
+      setNotice({ tone: "error", text: "เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง" });
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+
+  return (
+    <Card>
+      <div className={styles.cardHead}>
+        <span className={styles.iconTileLine} aria-hidden="true">
+          <MessageCircle size={24} strokeWidth={2} />
+        </span>
+        <div className={styles.headText}>
+          <h2>LINE</h2>
+          <p className={styles.cardSubtitle}>สถานะการเชื่อมต่อบัญชี LINE สำหรับเข้าสู่ระบบ</p>
+        </div>
+        <span className={user.lineLinked ? styles.lineOn : styles.lineOff}>
+          {user.lineLinked ? (
+            <CheckCircle2 size={18} strokeWidth={2.2} aria-hidden="true" />
+          ) : (
+            <CircleDashed size={18} strokeWidth={2} aria-hidden="true" />
+          )}
+          <span>{user.lineLinked ? "ผูก LINE แล้ว" : "ยังไม่ได้ผูก LINE"}</span>
+        </span>
+      </div>
+
+      <div className={styles.form}>
+        {user.lineLinked ? (
+          <>
+            <div className={styles.lineLinkedBox}>
+              <ShieldCheck size={22} strokeWidth={2} className={styles.lineLinkedIcon} aria-hidden="true" />
+              <div className={styles.lineLinkedCopy}>
+                <p className={styles.lineLinkedTitle}>ผูก LINE แล้ว เข้าสู่ระบบด้วย LINE ได้</p>
+                <p className={styles.lineLinkedDesc}>
+                  หากต้องการเปลี่ยนบัญชี LINE ให้กดปลด LINE ด้านล่าง แล้วให้เจ้าของบัญชีไปผูกใหม่ที่หน้าความปลอดภัย
+                </p>
+              </div>
+            </div>
+            {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
+            <div className={styles.cardActionsEnd}>
+              <Button variant="destructive" icon={Link2Off} onClick={() => setConfirming(true)}>
+                ปลด LINE
+              </Button>
+            </div>
+            <ConfirmDialog
+              open={confirming}
+              title={`ปลด LINE ของ ${user.name}`}
+              confirmLabel="ยืนยันการปลด"
+              requireReason
+              pending={pending}
+              onCancel={() => setConfirming(false)}
+              onConfirm={unlink}
+            >
+              <p>ผู้ใช้จะถูกออกจากระบบทุกเครื่อง และเข้าด้วย LINE นี้ไม่ได้อีก จนกว่าจะผูกใหม่</p>
+            </ConfirmDialog>
+          </>
+        ) : (
+          <>
+            <div className={styles.lineUnlinkedBox}>
+              <Info size={20} strokeWidth={2} className={styles.lineInfoIcon} aria-hidden="true" />
+              <p>ยังไม่ได้ผูก LINE ให้เจ้าของบัญชีเข้าสู่ระบบแล้วผูกเองที่หน้าความปลอดภัย</p>
+            </div>
+            {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
+          </>
+        )}
+      </div>
     </Card>
   );
 }

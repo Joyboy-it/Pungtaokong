@@ -14,7 +14,11 @@ export type IdentityErrorCode =
   | "ALREADY_BOOTSTRAPPED"
   | "LAST_ADMIN"
   | "INVALID_TEXT_SIZE"
-  | "INVALID_LANGUAGE";
+  | "INVALID_LANGUAGE"
+  | "WRONG_PASSWORD"
+  | "LINE_ALREADY_LINKED"
+  | "LINE_NOT_LINKED"
+  | "LINE_LINK_EXPIRED";
 
 export class IdentityError extends Error {
   constructor(

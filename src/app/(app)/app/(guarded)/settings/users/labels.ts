@@ -51,6 +51,10 @@ const ERROR_MESSAGES: Record<IdentityErrorCode, string> = {
   LAST_ADMIN: "ต้องมีผู้ดูแลระบบอย่างน้อยหนึ่งคนเสมอ ไม่สามารถถอดสิทธิ์คนสุดท้ายได้",
   INVALID_TEXT_SIZE: "ขนาดตัวอักษรที่เลือกไม่ถูกต้อง กรุณาเลือกใหม่",
   INVALID_LANGUAGE: "ภาษาที่เลือกไม่ถูกต้อง กรุณาเลือกใหม่",
+  WRONG_PASSWORD: "รหัสผ่านไม่ถูกต้อง กรุณาลองอีกครั้ง",
+  LINE_ALREADY_LINKED: "บัญชีนี้ผูกไลน์ไว้แล้ว",
+  LINE_NOT_LINKED: "บัญชีนี้ยังไม่ได้ผูกไลน์",
+  LINE_LINK_EXPIRED: "การยืนยันหมดอายุ กรุณาลองผูกใหม่อีกครั้ง",
 };
 
 export function identityErrorMessage(code: IdentityErrorCode): string {

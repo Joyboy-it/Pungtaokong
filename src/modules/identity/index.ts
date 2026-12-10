@@ -4,6 +4,7 @@ export { can } from "./internal/permissions";
 export type { Actor, Permission, Role } from "./internal/permissions";
 export { assignRoles, resolveActor } from "./internal/roles";
 export type { RoleAssignment } from "./internal/roles";
+export { consumeLineLinkGrant, LINE_PROVIDER_ID, lineLinked, prepareLineLink, unlinkLine } from "./internal/line";
 export { bootstrapAdmin, createUser, listUsers, resetPassword, setUsername } from "./internal/users";
 export type { NewUser, UserSummary } from "./internal/users";
 export { displayNames } from "./internal/names";

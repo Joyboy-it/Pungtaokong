@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   resetPasswordAction: vi.fn(),
   createUserAction: vi.fn(),
   setUsernameAction: vi.fn(),
+  unlinkLineAction: vi.fn(),
   push: vi.fn(),
   refresh: vi.fn(),
 }));
@@ -23,6 +24,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/db", () => ({ withTransaction: (fn: (tx: unknown) => unknown) => fn({}) }));
 vi.mock("@/modules/identity/server", () => ({ requireActor: mocks.requireActor }));
+vi.mock("@/app/(app)/app/guard", () => ({ requirePageActor: mocks.requireActor }));
 vi.mock("@/modules/identity", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/identity")>()),
   listUsers: mocks.listUsers,
@@ -32,9 +34,11 @@ vi.mock("@/app/(app)/app/(guarded)/settings/users/actions", () => ({
   resetPasswordAction: mocks.resetPasswordAction,
   createUserAction: mocks.createUserAction,
   setUsernameAction: mocks.setUsernameAction,
+  unlinkLineAction: mocks.unlinkLineAction,
 }));
 
 import UsersPage from "@/app/(app)/app/(guarded)/settings/users/page";
+import EditUserPage from "@/app/(app)/app/(guarded)/settings/users/[id]/page";
 import NewUserPage from "@/app/(app)/app/(guarded)/settings/users/new/page";
 import { NewUserForm } from "@/app/(app)/app/(guarded)/settings/users/new/NewUserForm";
 import { RoleEditor } from "@/app/(app)/app/(guarded)/settings/users/[id]/RoleEditor";
@@ -44,6 +48,7 @@ const USER = {
   name: "สมชาย ใจดี",
   email: "somchai@example.test",
   username: "somchai",
+  lineLinked: false,
   roles: [] as { role: "approver"; approverTier: number | null }[],
 };
 
@@ -53,6 +58,7 @@ beforeEach(() => {
   mocks.resetPasswordAction.mockResolvedValue({ ok: true });
   mocks.createUserAction.mockResolvedValue({ ok: true, userId: "new-id" });
   mocks.setUsernameAction.mockResolvedValue({ ok: true });
+  mocks.unlinkLineAction.mockResolvedValue({ ok: true });
 });
 afterEach(cleanup);
 
@@ -68,8 +74,8 @@ describe("users list page", () => {
   it("a system_admin sees rows with role badges", async () => {
     mocks.requireActor.mockResolvedValue({ id: "a", roles: ["system_admin"] });
     mocks.listUsers.mockResolvedValue([
-      { ...USER, roles: [{ role: "approver", approverTier: 2 }], createdAt: new Date() },
-      { id: "2", name: "สมหญิง", email: "somying@example.test", username: "somying", roles: [], createdAt: new Date() },
+      { ...USER, lineLinked: true, lineUserId: "U-hidden-line-id", roles: [{ role: "approver", approverTier: 2 }], createdAt: new Date() },
+      { id: "2", name: "สมหญิง", email: "somying@example.test", username: "somying", lineLinked: false, roles: [], createdAt: new Date() },
     ]);
     render(await UsersPage());
 
@@ -78,8 +84,33 @@ describe("users list page", () => {
     expect(row.getAttribute("href")).toBe(`/app/settings/users/${USER.id}`);
     expect(row.textContent).toContain("somchai");
     expect(row.textContent).toContain("ผู้อนุมัติ ระดับ 2");
+    expect(row.textContent).toContain("ผูก LINE แล้ว");
+    expect(row.textContent).not.toContain("U-hidden-line-id");
     expect(row.textContent).not.toContain("ยืนยันตัวตนสองชั้น");
-    expect(screen.getByRole("link", { name: /สมหญิง/ }).textContent).toContain("ยังไม่มีบทบาท");
+    const other = screen.getByRole("link", { name: /สมหญิง/ });
+    expect(other.textContent).toContain("ยังไม่มีบทบาท");
+    expect(other.textContent).toContain("ยังไม่ได้ผูก LINE");
+  });
+
+  it("filters users by search query, LINE status, and role", async () => {
+    const user = userEvent.setup();
+    mocks.requireActor.mockResolvedValue({ id: "a", roles: ["system_admin"] });
+    mocks.listUsers.mockResolvedValue([
+      { ...USER, lineLinked: true, roles: [{ role: "maker", approverTier: null }], createdAt: new Date() },
+      { id: "2", name: "สมหญิง", email: "somying@example.test", username: "somying", lineLinked: false, roles: [], createdAt: new Date() },
+    ]);
+    render(await UsersPage());
+
+    await user.selectOptions(screen.getByLabelText("กรองตามสถานะ LINE"), "linked");
+    expect(screen.getByRole("link", { name: /สมชาย ใจดี/ })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /สมหญิง/ })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "ทั้งหมด" }));
+    expect(screen.getByRole("link", { name: /สมหญิง/ })).toBeTruthy();
+
+    await user.type(screen.getByLabelText("ค้นหาชื่อผู้ใช้ หรืออีเมล"), "somying");
+    expect(screen.getByRole("link", { name: /สมหญิง/ })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /สมชาย ใจดี/ })).toBeNull();
   });
 
   it("the new-user page is also closed to a non system_admin", async () => {
@@ -215,5 +246,38 @@ describe("RoleEditor", () => {
     });
     await waitFor(() => expect(within(card).getByRole("status").textContent).toContain("ตั้งรหัสผ่านใหม่ให้"));
     expect((within(card).getByLabelText("รหัสผ่านใหม่") as HTMLInputElement).value).toBe("");
+  });
+
+  it("unlinks LINE only after a reason, and never prints the LINE user id", async () => {
+    const user = userEvent.setup();
+    const secret = "U-secret-line-id";
+    render(<RoleEditor user={{ ...USER, lineLinked: true, lineUserId: secret } as typeof USER} />);
+    const card = screen.getByRole("heading", { name: "LINE" }).closest("section") as HTMLElement;
+    expect(card.textContent).not.toContain(secret);
+
+    await user.click(within(card).getByRole("button", { name: "ปลด LINE" }));
+    expect(mocks.unlinkLineAction).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("alertdialog");
+    await user.type(within(dialog).getByLabelText("เหตุผล"), "พ้นสภาพ");
+    await user.click(within(dialog).getByRole("button", { name: "ยืนยันการปลด" }));
+
+    await waitFor(() => expect(mocks.unlinkLineAction).toHaveBeenCalledTimes(1));
+    expect(mocks.unlinkLineAction).toHaveBeenCalledWith({ userId: USER.id, reason: "พ้นสภาพ" });
+  });
+
+  it("shows that LINE is not linked and offers no unlink button", () => {
+    render(<RoleEditor user={USER} />);
+    const card = screen.getByRole("heading", { name: "LINE" }).closest("section") as HTMLElement;
+    expect(card.textContent).toContain("ยังไม่ได้ผูก LINE");
+    expect(within(card).queryByRole("button", { name: "ปลด LINE" })).toBeNull();
+  });
+});
+
+describe("edit user page", () => {
+  it("names LINE in the page description", async () => {
+    mocks.requireActor.mockResolvedValue({ id: "a", roles: ["system_admin"] });
+    mocks.listUsers.mockResolvedValue([{ ...USER, lineLinked: false, createdAt: new Date() }]);
+    render(await EditUserPage({ params: Promise.resolve({ id: USER.id }) }));
+    expect(document.body.textContent).toContain("การผูก LINE");
   });
 });

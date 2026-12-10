@@ -1,4 +1,7 @@
+import { LINE_UNLINKED_ERROR_CODES } from "@/modules/identity/internal/line-provider";
+
 export type LoginMessageKind = "invalid_credentials" | "locked" | "network";
+export type LineLoginError = "unlinked" | "unavailable";
 
 const MESSAGES: Record<LoginMessageKind, string> = {
   // ข้อความเดียวสำหรับทุกกรณีเกี่ยวกับตัวตน ไม่บอกว่าชื่อนี้มีในระบบหรือไม่
@@ -23,4 +26,11 @@ export function errorKind(
   if (status === 429) return "locked";
   if (status === undefined || status === 0 || status >= 500) return "network";
   return fallback;
+}
+
+/** รหัส error จาก callback ของ LINE ตาม Better Auth 1.7.28 */
+export function lineErrorFrom(error: string | undefined): LineLoginError | null {
+  if (!error) return null;
+  if ((LINE_UNLINKED_ERROR_CODES as readonly string[]).includes(error)) return "unlinked";
+  return "unavailable";
 }

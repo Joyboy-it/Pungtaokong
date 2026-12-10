@@ -90,6 +90,7 @@ describe("home page", () => {
     expect(within(section).getByText("บริษัท ก จำกัด")).toBeTruthy();
     expect(within(section).getByText("ห้างร้าน ข")).toBeTruthy();
     const link = within(section).getByRole("link", { name: "บริษัท ก จำกัด" });
+    expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toContain("noopener");
     expect(section.querySelector("img")?.getAttribute("alt")).toBe("");
   });

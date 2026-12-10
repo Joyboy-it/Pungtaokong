@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { withTransaction } from "@/lib/db";
 import type { Tx } from "@/lib/db";
-import { IdentityError, assignRoles, createUser, resetPassword, setUsername } from "@/modules/identity";
+import { IdentityError, assignRoles, createUser, resetPassword, setUsername, unlinkLine } from "@/modules/identity";
 import type { Actor, Role } from "@/modules/identity";
 import { requireActor } from "@/modules/identity/server";
 import { identityErrorMessage } from "./labels";
@@ -27,6 +27,7 @@ const createSchema = z.object({
 const usernameSchema = z.object({ userId: z.uuid(), username: z.string().trim().min(1).max(40), reason: z.string().max(1000) });
 const assignSchema = z.object({ userId: z.uuid(), roles: z.array(roleSchema).max(6), reason: z.string().max(1000) });
 const resetSchema = z.object({ userId: z.uuid(), newPassword: z.string().max(200), reason: z.string().max(1000) });
+const unlinkSchema = z.object({ userId: z.uuid(), reason: z.string().max(1000) });
 
 /**
  * ทุก action เรียก requireActor เองและไม่แตะฐานข้อมูลถ้าไม่ผ่าน
@@ -81,4 +82,10 @@ export async function resetPasswordAction(input: {
   const parsed = resetSchema.safeParse(input);
   if (!parsed.success) return INVALID_INPUT;
   return run((tx, actor) => resetPassword(tx, actor, parsed.data.userId, parsed.data.newPassword, parsed.data.reason));
+}
+
+export async function unlinkLineAction(input: { userId: string; reason: string }): Promise<UserActionResult> {
+  const parsed = unlinkSchema.safeParse(input);
+  if (!parsed.success) return INVALID_INPUT;
+  return run((tx, actor) => unlinkLine(tx, actor, parsed.data.userId, parsed.data.reason));
 }

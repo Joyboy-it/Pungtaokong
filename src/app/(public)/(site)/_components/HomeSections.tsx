@@ -240,9 +240,9 @@ function HomeSponsorCard({ item }: { item: PublicSponsor }) {
   );
   const caption = <span className={sections.sponsorCaption}>{item.name}</span>;
   return (
-    <div className={sections.sponsorFrame}>
+    <div className={sections.sponsorFrame} data-frame="">
       {item.linkUrl ? (
-        <a href={item.linkUrl} rel="noopener noreferrer nofollow" className={sections.sponsorHit}>
+        <a href={item.linkUrl} target="_blank" rel="noopener noreferrer nofollow" className={sections.sponsorHit}>
           {picture}
           {caption}
         </a>
@@ -261,34 +261,40 @@ export function Sponsors({ sponsors }: { sponsors: PublicPage<PublicSponsor> }) 
   return (
     <section className={sections.band} aria-labelledby="sponsors">
       <div className={sections.wrap}>
-        <h2 id="sponsors" className={sections.sectionTitle}>ผู้สนับสนุนหลัก</h2>
-        <ul className={`${sections.grid} ${sections.homeSponsors}`}>
-          {sponsors.items.map((item, index) => (
-            <li
-              key={`${item.id}-${index}`}
-              className={[index >= SPONSOR_VISIBLE.phone ? sections.hidePhone : "", index >= SPONSOR_VISIBLE.mid ? sections.hideMid : ""]
-                .filter(Boolean)
-                .join(" ")}
-            >
-              <HomeSponsorCard item={item} />
-            </li>
-          ))}
-        </ul>
-        {sponsors.total > SPONSOR_VISIBLE.phone ? (
-          <div className={sections.seePhone}>
-            <SeeAll href="/sponsors" label="ดูทั้งหมด" />
-          </div>
-        ) : null}
-        {sponsors.total > SPONSOR_VISIBLE.mid ? (
-          <div className={sections.seeMid}>
-            <SeeAll href="/sponsors" label="ดูทั้งหมด" />
-          </div>
-        ) : null}
-        {sponsors.total > SPONSOR_VISIBLE.desk ? (
-          <div className={sections.seeDesk}>
-            <SeeAll href="/sponsors" label="ดูทั้งหมด" />
-          </div>
-        ) : null}
+        <h2 id="sponsors" className={`${motion.reveal} ${sections.sectionTitle}`}>ผู้สนับสนุนหลัก</h2>
+        <div className={motion.reveal}>
+          <ul className={`${sections.grid} ${sections.homeSponsors}`}>
+            {sponsors.items.map((item, index) => (
+              <li
+                key={`${item.id}-${index}`}
+                className={[
+                  motion.lift,
+                  index >= SPONSOR_VISIBLE.phone ? sections.hidePhone : "",
+                  index >= SPONSOR_VISIBLE.mid ? sections.hideMid : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                <HomeSponsorCard item={item} />
+              </li>
+            ))}
+          </ul>
+          {sponsors.total > SPONSOR_VISIBLE.phone ? (
+            <div className={sections.seePhone}>
+              <SeeAll href="/sponsors" label="ดูทั้งหมด" />
+            </div>
+          ) : null}
+          {sponsors.total > SPONSOR_VISIBLE.mid ? (
+            <div className={sections.seeMid}>
+              <SeeAll href="/sponsors" label="ดูทั้งหมด" />
+            </div>
+          ) : null}
+          {sponsors.total > SPONSOR_VISIBLE.desk ? (
+            <div className={sections.seeDesk}>
+              <SeeAll href="/sponsors" label="ดูทั้งหมด" />
+            </div>
+          ) : null}
+        </div>
       </div>
     </section>
   );

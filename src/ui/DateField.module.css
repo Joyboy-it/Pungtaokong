@@ -6,6 +6,11 @@
   margin-bottom: var(--space-xs);
 }
 
+.inline,
+.inline > :first-child {
+  margin-bottom: 0;
+}
+
 .echo {
   margin: 0 0 var(--space-sm);
   font-weight: 600;

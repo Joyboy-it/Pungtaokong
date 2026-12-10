@@ -20,6 +20,10 @@ const ERROR_CODES = {
   LAST_ADMIN: true,
   INVALID_TEXT_SIZE: true,
   INVALID_LANGUAGE: true,
+  WRONG_PASSWORD: true,
+  LINE_ALREADY_LINKED: true,
+  LINE_NOT_LINKED: true,
+  LINE_LINK_EXPIRED: true,
 } satisfies Record<IdentityErrorCode, true>;
 
 const ROLE_KEYS = {

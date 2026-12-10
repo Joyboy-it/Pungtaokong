@@ -554,6 +554,7 @@ export function ExpenseWizard({ categories, draft, backHref = "/app/expenses" }:
             label="วันที่ของรายจ่าย"
             shortcuts={false}
             echo={false}
+            inline
             value={form.expenseDate}
             onChange={(value) => update({ expenseDate: value })}
             error={errors.expenseDate}

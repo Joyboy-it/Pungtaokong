@@ -20,6 +20,7 @@ export type UserSummary = {
   email: string;
   username: string | null;
   roles: { role: Role; approverTier: number | null }[];
+  lineLinked: boolean;
   createdAt: Date;
 };
 
@@ -133,7 +134,7 @@ export async function listUsers(tx: Tx, by: Actor): Promise<UserSummary[]> {
   }
   const users = await tx.user.findMany({
     orderBy: [{ name: "asc" }, { email: "asc" }],
-    include: { roles: { orderBy: { role: "asc" } } },
+    include: { roles: { orderBy: { role: "asc" } }, authAccounts: { where: { providerId: "line" }, select: { id: true } } },
   });
   return users.map((user) => ({
     id: user.id,
@@ -141,6 +142,7 @@ export async function listUsers(tx: Tx, by: Actor): Promise<UserSummary[]> {
     email: user.email,
     username: user.username,
     roles: user.roles.map((r) => ({ role: r.role as Role, approverTier: r.approverTier })),
+    lineLinked: user.authAccounts.length > 0,
     createdAt: user.createdAt,
   }));
 }

@@ -60,6 +60,41 @@
   outline-offset: -3px;
 }
 
+/* แบบแคปซูลโปร่งแสงสำหรับหน้าเข้าสู่ระบบ */
+.group[data-mode="public"] .label {
+  color: #1e3a5f;
+  font-size: var(--fs-small);
+}
+
+.group[data-mode="public"] .options {
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid rgb(11 61 112 / 0.14);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.86);
+  box-shadow: inset 0 1px 2px rgb(11 61 112 / 0.06);
+}
+
+.group[data-mode="public"] .option {
+  border-radius: 999px;
+  color: #1e3a5f;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.group[data-mode="public"] .option + .option {
+  border-left: 0;
+}
+
+.group[data-mode="public"] .option:hover {
+  background: rgb(11 61 112 / 0.08);
+}
+
+.group[data-mode="public"] .option[aria-pressed="true"] {
+  background: linear-gradient(180deg, #1a73b8 0%, #0d528f 100%);
+  color: #fff;
+  box-shadow: 0 2px 8px rgb(13 82 143 / 0.28);
+}
+
 @media (forced-colors: active) {
   .option[aria-pressed="true"] {
     text-decoration: underline;

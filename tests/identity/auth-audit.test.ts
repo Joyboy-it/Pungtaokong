@@ -25,6 +25,7 @@ function info(over: Partial<AuthRequestInfo> & { path: string }): AuthRequestInf
 const CASES: { name: string; input: AuthRequestInfo; action: string; after?: unknown }[] = [
   { name: "password sign-in", input: info({ path: "/sign-in/email", newSession: true }), action: "sign_in", after: { method: "password" } },
   { name: "username sign-in", input: info({ path: "/sign-in/username", newSession: true }), action: "sign_in", after: { method: "username" } },
+  { name: "LINE sign-in", input: info({ path: "/callback/line", newSession: true }), action: "sign_in", after: { method: "line" } },
   { name: "password change", input: info({ path: "/change-password" }), action: "change_password" },
 ];
 
@@ -45,6 +46,10 @@ describe("describeAuthEvent", () => {
 
   it("ignores a password sign-in that did not create a session", () => {
     expect(describeAuthEvent(info({ path: "/sign-in/email", newSession: false }))).toBeNull();
+  });
+
+  it("ignores a LINE callback that did not create a session", () => {
+    expect(describeAuthEvent(info({ path: "/callback/line", newSession: false }))).toBeNull();
   });
 
   it("ignores failed requests on every known path", () => {

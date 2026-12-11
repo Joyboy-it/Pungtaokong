@@ -24,7 +24,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
         ...nosniff,
         "Content-Type": file.mime,
         "Content-Security-Policy": "default-src 'none'; sandbox",
-        "Cache-Control": "public, max-age=300",
+        "Cache-Control": "public, max-age=31536000, immutable",
       },
     });
   } catch (error) {

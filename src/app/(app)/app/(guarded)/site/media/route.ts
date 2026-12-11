@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof SiteContentError) {
       if (error.code === "FORBIDDEN") return fail(403, "คุณไม่มีสิทธิ์อัปโหลดภาพของเว็บ");
-      if (error.code === "TOO_LARGE") return fail(413, MESSAGES.TOO_LARGE);
+      if (error.code === "INVALID_INPUT") return fail(400, error.message);
       const message = MESSAGES[error.code];
       if (message) return fail(error.code === "STORAGE_NOT_CONFIGURED" ? 500 : 400, message);
     }

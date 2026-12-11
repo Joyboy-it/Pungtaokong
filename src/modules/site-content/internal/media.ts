@@ -7,6 +7,7 @@ import { record } from "@/modules/audit";
 import { can } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
 import { SiteContentError } from "./errors";
+import { preparePublicImage } from "./prepare-image";
 import { readStoredSetting } from "./parse";
 import { sniffImage } from "./sniff";
 import type { MediaMime } from "./sniff";
@@ -41,28 +42,29 @@ export async function uploadMedia(
   const { bytes } = file;
   if (bytes.byteLength === 0) throw new SiteContentError("EMPTY", "The file is empty");
   if (bytes.byteLength > MAX_MEDIA_BYTES) throw new SiteContentError("TOO_LARGE", "The image is larger than 5 MB");
-  const mime = sniffImage(bytes);
-  if (!mime) throw new SiteContentError("INVALID_TYPE", "Only JPEG, PNG and WebP images are accepted");
+  const sniffed = sniffImage(bytes);
+  if (!sniffed) throw new SiteContentError("INVALID_TYPE", "Only JPEG, PNG and WebP images are accepted");
+  const prepared = await preparePublicImage(bytes);
   const root = storageRoot();
 
   const id = randomUUID();
   const storageKey = `${id.slice(0, 2)}/${id}`;
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const sha256 = createHash("sha256").update(prepared.bytes).digest("hex");
   const fileName = cleanName(file.name);
 
   // เขียนไฟล์ก่อนแถว ถ้าธุรกรรมย้อนกลับจะเหลือไฟล์กำพร้า (ยอมรับ ไม่มีแถวอ้างถึงจึงไม่เปิดสาธารณะ)
   const target = resolveInside(root, storageKey);
   await mkdir(path.dirname(target), { recursive: true });
-  await writeFile(target, bytes, { flag: "wx" });
+  await writeFile(target, prepared.bytes, { flag: "wx" });
   await tx.siteMedia.create({
-    data: { id, fileName, mime, size: bytes.byteLength, sha256, storageKey, uploadedBy: actor.id },
+    data: { id, fileName, mime: prepared.mime, size: prepared.bytes.byteLength, sha256, storageKey, uploadedBy: actor.id },
   });
   await record(tx, {
     actorId: actor.id,
     entityType: "site_media",
     entityId: id,
     action: "upload",
-    after: { fileName, mime, size: bytes.byteLength, sha256 },
+    after: { fileName, mime: prepared.mime, size: prepared.bytes.byteLength, sha256 },
   });
   return { id };
 }

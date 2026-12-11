@@ -3,16 +3,18 @@
 import {
   CheckCircle2,
   CircleDashed,
+  Copy,
   Eye,
   EyeOff,
-  Info,
   KeyRound,
   Link2Off,
   MessageCircle,
+  QrCode,
   Save,
   ShieldCheck,
   UserRound,
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
@@ -24,7 +26,7 @@ import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { focusFirstInvalidSoon } from "@/ui/focus";
 import { TextField } from "@/ui/TextField";
 import { normalizeUsername } from "@/modules/identity/internal/username";
-import { assignRolesAction, resetPasswordAction, setUsernameAction, unlinkLineAction } from "../actions";
+import { assignRolesAction, issueLineLinkInviteAction, resetPasswordAction, setUsernameAction, unlinkLineAction } from "../actions";
 import { ROLES, identityErrorMessage, roleDescription, roleLabel } from "../labels";
 import styles from "../users.module.css";
 
@@ -381,9 +383,46 @@ function ResetPasswordCard({ user }: { user: EditableUser }) {
 function UnlinkLineCard({ user }: { user: EditableUser }) {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const busy = useRef(false);
+
+  async function invite(reason?: string) {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    setNotice(null);
+    try {
+      const result = await issueLineLinkInviteAction({ userId: user.id, reason: reason ?? "" });
+      setInviting(false);
+      if (result.ok) {
+        setInviteUrl(result.url);
+        setCopied(false);
+      } else {
+        setNotice({ tone: "error", text: result.message });
+      }
+    } catch {
+      setInviting(false);
+      setNotice({ tone: "error", text: "เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง" });
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+
+  async function copyInvite() {
+    if (!inviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+      setNotice({ tone: "error", text: "คัดลอกไม่สำเร็จ ให้เลือกลิงก์แล้วคัดลอกเอง" });
+    }
+  }
 
   async function unlink(reason?: string) {
     if (busy.current) return;
@@ -459,11 +498,48 @@ function UnlinkLineCard({ user }: { user: EditableUser }) {
           </>
         ) : (
           <>
-            <div className={styles.lineUnlinkedBox}>
-              <Info size={20} strokeWidth={2} className={styles.lineInfoIcon} aria-hidden="true" />
-              <p>ยังไม่ได้ผูก LINE ให้เจ้าของบัญชีเข้าสู่ระบบแล้วผูกเองที่หน้าความปลอดภัย</p>
-            </div>
+            <ol className={styles.inviteSteps}>
+              <li>สร้างลิงก์ผูก LINE</li>
+              <li>ให้เจ้าหน้าที่สแกนคิวอาร์ด้วยโทรศัพท์ตัวเอง</li>
+              <li>ให้เขากดยืนยันใน LINE</li>
+            </ol>
+            {inviteUrl ? (
+              <div className={styles.qrPanel}>
+                <QRCodeSVG
+                  value={inviteUrl}
+                  size={220}
+                  bgColor="#ffffff"
+                  fgColor="#0f172a"
+                  title={`คิวอาร์ผูก LINE ของ ${user.name}`}
+                  data-qr-value={inviteUrl}
+                />
+                <p className={styles.qrCaption}>ให้เจ้าหน้าที่สแกนด้วยโทรศัพท์ตัวเอง ใช้ได้ 10 นาที ครั้งเดียว</p>
+                <p className={styles.inviteUrl}>{inviteUrl}</p>
+                <div className={styles.cardActionsEnd}>
+                  <Button variant="secondary" icon={Copy} onClick={() => void copyInvite()}>
+                    {copied ? "คัดลอกลิงก์แล้ว" : "คัดลอกลิงก์"}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className={styles.cardActionsEnd}>
+                <Button icon={QrCode} onClick={() => setInviting(true)}>
+                  สร้างลิงก์ผูก LINE
+                </Button>
+              </div>
+            )}
             {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
+            <ConfirmDialog
+              open={inviting}
+              title={`สร้างลิงก์ผูก LINE ของ ${user.name}`}
+              confirmLabel="ยืนยันการสร้างลิงก์"
+              requireReason
+              pending={pending}
+              onCancel={() => setInviting(false)}
+              onConfirm={invite}
+            >
+              <p>เจ้าหน้าที่จะสแกนคิวอาร์บนโทรศัพท์ตัวเอง ลิงก์ใช้ได้ 10 นาทีครั้งเดียว และไม่เปิดหลังบ้านให้เขา</p>
+            </ConfirmDialog>
           </>
         )}
       </div>

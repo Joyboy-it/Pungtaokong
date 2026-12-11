@@ -808,27 +808,41 @@
   line-height: 1.6;
 }
 
-.lineUnlinkedBox {
+.inviteSteps {
+  margin: 0;
+  padding-left: 1.4rem;
+  color: var(--color-foreground);
+  line-height: 1.7;
+}
+
+.qrPanel {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--color-divider);
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border: 1.5px solid var(--color-divider);
   border-radius: var(--radius-control);
-  background: var(--color-muted);
-  color: var(--color-muted-foreground);
-  font-size: var(--fs-small);
+  background: #fff;
+}
+
+.qrCaption,
+.inviteUrl {
+  margin: 0;
+  text-align: center;
   line-height: 1.6;
 }
 
-.lineUnlinkedBox p {
-  margin: 0;
+.qrCaption {
+  color: var(--color-muted-foreground);
+  font-size: var(--fs-small);
 }
 
-.lineInfoIcon {
-  flex: none;
-  margin-top: 3px;
-  color: var(--color-primary);
+.inviteUrl {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--color-foreground);
+  font-weight: 600;
 }
 
 .roleCards {

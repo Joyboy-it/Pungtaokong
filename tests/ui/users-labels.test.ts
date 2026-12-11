@@ -24,6 +24,7 @@ const ERROR_CODES = {
   LINE_ALREADY_LINKED: true,
   LINE_NOT_LINKED: true,
   LINE_LINK_EXPIRED: true,
+  LINE_TAKEN: true,
 } satisfies Record<IdentityErrorCode, true>;
 
 const ROLE_KEYS = {

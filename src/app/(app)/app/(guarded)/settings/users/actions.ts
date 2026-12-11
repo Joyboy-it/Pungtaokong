@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { withTransaction } from "@/lib/db";
 import type { Tx } from "@/lib/db";
-import { IdentityError, assignRoles, createUser, resetPassword, setUsername, unlinkLine } from "@/modules/identity";
+import { IdentityError, assignRoles, createUser, issueLineLinkInvite, resetPassword, setUsername, unlinkLine } from "@/modules/identity";
 import type { Actor, Role } from "@/modules/identity";
 import { requireActor } from "@/modules/identity/server";
 import { identityErrorMessage } from "./labels";
@@ -82,6 +82,27 @@ export async function resetPasswordAction(input: {
   const parsed = resetSchema.safeParse(input);
   if (!parsed.success) return INVALID_INPUT;
   return run((tx, actor) => resetPassword(tx, actor, parsed.data.userId, parsed.data.newPassword, parsed.data.reason));
+}
+
+export async function issueLineLinkInviteAction(input: {
+  userId: string;
+  reason: string;
+}): Promise<{ ok: true; url: string } | { ok: false; message: string }> {
+  const parsed = unlinkSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "ข้อมูลที่ส่งมาไม่ถูกต้อง กรุณาตรวจสอบแล้วลองอีกครั้ง" };
+  try {
+    const actor = await requireActor(await headers());
+    const url = await withTransaction(async (tx) => {
+      const issued = await issueLineLinkInvite(tx, actor, parsed.data.userId, parsed.data.reason);
+      const base = (process.env.BETTER_AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "");
+      return `${base}/line-link/${issued.token}`;
+    });
+    return { ok: true, url };
+  } catch (error) {
+    if (error instanceof IdentityError) return { ok: false, message: identityErrorMessage(error.code) };
+    console.error("line invite failed:", error instanceof Error ? error.name : "unknown error");
+    return { ok: false, message: "ทำรายการไม่สำเร็จ ระบบไม่ได้เปลี่ยนแปลงข้อมูล กรุณาลองอีกครั้ง" };
+  }
 }
 
 export async function unlinkLineAction(input: { userId: string; reason: string }): Promise<UserActionResult> {

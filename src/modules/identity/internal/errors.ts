@@ -18,7 +18,8 @@ export type IdentityErrorCode =
   | "WRONG_PASSWORD"
   | "LINE_ALREADY_LINKED"
   | "LINE_NOT_LINKED"
-  | "LINE_LINK_EXPIRED";
+  | "LINE_LINK_EXPIRED"
+  | "LINE_TAKEN";
 
 export class IdentityError extends Error {
   constructor(

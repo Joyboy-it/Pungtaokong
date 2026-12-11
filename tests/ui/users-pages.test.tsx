@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   createUserAction: vi.fn(),
   setUsernameAction: vi.fn(),
   unlinkLineAction: vi.fn(),
+  issueLineLinkInviteAction: vi.fn(),
   push: vi.fn(),
   refresh: vi.fn(),
 }));
@@ -35,6 +36,7 @@ vi.mock("@/app/(app)/app/(guarded)/settings/users/actions", () => ({
   createUserAction: mocks.createUserAction,
   setUsernameAction: mocks.setUsernameAction,
   unlinkLineAction: mocks.unlinkLineAction,
+  issueLineLinkInviteAction: mocks.issueLineLinkInviteAction,
 }));
 
 import UsersPage from "@/app/(app)/app/(guarded)/settings/users/page";
@@ -59,6 +61,10 @@ beforeEach(() => {
   mocks.createUserAction.mockResolvedValue({ ok: true, userId: "new-id" });
   mocks.setUsernameAction.mockResolvedValue({ ok: true });
   mocks.unlinkLineAction.mockResolvedValue({ ok: true });
+  mocks.issueLineLinkInviteAction.mockResolvedValue({
+    ok: true,
+    url: "https://pungtaokong.com/line-link/invite-token",
+  });
 });
 afterEach(cleanup);
 
@@ -270,6 +276,26 @@ describe("RoleEditor", () => {
     const card = screen.getByRole("heading", { name: "LINE" }).closest("section") as HTMLElement;
     expect(card.textContent).toContain("ยังไม่ได้ผูก LINE");
     expect(within(card).queryByRole("button", { name: "ปลด LINE" })).toBeNull();
+  });
+
+  it("creates a LINE invite only after a reason, then shows the same address on the QR code", async () => {
+    const user = userEvent.setup();
+    render(<RoleEditor user={USER} />);
+    const card = screen.getByRole("heading", { name: "LINE" }).closest("section") as HTMLElement;
+    await user.click(within(card).getByRole("button", { name: "สร้างลิงก์ผูก LINE" }));
+    const dialog = screen.getByRole("alertdialog");
+    expect(mocks.issueLineLinkInviteAction).not.toHaveBeenCalled();
+    const confirm = within(dialog).getByRole("button", { name: "ยืนยันการสร้างลิงก์" }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    await user.type(within(dialog).getByLabelText("เหตุผล"), "สแกนที่ทำงาน");
+    await user.click(confirm);
+
+    const url = "https://pungtaokong.com/line-link/invite-token";
+    await waitFor(() => expect(mocks.issueLineLinkInviteAction).toHaveBeenCalledTimes(1));
+    expect(mocks.issueLineLinkInviteAction).toHaveBeenCalledWith({ userId: USER.id, reason: "สแกนที่ทำงาน" });
+    expect(within(card).getByText(url)).toBeTruthy();
+    expect(within(card).getByRole("img", { name: "คิวอาร์ผูก LINE ของ สมชาย ใจดี" }).getAttribute("data-qr-value")).toBe(url);
+    expect(card.textContent).not.toContain("U-secret-line-id");
   });
 });
 

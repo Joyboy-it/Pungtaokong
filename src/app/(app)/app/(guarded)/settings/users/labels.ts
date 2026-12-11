@@ -55,6 +55,7 @@ const ERROR_MESSAGES: Record<IdentityErrorCode, string> = {
   LINE_ALREADY_LINKED: "บัญชีนี้ผูกไลน์ไว้แล้ว",
   LINE_NOT_LINKED: "บัญชีนี้ยังไม่ได้ผูกไลน์",
   LINE_LINK_EXPIRED: "การยืนยันหมดอายุ กรุณาลองผูกใหม่อีกครั้ง",
+  LINE_TAKEN: "บัญชีไลน์นี้ถูกใช้กับเจ้าหน้าที่คนอื่นแล้ว",
 };
 
 export function identityErrorMessage(code: IdentityErrorCode): string {

@@ -3,7 +3,15 @@ import { afterAll, describe, expect, it } from "vitest";
 import { list as listAudit } from "@/modules/audit";
 import { createUser } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
-import { consumeLineLinkGrant, lineLinked, prepareLineLink, unlinkLine } from "@/modules/identity";
+import {
+  completeLineLinkInvite,
+  consumeLineLinkGrant,
+  issueLineLinkInvite,
+  lineLinked,
+  prepareLineLink,
+  readLineLinkInvite,
+  unlinkLine,
+} from "@/modules/identity";
 import { disconnect, withRollback } from "../helpers/db";
 
 afterAll(async () => {
@@ -129,6 +137,92 @@ describe("unlinkLine", () => {
       expect(dumped).not.toContain("idToken");
       expect(dumped).not.toContain("password");
       expect(dumped).not.toContain("access-secret");
+    });
+  });
+});
+
+describe("line link invite", () => {
+  it("issues a ten-minute single-use invite and replaces the previous one", async () => {
+    await withRollback(async (tx) => {
+      const { userId } = await staff(tx);
+      const before = Date.now();
+      const first = await issueLineLinkInvite(tx, ADMIN, userId, "ให้สแกนที่ทำงาน");
+      const second = await issueLineLinkInvite(tx, ADMIN, userId, "ลิงก์ใหม่");
+      await expectCode(readLineLinkInvite(tx, first.token), "LINE_LINK_EXPIRED");
+      const invite = await readLineLinkInvite(tx, second.token);
+      expect(invite).toMatchObject({ userId, actorId: ADMIN.id, reason: "ลิงก์ใหม่" });
+      expect(invite.verifier.length).toBeGreaterThanOrEqual(43);
+      const ttl = second.expiresAt.getTime() - before;
+      expect(ttl).toBeGreaterThan(9 * 60 * 1000);
+      expect(ttl).toBeLessThanOrEqual(10 * 60 * 1000 + 1000);
+      expect(await lineLinked(tx, userId)).toBe(false);
+      expect(await tx.session.count({ where: { userId } })).toBe(0);
+    });
+  });
+
+  it("rejects a non-admin, a blank reason, a missing user, and a user who is already linked", async () => {
+    await withRollback(async (tx) => {
+      const { userId } = await staff(tx);
+      await expectCode(issueLineLinkInvite(tx, MAKER, userId, "ช่วยผูก"), "FORBIDDEN");
+      await expectCode(issueLineLinkInvite(tx, ADMIN, userId, "  "), "REASON_REQUIRED");
+      await expectCode(issueLineLinkInvite(tx, ADMIN, randomUUID(), "ช่วยผูก"), "USER_NOT_FOUND");
+      await tx.authAccount.create({ data: { userId, accountId: LINE_USER_ID, providerId: "line" } });
+      await expectCode(issueLineLinkInvite(tx, ADMIN, userId, "ช่วยผูก"), "LINE_ALREADY_LINKED");
+      expect(await tx.verification.count({ where: { identifier: { startsWith: "line-invite:" } } })).toBe(0);
+    });
+  });
+
+  it("links the LINE user once, audits the admin, and refuses a second use", async () => {
+    await withRollback(async (tx) => {
+      const { userId } = await staff(tx);
+      const issued = await issueLineLinkInvite(tx, ADMIN, userId, "สแกนที่ทำงาน");
+      await completeLineLinkInvite(tx, issued.token, LINE_USER_ID);
+      const row = await tx.authAccount.findFirstOrThrow({ where: { userId, providerId: "line" } });
+      expect(row.accountId).toBe(LINE_USER_ID);
+      expect(row.accessToken).toBeNull();
+      expect(row.refreshToken).toBeNull();
+      expect(row.idToken).toBeNull();
+      expect(await tx.session.count({ where: { userId } })).toBe(0);
+      const rows = await listAudit(tx, { entityType: "user", entityId: userId });
+      const linked = rows.find((entry) => entry.action === "link_line");
+      expect(linked).toMatchObject({
+        actorId: ADMIN.id,
+        reason: "สแกนที่ทำงาน",
+        after: { lineUserId: LINE_USER_ID },
+      });
+      expect(JSON.stringify(linked)).not.toContain(issued.token);
+      await expectCode(completeLineLinkInvite(tx, issued.token, LINE_USER_ID), "LINE_LINK_EXPIRED");
+      expect(await tx.authAccount.count({ where: { userId, providerId: "line" } })).toBe(1);
+    });
+  });
+
+  it("keeps the invite when the LINE account belongs to someone else or this user is already linked", async () => {
+    await withRollback(async (tx) => {
+      const first = await staff(tx);
+      const second = await staff(tx);
+      await tx.authAccount.create({ data: { userId: first.userId, accountId: LINE_USER_ID, providerId: "line" } });
+      const taken = await issueLineLinkInvite(tx, ADMIN, second.userId, "คนละคน");
+      await expectCode(completeLineLinkInvite(tx, taken.token, LINE_USER_ID), "LINE_TAKEN");
+      expect((await readLineLinkInvite(tx, taken.token)).userId).toBe(second.userId);
+
+      const third = await staff(tx);
+      const own = await issueLineLinkInvite(tx, ADMIN, third.userId, "ซ้ำ");
+      await tx.authAccount.create({ data: { userId: third.userId, accountId: "U-already", providerId: "line" } });
+      await expectCode(completeLineLinkInvite(tx, own.token, "U-new"), "LINE_ALREADY_LINKED");
+      expect((await readLineLinkInvite(tx, own.token)).userId).toBe(third.userId);
+    });
+  });
+
+  it("rejects an expired invite without writing a LINE row", async () => {
+    await withRollback(async (tx) => {
+      const { userId } = await staff(tx);
+      const issued = await issueLineLinkInvite(tx, ADMIN, userId, "หมดอายุ");
+      await tx.verification.updateMany({
+        where: { identifier: `line-invite:${issued.token}` },
+        data: { expiresAt: new Date(Date.now() - 1000) },
+      });
+      await expectCode(completeLineLinkInvite(tx, issued.token, LINE_USER_ID), "LINE_LINK_EXPIRED");
+      expect(await lineLinked(tx, userId)).toBe(false);
     });
   });
 });

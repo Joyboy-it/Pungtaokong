@@ -1,0 +1,51 @@
+.stage {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  margin: 0;
+  padding: var(--space-lg) var(--space-md);
+  background: var(--color-background);
+}
+
+.card {
+  width: min(100%, 420px);
+  padding: var(--space-lg);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+}
+
+.title {
+  margin: 0 0 var(--space-sm);
+  color: var(--color-foreground);
+  font-size: var(--fs-h2);
+  line-height: 1.35;
+}
+
+.body {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  line-height: 1.7;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  width: 100%;
+  min-height: 56px;
+  margin-top: var(--space-lg);
+  padding: 0 var(--space-md);
+  border-radius: 999px;
+  background: #046b32;
+  color: #fff;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.action:focus-visible {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 2px;
+}

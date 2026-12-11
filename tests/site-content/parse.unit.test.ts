@@ -32,6 +32,25 @@ describe("parseContent", () => {
     fail(() => parseContent("projects", { ...PROJECT, coverMediaId: "../etc/passwd" }), /ภาพปก/);
   });
 
+  it("stores up to 12 gallery images and rejects a longer list", () => {
+    const one = "11111111-1111-4111-8111-111111111111";
+    const two = "22222222-2222-4222-8222-222222222222";
+    const data = parseContent("projects", { ...PROJECT, galleryMediaIds: `${one},${two}` });
+    expect(data.galleryMediaIds).toEqual([one, two]);
+    const tooMany = Array.from({ length: 13 }, () => one).join(",");
+    fail(() => parseContent("news", { title: "ข่าว", newsDate: "2026-11-20", summary: "ส", body: "ข", galleryMediaIds: tooMany }), /ไม่เกิน 12/);
+    fail(() => parseContent("projects", { ...PROJECT, galleryMediaIds: "not-a-uuid" }), /อัลบั้มภาพ/);
+  });
+
+  it("requires the cover to be one of the album images and clears it when the album is empty", () => {
+    const one = "11111111-1111-4111-8111-111111111111";
+    const two = "22222222-2222-4222-8222-222222222222";
+    expect(parseContent("projects", { ...PROJECT, galleryMediaIds: `${one},${two}`, coverMediaId: two }).coverMediaId).toBe(two);
+    expect(parseContent("projects", { ...PROJECT, galleryMediaIds: one }).coverMediaId).toBe(one);
+    expect(parseContent("news", { title: "ข่าว", newsDate: "2026-11-20", summary: "ส", body: "ข" }).coverMediaId).toBeNull();
+    fail(() => parseContent("projects", { ...PROJECT, galleryMediaIds: one, coverMediaId: two }), /ภาพปกต้องเป็นภาพในอัลบั้ม/);
+  });
+
   it("stores a news date as a plain UTC date", () => {
     const data = parseContent("news", { title: "ข่าว", newsDate: "2026-11-20", summary: "ส", body: "ข" });
     expect((data.newsDate as Date).toISOString()).toBe("2026-11-20T00:00:00.000Z");
@@ -263,7 +282,7 @@ describe("Facebook page link", () => {
 describe("normalizeContentValues", () => {
   it("keeps only the fields of the kind, as text, so it can be stored as an edit and parsed again", () => {
     const values = normalizeContentValues("projects", { ...PROJECT, extra: "x", title: "  ชื่อ  " });
-    expect(Object.keys(values).sort()).toEqual(KIND_SPECS.projects.fields.map((f) => f.name).sort());
+    expect(Object.keys(values).sort()).toEqual([...KIND_SPECS.projects.fields.map((f) => f.name), "coverMediaId"].sort());
     expect(values.title).toBe("ชื่อ");
     expect(values).not.toHaveProperty("extra");
     expect(parseContent("projects", values)).toEqual(parseContent("projects", { ...PROJECT, title: "ชื่อ" }));

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InnerPage } from "../../_components/InnerPage";
-import { MediaImage } from "../../_components/Cards";
+import { PhotoAlbum } from "../../_components/PhotoAlbum";
 import { getProject } from "../../site-data";
 import { DONATE_HREF } from "../../site-nav";
 import sections from "../../sections.module.css";
@@ -23,7 +23,7 @@ export default async function ProjectPage({ params }: Props) {
   if (!project) notFound();
   return (
     <InnerPage title={project.title} lead={project.summary} backHref="/projects">
-      {project.coverMediaId ? <MediaImage id={project.coverMediaId} /> : null}
+      <PhotoAlbum ids={(project.galleryMediaIds ?? []).length > 0 ? project.galleryMediaIds : project.coverMediaId ? [project.coverMediaId] : []} />
       <div className={sections.prose}>
         <div className={sections.progressTrack} aria-hidden="true">
           <div className={sections.progressFill} style={{ width: `${project.progress}%` }} />

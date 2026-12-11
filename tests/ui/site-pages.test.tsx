@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const consent = vi.hoisted(() => ({ value: undefined as string | undefined }));
@@ -175,6 +176,63 @@ describe("site pages", () => {
     for (const { slug } of NEWS) {
       render(await NewsDetailPage({ params: Promise.resolve({ slug }) }));
       expect(screen.getByRole("link", { name: "ย้อนกลับ" }).getAttribute("href")).toBe("/news");
+      cleanup();
+    }
+  });
+
+  it("steps through a project album and shows a single news photo without controls", async () => {
+    const user = userEvent.setup();
+    const first = "11111111-1111-4111-8111-111111111111";
+    const second = "22222222-2222-4222-8222-222222222222";
+    vi.mocked(data.getProject).mockResolvedValueOnce({ ...PROJECTS[0]!, galleryMediaIds: [first, second] });
+    render(await ProjectPage({ params: Promise.resolve({ slug: "p1" }) }));
+    expect(screen.getByRole("img", { name: "ภาพที่ 1" }).getAttribute("src")).toBe(`/media/${first}`);
+    expect(screen.getByText("1 จาก 2")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "ภาพ 1" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "ภาพ 2" }).getAttribute("aria-pressed")).toBe("false");
+    expect((screen.getByRole("button", { name: "ก่อนหน้า" }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(screen.getByRole("button", { name: "ภาพ 2" }));
+    expect(screen.getByRole("img", { name: "ภาพที่ 2" }).getAttribute("src")).toBe(`/media/${second}`);
+    expect(screen.getByRole("button", { name: "ภาพ 2" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("2 จาก 2")).toBeTruthy();
+    cleanup();
+
+    vi.mocked(data.getNews).mockResolvedValueOnce({ ...NEWS[0]!, coverMediaId: first, galleryMediaIds: [] });
+    render(await NewsDetailPage({ params: Promise.resolve({ slug: "n1" }) }));
+    expect(document.querySelector("img")?.getAttribute("src")).toBe(`/media/${first}`);
+    expect(screen.queryByRole("button", { name: "ถัดไป" })).toBeNull();
+  });
+
+  it("advances a project album in order and loops back to the first photo", async () => {
+    const first = "11111111-1111-4111-8111-111111111111";
+    const second = "22222222-2222-4222-8222-222222222222";
+    const original = window.matchMedia;
+    const slides: Array<() => void> = [];
+    window.matchMedia = vi.fn(() => ({
+      matches: false,
+      media: "(prefers-reduced-motion: reduce)",
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+    const interval = vi.spyOn(window, "setInterval").mockImplementation((handler, ms) => {
+      expect(ms).toBe(5000);
+      slides.push(handler as () => void);
+      return 1 as unknown as ReturnType<typeof setInterval>;
+    });
+    vi.spyOn(window, "clearInterval").mockImplementation(() => undefined);
+    try {
+      vi.mocked(data.getProject).mockResolvedValueOnce({ ...PROJECTS[0]!, galleryMediaIds: [first, second] });
+      render(await ProjectPage({ params: Promise.resolve({ slug: "p1" }) }));
+      expect(screen.getByRole("img", { name: "ภาพที่ 1" }).getAttribute("src")).toBe(`/media/${first}`);
+      await act(async () => slides.at(-1)?.());
+      expect(screen.getByRole("img", { name: "ภาพที่ 2" }).getAttribute("src")).toBe(`/media/${second}`);
+      await act(async () => slides.at(-1)?.());
+      expect(screen.getByRole("img", { name: "ภาพที่ 1" }).getAttribute("src")).toBe(`/media/${first}`);
+    } finally {
+      interval.mockRestore();
+      vi.mocked(window.clearInterval).mockRestore();
+      window.matchMedia = original;
       cleanup();
     }
   });

@@ -95,8 +95,14 @@ export async function readMediaForStaff(actor: Actor, id: string): Promise<Media
 async function isReferencedByPublished(id: string): Promise<boolean> {
   const published = { status: "published" } as const;
   const refs = await Promise.all([
-    prisma.siteProject.findFirst({ where: { ...published, coverMediaId: id }, select: { id: true } }),
-    prisma.siteNews.findFirst({ where: { ...published, coverMediaId: id }, select: { id: true } }),
+    prisma.siteProject.findFirst({
+      where: { ...published, OR: [{ coverMediaId: id }, { galleryMediaIds: { has: id } }] },
+      select: { id: true },
+    }),
+    prisma.siteNews.findFirst({
+      where: { ...published, OR: [{ coverMediaId: id }, { galleryMediaIds: { has: id } }] },
+      select: { id: true },
+    }),
     prisma.siteSponsor.findFirst({ where: { ...published, logoMediaId: id }, select: { id: true } }),
     // หน้าหนังสือ: อ่านเฉพาะคอลัมน์ของฉบับที่แสดงอยู่ ฉบับแก้ไข งานอัปโหลดที่ยังไม่ผูก และหนังสือเลิกแสดงจึงไม่เปิดสาธารณะ (ADR 0015)
     prisma.siteBook.findFirst({

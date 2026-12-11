@@ -44,6 +44,26 @@ const mediaId = (label: string) =>
       return value;
     });
 
+export const GALLERY_LIMIT = 12;
+
+const galleryIds = (label: string) =>
+  z
+    .string()
+    .trim()
+    .transform((value, ctx) => {
+      if (value === "") return [] as string[];
+      const ids = value.split(",").map((part) => part.trim()).filter((part) => part.length > 0);
+      if (ids.length > GALLERY_LIMIT) {
+        ctx.addIssue({ code: "custom", message: `${label}มีได้ไม่เกิน ${GALLERY_LIMIT} ภาพ` });
+        return z.NEVER;
+      }
+      if (ids.some((id) => !z.string().uuid().safeParse(id).success)) {
+        ctx.addIssue({ code: "custom", message: `${label}ไม่ถูกต้อง กรุณาเลือกภาพใหม่` });
+        return z.NEVER;
+      }
+      return ids;
+    });
+
 const checkbox = z
   .string()
   .trim()
@@ -132,7 +152,22 @@ function normalize(fields: FieldSpec[], values: FormValues): FormValues {
 
 /** ค่าฟอร์มของเนื้อหาเฉพาะช่องของประเภทนั้น ตัดช่องว่างหัวท้าย ใช้เก็บเป็นฉบับแก้ไขแล้วตรวจซ้ำด้วย `parseContent` ตอนเผยแพร่ */
 export function normalizeContentValues(kind: ContentKind, values: FormValues): FormValues {
-  return Object.fromEntries(Object.entries(normalize(KIND_SPECS[kind].fields, values)).map(([name, value]) => [name, value.trim()]));
+  const normalized = Object.fromEntries(Object.entries(normalize(KIND_SPECS[kind].fields, values)).map(([name, value]) => [name, value.trim()]));
+  if (kind === "projects" || kind === "news") normalized.coverMediaId = (values.coverMediaId ?? "").trim();
+  return normalized;
+}
+
+function splitGallery(value: string): string[] {
+  return value.split(",").map((part) => part.trim()).filter((part) => part.length > 0);
+}
+
+/** เปิดฟอร์มรายการเก่า: ภาพปกที่ยังไม่อยู่ในอัลบั้มถูกนำไปไว้ภาพแรก และยังถูกเลือกเป็นภาพปก */
+export function albumFormValues(values: FormValues): FormValues {
+  const cover = (values.coverMediaId ?? "").trim();
+  const ids = splitGallery(values.galleryMediaIds ?? "");
+  if (cover && !ids.includes(cover)) ids.unshift(cover);
+  const nextCover = cover && ids.includes(cover) ? cover : (ids[0] ?? "");
+  return { ...values, galleryMediaIds: ids.join(","), coverMediaId: nextCover };
 }
 
 function schemaFor(kind: ContentKind) {
@@ -147,6 +182,7 @@ function schemaFor(kind: ContentKind) {
           projectState: oneOf("สถานะโครงการ", ["ongoing", "done"]),
           featured: checkbox,
           coverMediaId: mediaId("ภาพปก"),
+          galleryMediaIds: galleryIds("อัลบั้มภาพ"),
           sortOrder: intIn("ลำดับแสดง", -9999, 9999),
         })
         .transform((v) => v as Record<string, unknown>);
@@ -158,6 +194,7 @@ function schemaFor(kind: ContentKind) {
           summary: text("สรุปสั้น", 300),
           body: text("เนื้อข่าว", 8000),
           coverMediaId: mediaId("ภาพปก"),
+          galleryMediaIds: galleryIds("อัลบั้มภาพ"),
           sortOrder: intIn("ลำดับแสดง", -9999, 9999),
         })
         .transform((v) => v as Record<string, unknown>);
@@ -199,9 +236,18 @@ function schemaFor(kind: ContentKind) {
 
 /** ตรวจค่าจากฟอร์มของเนื้อหา แล้วคืนข้อมูลพร้อมบันทึกลงตาราง (ไม่รวมคอลัมน์สถานะ) */
 export function parseContent(kind: ContentKind, values: FormValues): Record<string, unknown> {
-  const result = schemaFor(kind).safeParse(normalize(KIND_SPECS[kind].fields, values));
+  const normalized = normalize(KIND_SPECS[kind].fields, values);
+  if (kind === "projects" || kind === "news") normalized.coverMediaId = (values.coverMediaId ?? "").trim();
+  const result = schemaFor(kind).safeParse(normalized);
   if (!result.success) throw new SiteContentError("INVALID_INPUT", firstIssue(result.error));
   const data = result.data;
+  if (kind === "projects" || kind === "news") {
+    const ids = data.galleryMediaIds as string[];
+    const cover = data.coverMediaId as string | null;
+    if (ids.length === 0) data.coverMediaId = null;
+    else if (!cover) data.coverMediaId = ids[0];
+    else if (!ids.includes(cover)) throw new SiteContentError("INVALID_INPUT", "ภาพปกต้องเป็นภาพในอัลบั้ม");
+  }
   const from = data.showFrom as Date | null | undefined;
   const until = data.showUntil as Date | null | undefined;
   if (from && until && from > until) {
@@ -212,8 +258,8 @@ export function parseContent(kind: ContentKind, values: FormValues): Record<stri
 
 /** ชื่อคอลัมน์ภาพของแต่ละประเภท (ใช้ตรวจว่าภาพมีอยู่จริง) */
 export const MEDIA_FIELDS: Record<ContentKind, string[]> = {
-  projects: ["coverMediaId"],
-  news: ["coverMediaId"],
+  projects: ["coverMediaId", "galleryMediaIds"],
+  news: ["coverMediaId", "galleryMediaIds"],
   testimonials: [],
   sponsors: ["logoMediaId"],
   // ภาพของหนังสือมาจากงานอัปโหลดที่เสร็จแล้ว (ตรวจตอนแปลง uploadId เป็นรายการหน้า) ไม่ใช่ช่องภาพเดี่ยว

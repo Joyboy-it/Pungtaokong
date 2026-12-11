@@ -12,7 +12,7 @@ export function isContentKind(value: string): value is ContentKind {
 export type ContentStatus = "draft" | "published" | "archived";
 
 /** pdfPages = ไฟล์ PDF ที่แปลงเป็นหน้าหนังสือ ค่าฟอร์มคือรหัสงานอัปโหลด (ADR 0015) */
-export type FieldType = "text" | "textarea" | "number" | "date" | "image" | "checkbox" | "select" | "pdfPages";
+export type FieldType = "text" | "textarea" | "number" | "date" | "image" | "images" | "checkbox" | "select" | "pdfPages";
 
 export type FieldSpec = {
   name: string;
@@ -71,7 +71,7 @@ export const KIND_SPECS: Record<ContentKind, KindSpec> = {
         ],
       },
       { name: "featured", label: "แสดงเป็นโครงการเด่นบนหน้าแรก", type: "checkbox" },
-      { name: "coverMediaId", label: "ภาพปก", type: "image" },
+      { name: "galleryMediaIds", label: "อัลบั้มภาพ", type: "images", hint: "เลือกภาพหนึ่งใบเป็นภาพปกสำหรับการ์ดรายการ" },
       SORT_ORDER,
     ],
   },
@@ -85,7 +85,7 @@ export const KIND_SPECS: Record<ContentKind, KindSpec> = {
       { name: "newsDate", label: "วันที่ของข่าว", type: "date", required: true },
       { name: "summary", label: "สรุปสั้น", type: "textarea", required: true, rows: 3, hint: "ไม่เกิน 300 ตัวอักษร" },
       { name: "body", label: "เนื้อข่าว", type: "textarea", required: true, rows: 8, hint: "เว้นบรรทัดว่างเพื่อขึ้นย่อหน้าใหม่" },
-      { name: "coverMediaId", label: "ภาพปก", type: "image" },
+      { name: "galleryMediaIds", label: "อัลบั้มภาพ", type: "images", hint: "เลือกภาพหนึ่งใบเป็นภาพปกสำหรับการ์ดรายการ" },
       NEWS_SORT_ORDER,
     ],
   },

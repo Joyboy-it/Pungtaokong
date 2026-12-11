@@ -16,6 +16,7 @@ export type PublicProject = {
   progress: number;
   state: "ongoing" | "done";
   coverMediaId: string | null;
+  galleryMediaIds: string[];
 };
 
 export type PublicNews = {
@@ -26,6 +27,7 @@ export type PublicNews = {
   summary: string;
   body: string[];
   coverMediaId: string | null;
+  galleryMediaIds: string[];
 };
 
 export type PublicBook = {
@@ -79,6 +81,7 @@ const toProject = (row: {
   progress: number;
   projectState: string;
   coverMediaId: string | null;
+  galleryMediaIds: string[];
 }): PublicProject => ({
   slug: row.slug,
   title: row.title,
@@ -87,6 +90,7 @@ const toProject = (row: {
   progress: row.progress,
   state: row.projectState === "done" ? "done" : "ongoing",
   coverMediaId: row.coverMediaId,
+  galleryMediaIds: row.galleryMediaIds ?? [],
 });
 
 export async function listProjects(o: { page?: number; pageSize?: number; featuredOnly?: boolean } = {}): Promise<PublicPage<PublicProject>> {
@@ -117,6 +121,7 @@ const toNews = (row: {
   summary: string;
   body: string;
   coverMediaId: string | null;
+  galleryMediaIds: string[];
 }): PublicNews => ({
   slug: row.slug,
   title: row.title,
@@ -124,6 +129,7 @@ const toNews = (row: {
   summary: row.summary,
   body: paragraphs(row.body),
   coverMediaId: row.coverMediaId,
+  galleryMediaIds: row.galleryMediaIds ?? [],
 });
 
 export async function listNews(o: { page?: number; pageSize?: number } = {}): Promise<PublicPage<PublicNews>> {

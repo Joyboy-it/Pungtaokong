@@ -242,7 +242,7 @@ describe("FieldsForm", () => {
 
   it("offers an image picker that explains the accepted files", () => {
     render(<FieldsForm idPrefix="p" fields={KIND_SPECS.projects.fields} initial={{}} submitLabel="บันทึกฉบับร่าง" onSubmit={vi.fn()} />);
-    const picker = screen.getByLabelText("ภาพปก");
+    const picker = screen.getByLabelText("อัลบั้มภาพ");
     expect(picker.getAttribute("type")).toBe("file");
     expect(picker.getAttribute("accept")).toBe("image/jpeg,image/png,image/webp");
     expect(screen.getByText(/ไม่เกิน 5 MB/)).not.toBeNull();

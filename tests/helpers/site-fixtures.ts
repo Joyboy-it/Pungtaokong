@@ -14,14 +14,14 @@ import type {
 export const page = <T,>(items: T[], total = items.length): PublicPage<T> => ({ items, total, page: 1, pageSize: 12 });
 
 export const PROJECTS: PublicProject[] = [
-  { slug: "p1", title: "ทุนการศึกษาเด็กในชุมชน", summary: "สนับสนุนค่าเล่าเรียน", body: ["ย่อหน้าแรก", "ย่อหน้าสอง"], progress: 60, state: "ongoing", coverMediaId: null },
-  { slug: "p2", title: "ดูแลผู้สูงอายุติดบ้าน", summary: "ออกเยี่ยมบ้าน", body: ["รายละเอียด"], progress: 35, state: "ongoing", coverMediaId: "11111111-1111-4111-8111-111111111111" },
-  { slug: "p3", title: "ช่วยเหลือผู้ประสบภัย", summary: "ถุงยังชีพ", body: ["รายละเอียด"], progress: 100, state: "done", coverMediaId: null },
+  { slug: "p1", title: "ทุนการศึกษาเด็กในชุมชน", summary: "สนับสนุนค่าเล่าเรียน", body: ["ย่อหน้าแรก", "ย่อหน้าสอง"], progress: 60, state: "ongoing", coverMediaId: null, galleryMediaIds: [] },
+  { slug: "p2", title: "ดูแลผู้สูงอายุติดบ้าน", summary: "ออกเยี่ยมบ้าน", body: ["รายละเอียด"], progress: 35, state: "ongoing", coverMediaId: "11111111-1111-4111-8111-111111111111", galleryMediaIds: [] },
+  { slug: "p3", title: "ช่วยเหลือผู้ประสบภัย", summary: "ถุงยังชีพ", body: ["รายละเอียด"], progress: 100, state: "done", coverMediaId: null, galleryMediaIds: [] },
 ];
 
 export const NEWS: PublicNews[] = [
-  { slug: "n1", title: "วันอาสาสมัครประจำปี", date: "2026-11-20", summary: "เปิดรับอาสาสมัคร", body: ["เนื้อข่าว"], coverMediaId: null },
-  { slug: "n2", title: "มอบทุนการศึกษารอบที่ 2", date: "2026-11-12", summary: "มอบทุนต่อเนื่อง", body: ["เนื้อข่าว"], coverMediaId: null },
+  { slug: "n1", title: "วันอาสาสมัครประจำปี", date: "2026-11-20", summary: "เปิดรับอาสาสมัคร", body: ["เนื้อข่าว"], coverMediaId: null, galleryMediaIds: [] },
+  { slug: "n2", title: "มอบทุนการศึกษารอบที่ 2", date: "2026-11-12", summary: "มอบทุนต่อเนื่อง", body: ["เนื้อข่าว"], coverMediaId: null, galleryMediaIds: [] },
 ];
 
 export const TESTIMONIALS: PublicTestimonial[] = [{ id: "t1", quote: "ได้ทุนเรียนต่อ ทำให้ตั้งใจเรียนเต็มที่", who: "นักเรียนผู้รับทุน" }];

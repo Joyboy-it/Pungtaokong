@@ -1,6 +1,6 @@
 "use client";
 
-import { ImageOff, Save } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Image, ImageOff, ImagePlus, Save } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
@@ -27,6 +27,7 @@ export function withDefaults(fields: FieldSpec[], values: FormValues): FormValue
     const own = values[field.name] ?? "";
     result[field.name] = own === "" && field.type === "select" && field.required ? (field.options?.[0]?.value ?? "") : own;
   }
+  if ("coverMediaId" in values) result.coverMediaId = values.coverMediaId ?? "";
   return result;
 }
 
@@ -108,7 +109,135 @@ function ImageField({
   );
 }
 
-/** ฟอร์มที่สร้างจากรายการช่อง ใช้ทั้งหน้าเนื้อหาและการ์ดค่าตั้ง การตรวจละเอียดอยู่ฝั่งเซิร์ฟเวอร์ ที่นี่ตรวจเฉพาะช่องที่ต้องกรอก */
+const GALLERY_LIMIT = 12;
+
+function splitIds(value: string): string[] {
+  return value.split(",").map((part) => part.trim()).filter((part) => part.length > 0);
+}
+
+function GalleryField({
+  field,
+  value,
+  cover,
+  onChange,
+  disabled,
+}: {
+  field: FieldSpec;
+  value: string;
+  cover: string;
+  onChange: (gallery: string, cover: string) => void;
+  disabled: boolean;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+  const input = useRef<HTMLInputElement>(null);
+  const ids = splitIds(value);
+
+  function write(next: string[], nextCover = cover) {
+    const chosen = next.includes(nextCover) ? nextCover : (next[0] ?? "");
+    onChange(next.join(","), chosen);
+  }
+
+  async function upload(file: File) {
+    if (ids.length >= GALLERY_LIMIT) {
+      setError(`อัลบั้มภาพมีได้ไม่เกิน ${GALLERY_LIMIT} ภาพ`);
+      return;
+    }
+    setUploading(true);
+    setError(undefined);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const response = await fetch("/app/site/media", { method: "POST", body });
+      const result = (await response.json()) as { ok: true; mediaId: string } | { ok: false; message: string };
+      if (result.ok) write([...ids, result.mediaId], cover || result.mediaId);
+      else setError(result.message);
+    } catch {
+      setError("เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง");
+    } finally {
+      setUploading(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+
+  function move(index: number, direction: -1 | 1) {
+    const next = [...ids];
+    const target = index + direction;
+    const current = next[index];
+    const swap = next[target];
+    if (current === undefined || swap === undefined) return;
+    next[index] = swap;
+    next[target] = current;
+    write(next);
+  }
+
+  const inputId = `images-${field.name}`;
+  return (
+    <div className={styles.image}>
+      <label htmlFor={inputId} className={styles.imageLabel}>
+        {field.label}
+      </label>
+      <p className={styles.note}>
+        ไฟล์ JPG, PNG หรือ WebP ขนาดไม่เกิน 5 MB ได้ไม่เกิน {GALLERY_LIMIT} ภาพ
+        {field.hint ? ` ${field.hint}` : ""}
+      </p>
+      <ul className={styles.gallery}>
+        {ids.map((id, index) => (
+          <li key={`${id}-${index}`} className={styles.galleryItem}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- ภาพตัวอย่างจากเส้นทางที่ตรวจสิทธิ์ ไม่ผ่าน next/image */}
+            <img className={styles.preview} src={`/app/site/media/${id}`} alt="" />
+            <div className={styles.galleryActions}>
+              <Button variant={id === cover ? "primary" : "secondary"} icon={id === cover ? Check : Image} disabled={disabled || id === cover} aria-pressed={id === cover} onClick={() => write(ids, id)}>
+                {id === cover ? "ภาพปก" : "ใช้เป็นภาพปก"}
+              </Button>
+              <Button variant="secondary" icon={ChevronUp} disabled={disabled || index === 0} onClick={() => move(index, -1)}>
+                เลื่อนขึ้น
+              </Button>
+              <Button variant="secondary" icon={ChevronDown} disabled={disabled || index === ids.length - 1} onClick={() => move(index, 1)}>
+                เลื่อนลง
+              </Button>
+              <Button
+                variant="secondary"
+                icon={ImageOff}
+                disabled={disabled}
+                onClick={() => {
+                  const next = ids.filter((_, item) => item !== index);
+                  const replacement = id === cover ? (ids[index + 1] ?? ids[index - 1] ?? "") : cover;
+                  write(next, replacement);
+                }}
+              >
+                เอาภาพออก
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <input
+        ref={input}
+        id={inputId}
+        type="file"
+        accept={ACCEPT}
+        className={styles.fileInput}
+        disabled={disabled || uploading || ids.length >= GALLERY_LIMIT}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void upload(file);
+        }}
+      />
+      {uploading ? <p role="status">กำลังอัปโหลดภาพ กรุณารอสักครู่</p> : null}
+      {error ? (
+        <p role="alert" className={styles.fieldError}>
+          {error}
+        </p>
+      ) : null}
+      <div>
+        <Button variant="secondary" icon={ImagePlus} disabled={disabled || uploading || ids.length >= GALLERY_LIMIT} onClick={() => input.current?.click()}>
+          เพิ่มภาพ
+        </Button>
+      </div>
+    </div>
+  );
+}
 export function FieldsForm({
   fields,
   initial,
@@ -221,6 +350,17 @@ export function FieldsForm({
             );
           case "image":
             return <ImageField key={field.name} field={field} value={value} disabled={disabled} onChange={(next) => set(field.name, next)} />;
+          case "images":
+            return (
+              <GalleryField
+                key={field.name}
+                field={field}
+                value={value}
+                cover={values.coverMediaId ?? ""}
+                disabled={disabled}
+                onChange={(gallery, nextCover) => setValues((current) => ({ ...current, [field.name]: gallery, coverMediaId: nextCover }))}
+              />
+            );
           case "pdfPages":
             return <PdfPagesField key={field.name} id={id} field={field} value={value} error={error} disabled={disabled} onChange={(next) => set(field.name, next)} />;
         }

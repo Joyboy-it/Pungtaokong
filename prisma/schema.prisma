@@ -623,6 +623,8 @@ model SiteProject {
   projectState   String    @default("ongoing") @map("project_state")
   featured       Boolean   @default(false)
   coverMediaId   String?   @map("cover_media_id") @db.Uuid
+  /// ภาพในอัลบั้มตามลำดับที่ผู้เขียนจัด ว่างได้
+  galleryMediaIds String[] @default([]) @map("gallery_media_ids") @db.Uuid
   sortOrder      Int       @default(0) @map("sort_order")
   status         String    @default("draft")
   authorId       String    @map("author_id") @db.Uuid
@@ -648,6 +650,8 @@ model SiteNews {
   summary        String
   body           String
   coverMediaId   String?   @map("cover_media_id") @db.Uuid
+  /// ภาพในอัลบั้มตามลำดับที่ผู้เขียนจัด ว่างได้
+  galleryMediaIds String[] @default([]) @map("gallery_media_ids") @db.Uuid
   sortOrder      Int       @default(0) @map("sort_order")
   status         String    @default("draft")
   authorId       String    @map("author_id") @db.Uuid

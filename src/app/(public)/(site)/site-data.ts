@@ -79,8 +79,8 @@ export const getSponsorsPage = safeCached("sponsors", (page: number) => siteCont
 
 export const getBooksPage = safeCached("books", (page: number) => siteContent.listBooks({ page }), emptyPage<PublicBookCard>());
 
-export const getProject = strictCached("project", (slug: string) => siteContent.getProjectBySlug(slug));
-export const getNews = strictCached("news-item", (slug: string) => siteContent.getNewsBySlug(slug));
+export const getProject = strictCached("project-v2", (slug: string) => siteContent.getProjectBySlug(slug));
+export const getNews = strictCached("news-item-v2", (slug: string) => siteContent.getNewsBySlug(slug));
 export const getBook = strictCached("book-item", (slug: string) => siteContent.getBookBySlug(slug));
 
 export const getSlugs = safeCached("slugs", () => siteContent.listPublishedSlugs(), { projects: [] as string[], news: [] as string[], books: [] as string[] });

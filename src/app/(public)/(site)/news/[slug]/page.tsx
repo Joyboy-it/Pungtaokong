@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { InnerPage } from "../../_components/InnerPage";
-import { MediaImage, thaiDate } from "../../_components/Cards";
+import { thaiDate } from "../../_components/Cards";
+import { PhotoAlbum } from "../../_components/PhotoAlbum";
 import { getNews } from "../../site-data";
 import styles from "../../sections.module.css";
 
@@ -20,7 +21,7 @@ export default async function NewsDetailPage({ params }: Props) {
       <time dateTime={item.date} className={styles.helper}>
         {thaiDate(item.date)}
       </time>
-      {item.coverMediaId ? <MediaImage id={item.coverMediaId} /> : null}
+      <PhotoAlbum ids={(item.galleryMediaIds ?? []).length > 0 ? item.galleryMediaIds : item.coverMediaId ? [item.coverMediaId] : []} />
       <div className={styles.prose}>
         {item.body.map((paragraph, index) => (
           <p key={index}>{paragraph}</p>

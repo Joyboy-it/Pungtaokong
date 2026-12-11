@@ -8,7 +8,7 @@ import { KIND_SPECS } from "../kinds";
 import type { ContentKind, ContentStatus } from "../kinds";
 import { markUploadReplaced, resolveBookUpload } from "./book-uploads";
 import { SiteContentError } from "./errors";
-import { MEDIA_FIELDS, bangkokDate, normalizeContentValues, parseContent } from "./parse";
+import { MEDIA_FIELDS, albumFormValues, bangkokDate, normalizeContentValues, parseContent } from "./parse";
 import type { FormValues } from "./parse";
 
 type Row = {
@@ -109,10 +109,13 @@ const jsonSafe = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
 async function assertMediaExist(tx: Tx, kind: ContentKind, data: Record<string, unknown>): Promise<void> {
   for (const field of MEDIA_FIELDS[kind]) {
-    const id = data[field];
-    if (typeof id !== "string") continue;
-    const found = await tx.siteMedia.findUnique({ where: { id }, select: { id: true } });
-    if (!found) throw new SiteContentError("INVALID_INPUT", "ไม่พบภาพที่เลือก กรุณาอัปโหลดภาพใหม่");
+    const raw = data[field];
+    const ids = Array.isArray(raw) ? raw : typeof raw === "string" ? [raw] : [];
+    for (const id of ids) {
+      if (typeof id !== "string") continue;
+      const found = await tx.siteMedia.findUnique({ where: { id }, select: { id: true } });
+      if (!found) throw new SiteContentError("INVALID_INPUT", "ไม่พบภาพที่เลือก กรุณาอัปโหลดภาพใหม่");
+    }
   }
 }
 
@@ -425,7 +428,9 @@ export async function getItem(tx: Tx, actor: Actor, kind: ContentKind, id: strin
     hasDraft: pending,
     lastEditorId: lastEditorOf(row),
     liveTitle: titleOf(kind, row),
-    values: pending ? { ...blankValues(kind), ...draftValues(row) } : toFormValues(kind, row),
+    values: kind === "projects" || kind === "news"
+      ? albumFormValues(pending ? { ...blankValues(kind), ...draftValues(row) } : toFormValues(kind, row))
+      : pending ? { ...blankValues(kind), ...draftValues(row) } : toFormValues(kind, row),
   };
 }
 
@@ -442,7 +447,11 @@ function toFormValues(kind: ContentKind, row: Row): FormValues {
     else if (field.type === "date" && raw instanceof Date) {
       // newsDate เป็นคอลัมน์ DATE (เที่ยงคืน UTC) ส่วนช่วงเวลาแสดงเป็น timestamptz ตามเวลาไทย
       values[field.name] = field.name === "newsDate" || field.name === "issueDate" ? raw.toISOString().slice(0, 10) : bangkokDate(raw);
-    } else values[field.name] = String(raw);
+    } else if (Array.isArray(raw)) values[field.name] = raw.filter((item): item is string => typeof item === "string").join(",");
+    else values[field.name] = String(raw);
+  }
+  if (kind === "projects" || kind === "news") {
+    values.coverMediaId = typeof row.coverMediaId === "string" ? row.coverMediaId : "";
   }
   return values;
 }

@@ -22,7 +22,7 @@ export default async function EditUserPage({ params }: { params: Promise<{ id: s
         title={user.name}
         description="ตั้งชื่อสำหรับเข้าสู่ระบบ บทบาท รหัสผ่าน และการผูก LINE"
       />
-      <RoleEditor user={{ id: user.id, name: user.name, email: user.email, username: user.username, roles: user.roles, lineLinked: user.lineLinked }} />
+      <RoleEditor user={{ id: user.id, name: user.name, email: user.email, username: user.username, roles: user.roles, lineLinked: user.lineLinked, lineDisplayName: user.lineDisplayName }} />
     </>
   );
 }

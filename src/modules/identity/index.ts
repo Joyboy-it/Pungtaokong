@@ -12,6 +12,7 @@ export {
   lineLinked,
   prepareLineLink,
   readLineLinkInvite,
+  saveLinePicture,
   unlinkLine,
 } from "./internal/line";
 export type { LineLinkInvite } from "./internal/line";

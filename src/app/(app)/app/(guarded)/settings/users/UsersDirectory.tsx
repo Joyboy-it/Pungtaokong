@@ -22,6 +22,7 @@ export type DirectoryUser = {
   email: string;
   username: string | null;
   lineLinked: boolean;
+  lineDisplayName: string | null;
   roles: { role: Role; approverTier: number | null }[];
 };
 
@@ -267,6 +268,9 @@ export function UsersDirectory({ users }: { users: DirectoryUser[] }) {
                         </span>
                         <span>{user.lineLinked ? "ผูก LINE แล้ว" : "ยังไม่ได้ผูก LINE"}</span>
                       </span>
+                      {user.lineLinked && user.lineDisplayName ? (
+                        <span className={styles.lineName}>{user.lineDisplayName}</span>
+                      ) : null}
                     </span>
 
                     <span className={styles.rolesCol}>

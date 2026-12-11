@@ -62,11 +62,14 @@
 
 /* แบบแคปซูลโปร่งแสงสำหรับหน้าเข้าสู่ระบบ */
 .group[data-mode="public"] .label {
+  min-height: 1.7em;
   color: #1e3a5f;
   font-size: var(--fs-small);
 }
 
 .group[data-mode="public"] .options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   border: 1px solid rgb(11 61 112 / 0.14);
@@ -76,8 +79,11 @@
 }
 
 .group[data-mode="public"] .option {
+  min-width: 0;
+  min-height: 44px;
   border-radius: 999px;
   color: #1e3a5f;
+  white-space: nowrap;
   transition: background-color 150ms ease, color 150ms ease;
 }
 

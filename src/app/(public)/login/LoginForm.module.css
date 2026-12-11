@@ -1,9 +1,10 @@
 .stage {
   display: grid;
-  place-items: center;
+  justify-items: center;
+  align-items: start;
   min-height: 100vh;
   margin: 0;
-  padding: var(--space-lg) var(--space-md);
+  padding: clamp(32px, 8vh, 72px) var(--space-md) var(--space-lg);
   background:
     linear-gradient(
       165deg,
@@ -19,7 +20,7 @@
   grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
   width: 100%;
-  max-width: 960px;
+  max-width: 1120px;
   overflow: hidden;
   border: 1.5px solid rgb(255 255 255 / 0.9);
   border-radius: 28px;
@@ -122,13 +123,13 @@
 
 .tagline {
   margin: 0;
-  max-width: 28ch;
+  max-width: 100%;
   color: #163a5f;
-  font-size: clamp(0.98rem, 1.25vw, 1.12rem);
+  font-size: 1rem;
   font-weight: 600;
   font-style: italic;
   line-height: 1.5;
-  text-wrap: balance;
+  white-space: nowrap;
 }
 
 .panel {
@@ -154,6 +155,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-height: 4.75rem;
 }
 
 .title {
@@ -171,8 +173,9 @@
 
 /* แถบแท็บติดเส้นล่าง แยกชัดเจนจากปุ่มกดด้านล่าง */
 .tabs {
-  display: flex;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
   gap: 6px;
   border-bottom: 2px solid rgb(11 61 112 / 0.16);
 }
@@ -227,7 +230,7 @@
 .tabBody {
   display: flex;
   flex-direction: column;
-  min-height: 264px;
+  min-height: 292px;
 }
 
 .linePane {
@@ -391,13 +394,16 @@
     white-space: normal;
   }
 
+  .tagline {
+    font-size: clamp(0.72rem, 3.5vw, 1rem);
+  }
+
   .tabs {
-    flex-wrap: wrap;
+    grid-template-columns: 1fr;
   }
 
   .tab,
   .tabOn {
-    flex-basis: 100%;
     white-space: normal;
   }
 }

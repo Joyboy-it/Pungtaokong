@@ -32,6 +32,7 @@ export default async function UsersPage() {
           email: user.email,
           username: user.username,
           lineLinked: user.lineLinked,
+          lineDisplayName: user.lineDisplayName,
           roles: user.roles,
         }))}
       />

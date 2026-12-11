@@ -21,6 +21,7 @@ export type UserSummary = {
   username: string | null;
   roles: { role: Role; approverTier: number | null }[];
   lineLinked: boolean;
+  lineDisplayName: string | null;
   createdAt: Date;
 };
 
@@ -143,6 +144,7 @@ export async function listUsers(tx: Tx, by: Actor): Promise<UserSummary[]> {
     username: user.username,
     roles: user.roles.map((r) => ({ role: r.role as Role, approverTier: r.approverTier })),
     lineLinked: user.authAccounts.length > 0,
+    lineDisplayName: user.lineDisplayName,
     createdAt: user.createdAt,
   }));
 }

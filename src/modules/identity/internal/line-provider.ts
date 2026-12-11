@@ -17,12 +17,36 @@ const LINE_AUTHORIZE_URL = "https://access.line.me/oauth2/v2.1/authorize";
 const LINE_TOKEN_URL = "https://api.line.me/oauth2/v2.1/token";
 const LINE_VERIFY_URL = "https://api.line.me/oauth2/v2.1/verify";
 
-/** ตรวจ ID token กับ LINE แล้วคืน `sub` เมื่อผู้ฟังเป็น Channel ID นี้ ไม่เช่นนั้นคืน null */
-export async function verifyLineIdToken(
+export type LineProfile = { sub: string; picture: string | null; displayName: string | null };
+
+/** รับ URL รูปเฉพาะเมื่อเป็น https จากโฮสต์ของ LINE */
+export function linePictureUrl(value: unknown): string | null {
+  if (typeof value !== "string" || value.length === 0 || value.length > 2000) return null;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || !url.hostname.endsWith("line-scdn.net")) return null;
+  return url.toString();
+}
+
+/** รับชื่อที่ LINE แสดง เมื่อตัดช่องว่างแล้วยาว 1 ถึง 100 ตัว */
+export function lineDisplayName(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const name = value.trim().replace(/\s+/g, " ");
+  if (name.length === 0 || name.length > 100) return null;
+  if (/[\u0000-\u001F\u007F]/.test(name)) return null;
+  return name;
+}
+
+/** ตรวจ ID token กับ LINE แล้วคืนรหัสผู้ใช้กับรูปโปรไฟล์ที่ใช้ได้ */
+export async function verifyLineProfile(
   idToken: string,
   clientId: string,
   fetchImpl: typeof fetch = fetch,
-): Promise<string | null> {
+): Promise<LineProfile | null> {
   let response: Response;
   try {
     response = await fetchImpl(LINE_VERIFY_URL, {
@@ -41,9 +65,19 @@ export async function verifyLineIdToken(
     return null;
   }
   if (!payload || typeof payload !== "object") return null;
-  const { sub, aud } = payload as { sub?: unknown; aud?: unknown };
+  const { sub, aud, picture, name } = payload as { sub?: unknown; aud?: unknown; picture?: unknown; name?: unknown };
   if (aud !== clientId || typeof sub !== "string" || sub.length === 0) return null;
-  return sub;
+  return { sub, picture: linePictureUrl(picture), displayName: lineDisplayName(name) };
+}
+
+/** ตรวจ ID token กับ LINE แล้วคืน `sub` เมื่อผู้ฟังเป็น Channel ID นี้ ไม่เช่นนั้นคืน null */
+export async function verifyLineIdToken(
+  idToken: string,
+  clientId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string | null> {
+  const profile = await verifyLineProfile(idToken, clientId, fetchImpl);
+  return profile?.sub ?? null;
 }
 
 /** ค่าของ generic OAuth สำหรับ LINE Login หรือ null เมื่อยังไม่ได้ตั้งช่อง */
@@ -58,7 +92,7 @@ export function lineProviderConfig(env: LineEnv): GenericOAuthConfig | null {
     clientSecret: channelSecret,
     authorizationUrl: LINE_AUTHORIZE_URL,
     tokenUrl: LINE_TOKEN_URL,
-    scopes: ["openid"],
+    scopes: ["openid", "profile"],
     disableSignUp: true,
     overrideUserInfo: false,
     pkce: true,

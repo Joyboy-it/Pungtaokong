@@ -10,6 +10,7 @@ import {
   lineLinked,
   prepareLineLink,
   readLineLinkInvite,
+  saveLinePicture,
   unlinkLine,
 } from "@/modules/identity";
 import { disconnect, withRollback } from "../helpers/db";
@@ -115,6 +116,7 @@ describe("unlinkLine", () => {
           idToken: "id-secret",
         },
       });
+      await tx.user.update({ where: { id: userId }, data: { image: "https://profile.line-scdn.net/old" } });
       await tx.session.create({
         data: { userId, token: randomUUID(), expiresAt: new Date(Date.now() + 3_600_000) },
       });
@@ -124,6 +126,7 @@ describe("unlinkLine", () => {
       expect(await tx.authAccount.count({ where: { userId, providerId: "line" } })).toBe(0);
       expect(await tx.authAccount.count({ where: { userId, providerId: "credential" } })).toBe(1);
       expect(await tx.session.count({ where: { userId } })).toBe(0);
+      expect((await tx.user.findUniqueOrThrow({ where: { id: userId } })).image).toBeNull();
       const rows = await listAudit(tx, { entityType: "user", entityId: userId });
       const unlink = rows.find((row) => row.action === "unlink_line");
       expect(unlink).toMatchObject({
@@ -182,6 +185,7 @@ describe("line link invite", () => {
       expect(row.accessToken).toBeNull();
       expect(row.refreshToken).toBeNull();
       expect(row.idToken).toBeNull();
+      expect((await tx.user.findUniqueOrThrow({ where: { id: userId } })).image).toBeNull();
       expect(await tx.session.count({ where: { userId } })).toBe(0);
       const rows = await listAudit(tx, { entityType: "user", entityId: userId });
       const linked = rows.find((entry) => entry.action === "link_line");
@@ -193,6 +197,23 @@ describe("line link invite", () => {
       expect(JSON.stringify(linked)).not.toContain(issued.token);
       await expectCode(completeLineLinkInvite(tx, issued.token, LINE_USER_ID), "LINE_LINK_EXPIRED");
       expect(await tx.authAccount.count({ where: { userId, providerId: "line" } })).toBe(1);
+    });
+  });
+
+  it("replaces the stored LINE picture on the next sign-in and leaves the staff name alone", async () => {
+    await withRollback(async (tx) => {
+      const { userId } = await staff(tx);
+      const issued = await issueLineLinkInvite(tx, ADMIN, userId, "สแกนที่ทำงาน");
+      const first = "https://profile.line-scdn.net/first";
+      await completeLineLinkInvite(tx, issued.token, LINE_USER_ID, first);
+      expect((await tx.user.findUniqueOrThrow({ where: { id: userId } })).image).toBe(first);
+      const next = "https://profile.line-scdn.net/next";
+      await saveLinePicture(tx, userId, next);
+      const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
+      expect(user.image).toBe(next);
+      expect(user.name).toBe("เจ้าหน้าที่");
+      await saveLinePicture(tx, userId, null);
+      expect((await tx.user.findUniqueOrThrow({ where: { id: userId } })).image).toBeNull();
     });
   });
 

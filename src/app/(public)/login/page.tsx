@@ -48,7 +48,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <LotusMark className={styles.ruleLotus} />
             <span className={styles.ruleLine} />
           </div>
-          <p className={styles.tagline}>{`“${identity.tagline}”`}</p>
+          <p className={styles.tagline}>“ร่วมสืบสานคุณธรรม สืบทอดประเพณีอันดีงาม”</p>
         </section>
         <section className={styles.panel}>
           <div className={styles.glass}>

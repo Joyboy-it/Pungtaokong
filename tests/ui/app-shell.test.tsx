@@ -80,6 +80,27 @@ describe("AppShell", () => {
     expect(screen.queryByRole("link", { name: "กลับเมนู" })).toBeNull();
   });
 
+  it("shows a LINE profile photo in the user menu and keeps the initial when there is no photo", () => {
+    const picture = "https://profile.line-scdn.net/abc";
+    const { rerender } = render(
+      <AppShell name="สมชาย ใจดี" image={picture} items={ITEMS} initialTextSize="normal">
+        <p>เนื้อหา</p>
+      </AppShell>,
+    );
+    const toggle = screen.getByRole("button", { name: "เมนูผู้ใช้ สมชาย ใจดี" });
+    expect(toggle.querySelector("img")?.getAttribute("src")).toBe(picture);
+    expect(toggle.textContent).toContain("สมชาย ใจดี");
+
+    rerender(
+      <AppShell name="สมชาย ใจดี" image="https://evil.example/abc" items={ITEMS} initialTextSize="normal">
+        <p>เนื้อหา</p>
+      </AppShell>,
+    );
+    const plain = screen.getByRole("button", { name: "เมนูผู้ใช้ สมชาย ใจดี" });
+    expect(plain.querySelector("img")).toBeNull();
+    expect(plain.textContent).toContain("ส");
+  });
+
   it("shows the foundation logo beside its name, and the original mark until a logo is set", () => {
     const { rerender } = render(
       <AppShell name="สมชาย ใจดี" items={ITEMS} initialTextSize="normal" foundation={{ name: "ศาลเจ้าตัวอย่าง", logoSrc: "/media/logo" }}>

@@ -1,6 +1,6 @@
 import { withTransaction } from "@/lib/db";
 import { IdentityError, completeLineLinkInvite, readLineLinkInvite } from "@/modules/identity";
-import { verifyLineIdToken } from "@/modules/identity/internal/line-provider";
+import { verifyLineProfile } from "@/modules/identity/internal/line-provider";
 import { exchangeLineCode } from "@/modules/identity/internal/line-invite-oauth";
 
 function html(title: string, message: string): Response {
@@ -40,9 +40,9 @@ export async function GET(request: Request): Promise<Response> {
       verifier: invite.verifier,
     });
     if (!idToken) return html("ยืนยัน LINE ไม่สำเร็จ", "ให้ผู้ดูแลสร้างลิงก์ใหม่");
-    const sub = await verifyLineIdToken(idToken, channelId);
-    if (!sub) return html("ยืนยัน LINE ไม่สำเร็จ", "ให้ผู้ดูแลสร้างลิงก์ใหม่");
-    await withTransaction((tx) => completeLineLinkInvite(tx, state, sub));
+    const profile = await verifyLineProfile(idToken, channelId);
+    if (!profile) return html("ยืนยัน LINE ไม่สำเร็จ", "ให้ผู้ดูแลสร้างลิงก์ใหม่");
+    await withTransaction((tx) => completeLineLinkInvite(tx, state, profile.sub, profile.picture, profile.displayName));
     return html("ผูก LINE แล้ว", "ปิดหน้านี้ได้");
   } catch (error) {
     if (error instanceof IdentityError && error.code === "LINE_TAKEN") {

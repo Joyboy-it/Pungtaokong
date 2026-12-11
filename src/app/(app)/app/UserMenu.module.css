@@ -34,10 +34,17 @@
   width: 36px;
   height: 36px;
   flex: none;
+  overflow: hidden;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--tile-blue-from), var(--tile-blue-to));
   color: #fff;
   font-weight: 700;
+}
+
+.photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .name {

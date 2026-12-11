@@ -101,6 +101,8 @@ model User {
   username         String?         @unique
   emailVerified    Boolean         @default(false) @map("email_verified")
   image            String?
+  /// ชื่อที่แสดงใน LINE ใช้ให้ผู้ดูแลจำบัญชี ไม่ใช่ชื่อในระบบ
+  lineDisplayName  String?         @map("line_display_name") @db.VarChar(100)
   twoFactorEnabled Boolean?        @default(false) @map("two_factor_enabled")
   createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)

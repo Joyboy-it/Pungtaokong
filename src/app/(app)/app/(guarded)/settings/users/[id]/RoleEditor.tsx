@@ -37,6 +37,7 @@ export type EditableUser = {
   username: string | null;
   roles: { role: Role; approverTier: number | null }[];
   lineLinked: boolean;
+  lineDisplayName: string | null;
 };
 
 type Notice = { tone: "success" | "error"; text: string };
@@ -473,6 +474,7 @@ function UnlinkLineCard({ user }: { user: EditableUser }) {
               <ShieldCheck size={22} strokeWidth={2} className={styles.lineLinkedIcon} aria-hidden="true" />
               <div className={styles.lineLinkedCopy}>
                 <p className={styles.lineLinkedTitle}>ผูก LINE แล้ว เข้าสู่ระบบด้วย LINE ได้</p>
+                {user.lineDisplayName ? <p className={styles.lineLinkedDesc}>ชื่อใน LINE: {user.lineDisplayName}</p> : null}
                 <p className={styles.lineLinkedDesc}>
                   หากต้องการเปลี่ยนบัญชี LINE ให้กดปลด LINE ด้านล่าง แล้วให้เจ้าของบัญชีไปผูกใหม่ที่หน้าความปลอดภัย
                 </p>

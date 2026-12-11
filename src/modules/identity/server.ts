@@ -7,7 +7,7 @@ import { resolveActor } from "./internal/roles";
 
 export { auth };
 
-export type SessionInfo = { actor: Actor; name: string; email: string };
+export type SessionInfo = { actor: Actor; name: string; email: string; image: string | null };
 
 /** อ่าน session จาก headers แล้วคืนผู้ใช้กับบทบาท โยน UNAUTHENTICATED เมื่อยังไม่เข้าสู่ระบบ */
 export async function requireSession(headers: Headers): Promise<SessionInfo> {
@@ -20,6 +20,7 @@ export async function requireSession(headers: Headers): Promise<SessionInfo> {
     actor,
     name: session.user.name,
     email: session.user.email,
+    image: session.user.image ?? null,
   };
 }
 

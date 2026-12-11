@@ -44,6 +44,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <AppShell
       name={session.name}
+      image={session.image}
       items={navItemsFor(session.actor)}
       initialTextSize={prefs.textSize}
       initialLanguage={prefs.language}

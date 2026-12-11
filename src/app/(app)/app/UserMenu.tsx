@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { translate, type Language } from "@/i18n";
+import { linePictureUrl } from "@/modules/identity/internal/line-provider";
 import type { TextSize } from "@/modules/identity";
 import { LanguageControl } from "./LanguageControl";
 import { ICONS } from "./NavLinks";
@@ -16,6 +17,7 @@ import styles from "./UserMenu.module.css";
 /** เมนูผู้ใช้ที่แถบบน: ชื่อ ขนาดตัวอักษร ตั้งค่า บัญชีของฉัน ออกจากระบบ (เปิด/ปิดแบบ disclosure ปิดด้วย Esc คลิกนอกเมนู หรือย้ายโฟกัสออก) */
 export function UserMenu({
   name,
+  image = null,
   items,
   textSize,
   onTextSize,
@@ -23,6 +25,7 @@ export function UserMenu({
   onLanguage,
 }: {
   name: string;
+  image?: string | null;
   items: NavItem[];
   textSize: TextSize;
   onTextSize: (size: TextSize) => void;
@@ -35,6 +38,7 @@ export function UserMenu({
   const toggle = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const initial = Array.from(name.trim())[0] ?? "?";
+  const picture = linePictureUrl(image);
 
   useEffect(() => {
     if (!open) return;
@@ -71,7 +75,12 @@ export function UserMenu({
         onClick={() => setOpen((value) => !value)}
       >
         <span className={styles.avatar} aria-hidden="true">
-          {initial}
+          {picture ? (
+            // eslint-disable-next-line @next/next/no-img-element -- รูปโปรไฟล์จาก LINE เป็น URL ภายนอกที่เปลี่ยนทุกครั้งที่เข้าสู่ระบบ
+            <img className={styles.photo} src={picture} alt="" />
+          ) : (
+            initial
+          )}
         </span>
         <span className={styles.name} aria-hidden="true">
           {name}

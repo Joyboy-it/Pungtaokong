@@ -5,8 +5,8 @@ import { username } from "better-auth/plugins/username";
 import { prisma, withTransaction } from "@/lib/db";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { authAuditPlugin } from "./auth-audit";
-import { auditLineLink, consumeLineLinkGrant, LINE_PROVIDER_ID } from "./line";
-import { lineAccountWrite, lineProviderConfig, stripLineTokens } from "./line-provider";
+import { auditLineLink, consumeLineLinkGrant, LINE_PROVIDER_ID, saveLinePicture } from "./line";
+import { lineAccountWrite, lineProviderConfig, stripLineTokens, verifyLineProfile } from "./line-provider";
 
 const baseURL = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
 const appName = "Pungtaokong";
@@ -24,6 +24,28 @@ type AccountRow = {
   refreshToken?: string | null;
   idToken?: string | null;
 };
+
+/** ทุกครั้งที่มี ID token ของ LINE ให้เขียนทับรูปโปรไฟล์ปัจจุบัน */
+async function syncLinePicture(account: AccountRow): Promise<void> {
+  const idToken = account.idToken;
+  if (!idToken) return;
+  const channelId = process.env.LINE_LOGIN_CHANNEL_ID?.trim() ?? "";
+  if (channelId === "") return;
+  const profile = await verifyLineProfile(idToken, channelId);
+  if (!profile) return;
+  await withTransaction(async (tx) => {
+    const userId =
+      account.userId ??
+      (
+        await tx.authAccount.findFirst({
+          where: { providerId: LINE_PROVIDER_ID, accountId: profile.sub },
+          select: { userId: true },
+        })
+      )?.userId;
+    if (!userId) return;
+    await saveLinePicture(tx, userId, profile.picture, profile.displayName);
+  });
+}
 
 /** วิธีเข้าสู่ระบบ: ชื่อผู้ใช้หรืออีเมลกับรหัสผ่าน และ LINE Login เมื่อตั้งช่องไว้ */
 export const auth = betterAuth({
@@ -52,6 +74,7 @@ export const auth = betterAuth({
         before: async (account: AccountRow) => {
           if (account.providerId !== LINE_PROVIDER_ID) return { data: account };
           if (!account.userId) throw new Error("LINE link requires a signed-in user");
+          await syncLinePicture(account);
           await withTransaction((tx) => consumeLineLinkGrant(tx, account.userId as string));
           return { data: stripLineTokens(account) };
         },
@@ -62,7 +85,10 @@ export const auth = betterAuth({
       },
       update: {
         before: async (account: AccountRow, context: { path?: string } | null) => {
-          return { data: lineAccountWrite(account, context?.path) };
+          const path = context?.path;
+          const isLine = account.providerId === LINE_PROVIDER_ID || (account.providerId === undefined && path === "/callback/line");
+          if (isLine) await syncLinePicture(account);
+          return { data: lineAccountWrite(account, path) };
         },
       },
     },

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LINE_UNLINKED_ERROR_CODES, lineProviderConfig, stripLineTokens, verifyLineIdToken } from "@/modules/identity/internal/line-provider";
+import { LINE_UNLINKED_ERROR_CODES, linePictureUrl, lineProviderConfig, stripLineTokens, verifyLineIdToken, verifyLineProfile } from "@/modules/identity/internal/line-provider";
 
 const VERIFY_URL = "https://api.line.me/oauth2/v2.1/verify";
 
@@ -27,7 +27,7 @@ describe("lineProviderConfig", () => {
       providerId: "line",
       authorizationUrl: "https://access.line.me/oauth2/v2.1/authorize",
       tokenUrl: "https://api.line.me/oauth2/v2.1/token",
-      scopes: ["openid"],
+      scopes: ["openid", "profile"],
       disableSignUp: true,
       overrideUserInfo: false,
       pkce: true,
@@ -51,6 +51,24 @@ describe("lineProviderConfig", () => {
     expect(profile).not.toHaveProperty("name");
     expect(await config?.mapProfileToUser?.({ id: "Uabc", name: "จากไลน์", email: "real@example.com", emailVerified: false })).toEqual({});
     expect(LINE_UNLINKED_ERROR_CODES).toEqual(["signup_disabled", "account_not_linked"]);
+  });
+
+  it("keeps a LINE profile picture and drops a picture from any other host", async () => {
+    const picture = "https://profile.line-scdn.net/abc";
+    const fetchImpl = vi.fn<typeof fetch>(async () => jsonResponse({ sub: "Uabc", aud: "channel-id", picture, name: "จากไลน์" }));
+    await expect(verifyLineProfile("id-token", "channel-id", fetchImpl)).resolves.toEqual({
+      sub: "Uabc",
+      picture,
+      displayName: "จากไลน์",
+    });
+    expect(linePictureUrl("http://profile.line-scdn.net/abc")).toBeNull();
+    expect(linePictureUrl("https://evil.example/abc")).toBeNull();
+    const rejected = vi.fn<typeof fetch>(async () => jsonResponse({ sub: "Uabc", aud: "channel-id", picture: "https://evil.example/abc" }));
+    await expect(verifyLineProfile("id-token", "channel-id", rejected)).resolves.toEqual({
+      sub: "Uabc",
+      picture: null,
+      displayName: null,
+    });
   });
 
   it("returns no profile when LINE rejects the token, the audience differs, or sub is missing", async () => {

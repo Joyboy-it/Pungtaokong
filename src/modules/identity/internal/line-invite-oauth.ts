@@ -20,7 +20,7 @@ export function lineInviteAuthorizeUrl(input: {
   url.searchParams.set("client_id", input.channelId);
   url.searchParams.set("redirect_uri", input.redirectUri);
   url.searchParams.set("state", input.token);
-  url.searchParams.set("scope", "openid");
+  url.searchParams.set("scope", "openid profile");
   url.searchParams.set("code_challenge", lineCodeChallenge(input.verifier));
   url.searchParams.set("code_challenge_method", "S256");
   return url.toString();

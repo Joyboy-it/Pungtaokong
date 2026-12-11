@@ -18,6 +18,7 @@ type Foundation = { name: string; logoSrc: string };
 
 type Props = {
   name: string;
+  image?: string | null;
   items: NavItem[];
   initialTextSize: TextSize;
   initialLanguage?: Language;
@@ -44,7 +45,7 @@ function BrandMark() {
 }
 
 /** โครงหลังบ้าน: แถบบนยาวเต็มจอ หน้าแรกเป็นการ์ดเมนู ไม่มีเมนูข้างบนคอม แถบล่างบนมือถือ หน้าบันทึกรายจ่ายซ่อนแถบล่าง */
-export function AppShell({ name, items, initialTextSize, initialLanguage = "th", foundation, children }: Props) {
+export function AppShell({ name, image = null, items, initialTextSize, initialLanguage = "th", foundation, children }: Props) {
   const foundationName = foundation?.name || FOUNDATION_NAME;
   const logoSrc = foundation?.logoSrc ?? "";
   const [textSize, setTextSize] = useState<TextSize>(initialTextSize);
@@ -85,6 +86,7 @@ export function AppShell({ name, items, initialTextSize, initialLanguage = "th",
         <div className={styles.topTools}>
           <UserMenu
             name={name}
+            image={image}
             items={userItems}
             textSize={textSize}
             onTextSize={setTextSize}

@@ -20,7 +20,7 @@ describe("lineInviteAuthorizeUrl", () => {
     expect(url.searchParams.get("client_id")).toBe("channel-id");
     expect(url.searchParams.get("redirect_uri")).toBe("https://pungtaokong.com/line-link/callback");
     expect(url.searchParams.get("state")).toBe("invite-token");
-    expect(url.searchParams.get("scope")).toBe("openid");
+    expect(url.searchParams.get("scope")).toBe("openid profile");
     expect(url.searchParams.get("code_challenge")).toBe(CHALLENGE);
     expect(url.searchParams.get("code_challenge_method")).toBe("S256");
   });

@@ -77,6 +77,7 @@ export async function unlinkLine(tx: Tx, by: Actor, userId: string, reason: stri
 
   await tx.authAccount.delete({ where: { id: linked.id } });
   await tx.session.deleteMany({ where: { userId } });
+  await tx.user.update({ where: { id: userId }, data: { image: null, lineDisplayName: null } });
   await record(tx, {
     actorId: by.id,
     entityType: "user",
@@ -173,8 +174,24 @@ export async function readLineLinkInvite(tx: Tx, token: string): Promise<LineLin
   return invite;
 }
 
+/** เขียนทับรูปและชื่อที่แสดงใน LINE หรือล้างค่าที่ LINE ไม่ส่งมา */
+export async function saveLinePicture(
+  tx: Tx,
+  userId: string,
+  picture: string | null,
+  displayName: string | null = null,
+): Promise<void> {
+  await tx.user.update({ where: { id: userId }, data: { image: picture, lineDisplayName: displayName } });
+}
+
 /** ผูกไลน์จากคำเชิญครั้งเดียว ไม่สร้างเซสชัน และไม่เก็บโทเคนของไลน์ */
-export async function completeLineLinkInvite(tx: Tx, token: string, lineUserId: string): Promise<void> {
+export async function completeLineLinkInvite(
+  tx: Tx,
+  token: string,
+  lineUserId: string,
+  picture: string | null = null,
+  displayName: string | null = null,
+): Promise<void> {
   const row = await tx.verification.findFirst({
     where: { identifier: inviteId(token), expiresAt: { gt: new Date() } },
     select: { id: true, value: true },
@@ -201,6 +218,7 @@ export async function completeLineLinkInvite(tx: Tx, token: string, lineUserId: 
     },
   });
   await tx.verification.delete({ where: { id: row.id } });
+  await saveLinePicture(tx, invite.userId, picture, displayName);
   await record(tx, {
     actorId: invite.actorId,
     entityType: "user",

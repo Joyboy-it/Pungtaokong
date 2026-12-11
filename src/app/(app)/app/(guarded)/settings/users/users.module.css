@@ -392,8 +392,19 @@
 .lineCol {
   display: flex;
   grid-area: line;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   min-width: 0;
+}
+
+.lineName {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: #065f2d;
+  font-size: var(--fs-small);
+  font-weight: 700;
+  line-height: 1.4;
 }
 
 .lineOn,

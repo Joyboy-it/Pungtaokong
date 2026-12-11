@@ -51,6 +51,7 @@ const USER = {
   email: "somchai@example.test",
   username: "somchai",
   lineLinked: false,
+  lineDisplayName: null,
   roles: [] as { role: "approver"; approverTier: number | null }[],
 };
 
@@ -80,7 +81,7 @@ describe("users list page", () => {
   it("a system_admin sees rows with role badges", async () => {
     mocks.requireActor.mockResolvedValue({ id: "a", roles: ["system_admin"] });
     mocks.listUsers.mockResolvedValue([
-      { ...USER, lineLinked: true, lineUserId: "U-hidden-line-id", roles: [{ role: "approver", approverTier: 2 }], createdAt: new Date() },
+      { ...USER, lineLinked: true, lineDisplayName: "ชื่อในไลน์", lineUserId: "U-hidden-line-id", roles: [{ role: "approver", approverTier: 2 }], createdAt: new Date() },
       { id: "2", name: "สมหญิง", email: "somying@example.test", username: "somying", lineLinked: false, roles: [], createdAt: new Date() },
     ]);
     render(await UsersPage());
@@ -91,6 +92,7 @@ describe("users list page", () => {
     expect(row.textContent).toContain("somchai");
     expect(row.textContent).toContain("ผู้อนุมัติ ระดับ 2");
     expect(row.textContent).toContain("ผูก LINE แล้ว");
+    expect(row.textContent).toContain("ชื่อในไลน์");
     expect(row.textContent).not.toContain("U-hidden-line-id");
     expect(row.textContent).not.toContain("ยืนยันตัวตนสองชั้น");
     const other = screen.getByRole("link", { name: /สมหญิง/ });

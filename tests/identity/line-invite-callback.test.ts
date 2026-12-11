@@ -22,7 +22,7 @@ vi.mock("@/modules/identity/internal/line-invite-oauth", () => ({
   exchangeLineCode: mocks.exchange,
 }));
 vi.mock("@/modules/identity/internal/line-provider", () => ({
-  verifyLineIdToken: mocks.verify,
+  verifyLineProfile: mocks.verify,
 }));
 
 import { IdentityError } from "@/modules/identity";
@@ -39,11 +39,15 @@ describe("line invite callback", () => {
   it("links the verified LINE user and does not set a session cookie", async () => {
     mocks.read.mockResolvedValue({ userId: "user-1", actorId: "admin-1", reason: "สแกน", verifier: "verifier" });
     mocks.exchange.mockResolvedValue("id-token");
-    mocks.verify.mockResolvedValue("Uabc");
+    mocks.verify.mockResolvedValue({
+      sub: "Uabc",
+      picture: "https://profile.line-scdn.net/abc",
+      displayName: "ชื่อในไลน์",
+    });
     const response = await GET(new Request("https://pungtaokong.com/line-link/callback?code=auth-code&state=invite-token"));
     expect(response.headers.get("set-cookie")).toBeNull();
     expect(await response.text()).toContain("ผูก LINE แล้ว");
-    expect(mocks.complete).toHaveBeenCalledWith({}, "invite-token", "Uabc");
+    expect(mocks.complete).toHaveBeenCalledWith({}, "invite-token", "Uabc", "https://profile.line-scdn.net/abc", "ชื่อในไลน์");
     expect(mocks.exchange).toHaveBeenCalledWith(
       expect.objectContaining({
         code: "auth-code",
@@ -56,7 +60,7 @@ describe("line invite callback", () => {
   it("keeps the invite path when that LINE account is already taken", async () => {
     mocks.read.mockResolvedValue({ userId: "user-1", actorId: "admin-1", reason: "สแกน", verifier: "verifier" });
     mocks.exchange.mockResolvedValue("id-token");
-    mocks.verify.mockResolvedValue("Uabc");
+    mocks.verify.mockResolvedValue({ sub: "Uabc", picture: null, displayName: null });
     mocks.complete.mockRejectedValue(new IdentityError("LINE_TAKEN", "taken"));
     const response = await GET(new Request("https://pungtaokong.com/line-link/callback?code=auth-code&state=invite-token"));
     expect(await response.text()).toContain("ถูกใช้กับเจ้าหน้าที่คนอื่นแล้ว");

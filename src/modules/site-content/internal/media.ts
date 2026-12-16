@@ -7,6 +7,7 @@ import { record } from "@/modules/audit";
 import { can } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
 import { SiteContentError } from "./errors";
+import { extractAboutMediaIds } from "../about";
 import { preparePublicImage } from "./prepare-image";
 import { readStoredSetting } from "./parse";
 import { sniffImage } from "./sniff";
@@ -122,8 +123,7 @@ async function isReferencedByPublished(id: string): Promise<boolean> {
     readStoredSetting("hero", hero?.value)?.imageMediaId === id ||
     readStoredSetting("identity", identity?.value)?.logoMediaId === id ||
     readStoredSetting("homeBand", homeBand?.value)?.imageMediaId === id ||
-    aboutValue?.licenseMediaId === id ||
-    aboutValue?.deedMediaId === id
+    extractAboutMediaIds(aboutValue).includes(id)
   );
 }
 

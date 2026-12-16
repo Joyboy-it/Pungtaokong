@@ -17,7 +17,10 @@ export const siteContent = {
   contentCounts: content.contentCounts,
   getSettingCard: settings.getSettingCard,
   listSettingCards: settings.listSettingCards,
+  getAboutSettingState: settings.getAboutSettingState,
+  saveAboutDraft: settings.saveAboutDraft,
   saveSettingDraft: settings.saveSettingDraft,
+  discardSettingDraft: settings.discardSettingDraft,
   publishSetting: settings.publishSetting,
   getDraftSettings: settings.getDraftSettings,
   uploadMedia: media.uploadMedia,
@@ -51,8 +54,26 @@ export { MAX_MEDIA_BYTES } from "./internal/media";
 export { sniffImage } from "./internal/sniff";
 export { PAGE_SIZE as ADMIN_PAGE_SIZE } from "./internal/content";
 export type { AdminDetail, AdminList, AdminListItem } from "./internal/content";
-export type { SettingCard } from "./internal/settings";
+export type { AboutSettingState, SettingCard } from "./internal/settings";
 export type { FormValues, SettingValues } from "./internal/parse";
+export {
+  ABOUT_DIRECTORY_ICONS,
+  ABOUT_LIMITS,
+  coerceLegacyAbout,
+  emptyAboutSetting,
+  extractAboutMediaIds,
+  parseAboutSetting,
+  parsePersonLines,
+} from "./about";
+export type {
+  AboutCommitteeGroup,
+  AboutDirectoryGroup,
+  AboutDirectoryIcon,
+  AboutDocumentItem,
+  AboutPerson,
+  AboutSetting,
+  AboutTimelineItem,
+} from "./about";
 export { PUBLIC_PAGE_SIZE, RAIL_LIMIT } from "./internal/public";
 export type { StoredFiles, UploadState } from "./internal/book-uploads";
 export type { CleanupResult } from "./internal/book-cleanup";

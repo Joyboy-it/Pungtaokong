@@ -199,8 +199,7 @@ describe("settings", () => {
   it("treats an about card saved as registration text as having no images", () => {
     expect(readStoredSetting("about", { history: "ก", vision: "", mission: [], board: "", team: "", license: "เลขเก่า" })).toMatchObject({
       history: "ก",
-      licenseMediaId: null,
-      deedMediaId: null,
+      documents: [],
     });
   });
 

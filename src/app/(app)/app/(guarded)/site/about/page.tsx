@@ -1,0 +1,45 @@
+import { withTransaction } from "@/lib/db";
+import { formatThaiDate } from "@/lib/time";
+import { can, displayNames } from "@/modules/identity";
+import { siteContent } from "@/modules/site-content";
+import { requirePageActor } from "../../../guard";
+import { PageHead } from "../../PageHead";
+import { NoAccess } from "../_components/NoAccess";
+import { AboutEditor } from "./_components/AboutEditor";
+
+export const metadata = { title: "จัดการหน้าเกี่ยวกับเรา" };
+
+export default async function SiteAboutAdminPage() {
+  const actor = await requirePageActor();
+  if (!can(actor, "content.manage") && !can(actor, "content.publish")) {
+    return <NoAccess backHref="/app/site" title="จัดการหน้าเกี่ยวกับเรา" />;
+  }
+
+  const { state, names } = await withTransaction(async (tx) => {
+    const state = await siteContent.getAboutSettingState(tx, actor);
+    const names = await displayNames(tx, state.authorId ? [state.authorId] : []);
+    return { state, names };
+  });
+
+  const lastEditorText = state.authorId
+    ? `แก้ไขล่าสุดโดย ${names.get(state.authorId) ?? "ไม่ทราบชื่อ"}${state.updatedAt ? ` เมื่อ ${formatThaiDate(state.updatedAt)}` : ""}`
+    : null;
+
+  return (
+    <>
+      <PageHead
+        backHref="/app/site"
+        title="จัดการหน้าเกี่ยวกับเรา"
+      />
+      <AboutEditor
+        initial={state.values}
+        hasDraft={state.hasDraft}
+        hasPublished={state.hasPublished}
+        canManage={can(actor, "content.manage")}
+        canPublish={can(actor, "content.publish")}
+        isLastEditor={state.authorId === actor.id}
+        lastEditorText={lastEditorText}
+      />
+    </>
+  );
+}

@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { coerceLegacyAbout, emptyAboutSetting } from "../about";
+import type { AboutSetting } from "../about";
 import { SiteContentError } from "./errors";
 import { FACEBOOK_DEFAULTS, parseFacebookPageUrl } from "../facebook";
 import { MAP_EMBED_DEFAULT, parseMapEmbedUrl } from "../map";
@@ -290,17 +292,7 @@ export type FacebookSetting = { enabled: boolean; pageUrl: string; heading: stri
 export type StatsSetting = { items: { value: string; unit: string; label: string }[] };
 export type ContactSetting = { address: string; phone: string; email: string; hours: string; lineOa: string; mapUrl: string | null };
 export type SocialSetting = { items: { label: string; href: string }[] };
-export type AboutSetting = {
-  history: string;
-  vision: string;
-  mission: string[];
-  board: string;
-  team: string;
-  /** ใบอนุญาตจัดตั้ง */
-  licenseMediaId: string | null;
-  /** โฉนดที่ดิน */
-  deedMediaId: string | null;
-};
+export type { AboutSetting };
 export type DonateSetting = { note: string; bankName: string; accountName: string; accountNo: string; promptPay: string };
 
 export type SettingValues = {
@@ -455,15 +447,18 @@ const settingSchemas = {
   }),
   about: z
     .object({
-      history: optional("ประวัติ", 4000),
-      vision: optional("วิสัยทัศน์", 500),
-      mission: optional("พันธกิจ", 2000),
+      history: optional("ประวัติ", 8000),
+      vision: optional("วิสัยทัศน์", 1000),
+      mission: optional("พันธกิจ", 4000),
       board: optional("คณะกรรมการ", 2000),
       team: optional("ทีมงาน", 2000),
       licenseMediaId: mediaId("ใบอนุญาตจัดตั้ง"),
       deedMediaId: mediaId("โฉนดที่ดิน"),
     })
-    .transform((v) => ({ ...v, mission: splitLines(v.mission) })),
+    .transform((v): AboutSetting => {
+      const coerced = coerceLegacyAbout({ ...v, mission: splitLines(v.mission) });
+      return coerced ?? emptyAboutSetting();
+    }),
   donate: z.object({
     note: optional("ข้อความแจ้งผู้บริจาค", 500),
     bankName: optional("ธนาคาร", 120),
@@ -482,6 +477,7 @@ export function parseSetting<K extends SettingKey>(key: K, values: FormValues): 
 /** ตรวจค่าที่เก็บไว้ในฐานข้อมูลก่อนนำไปแสดง ค่าที่รูปร่างผิดถือว่าไม่มี */
 export function readStoredSetting<K extends SettingKey>(key: K, stored: unknown): SettingValues[K] | null {
   if (stored === null || typeof stored !== "object") return null;
+  if (key === "about") return coerceLegacyAbout(stored) as SettingValues[K] | null;
   const form = settingToForm(key, stored);
   try {
     return parseSetting(key, form);

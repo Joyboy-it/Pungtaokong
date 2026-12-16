@@ -38,6 +38,7 @@ import ProjectPage from "@/app/(public)/(site)/projects/[slug]/page";
 import SponsorsPage from "@/app/(public)/(site)/sponsors/page";
 import StoriesPage from "@/app/(public)/(site)/stories/page";
 import * as data from "@/app/(public)/(site)/site-data";
+import { emptyAboutSetting } from "@/modules/site-content";
 import { resolveConfig } from "@/app/(public)/(site)/config";
 import { BOOKS, NEWS, PROJECTS, page } from "../helpers/site-fixtures";
 
@@ -63,43 +64,48 @@ describe("site pages", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(title);
   });
 
-  it("the about page shows the sample sections and hides the license until images are published", async () => {
+  it("the about page shows the sample sections and hides the license until documents are published", async () => {
     const { container } = render(await AboutPage());
-    for (const id of ["history", "vision", "board", "team"]) {
+    for (const id of ["history", "vision", "board", "directory"]) {
       expect(container.querySelector(`#${id}`), id).not.toBeNull();
     }
     expect(container.querySelector("#license")).toBeNull();
   });
 
-  it("the about page shows the establishment license before the land deed", async () => {
+  it("the about page shows documents in order and opens/closes the zoom dialog", async () => {
+    const user = userEvent.setup();
     vi.mocked(data.getConfig).mockResolvedValueOnce(
       resolveConfig({
         about: {
+          ...emptyAboutSetting(),
           history: "ประวัติของเรา",
-          vision: "",
-          mission: [],
-          board: "",
-          team: "",
-          licenseMediaId: "00000000-0000-4000-8000-000000000001",
-          deedMediaId: "00000000-0000-4000-8000-000000000002",
+          documents: [
+            { title: "ใบอนุญาตจัดตั้ง", mediaId: "00000000-0000-4000-8000-000000000001" },
+            { title: "เอกสารจดทะเบียน", mediaId: "00000000-0000-4000-8000-000000000002" },
+          ],
         },
       }),
     );
     const { container } = render(await AboutPage());
     const images = container.querySelectorAll("#license img");
-    expect(images[0]?.getAttribute("alt")).toBe("ใบอนุญาตจัดตั้งมูลนิธิ");
+    expect(images[0]?.getAttribute("alt")).toBe("ใบอนุญาตจัดตั้ง");
     expect(images[0]?.getAttribute("src")).toBe("/media/00000000-0000-4000-8000-000000000001");
-    expect(images[1]?.getAttribute("alt")).toBe("โฉนดที่ดินของมูลนิธิ");
+    expect(images[1]?.getAttribute("alt")).toBe("เอกสารจดทะเบียน");
     expect(images[1]?.getAttribute("src")).toBe("/media/00000000-0000-4000-8000-000000000002");
+
+    await user.click(screen.getByRole("button", { name: "ขยายภาพ ใบอนุญาตจัดตั้ง" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "ปิด" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("the about page hides sections the foundation left empty", async () => {
     vi.mocked(data.getConfig).mockResolvedValueOnce(
-      resolveConfig({ about: { history: "ประวัติของเรา", vision: "", mission: [], board: "", team: "", licenseMediaId: null, deedMediaId: null } }),
+      resolveConfig({ about: { ...emptyAboutSetting(), history: "ประวัติของเรา" } }),
     );
     const { container } = render(await AboutPage());
     expect(container.querySelector("#history")).not.toBeNull();
-    for (const id of ["vision", "board", "team", "license"]) expect(container.querySelector(`#${id}`), id).toBeNull();
+    for (const id of ["vision", "board", "directory", "license"]) expect(container.querySelector(`#${id}`), id).toBeNull();
   });
 
   it("the donate page shows channels and says online payment is not available", async () => {

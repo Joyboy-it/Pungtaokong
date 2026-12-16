@@ -1,5 +1,5 @@
 import { FACEBOOK_DEFAULTS } from "@/modules/site-content";
-import type { SettingValues } from "@/modules/site-content";
+import type { AboutSetting, SettingValues } from "@/modules/site-content";
 import { ABOUT, CONTACT, DONATE_CHANNELS, HERO, NOTICE, SOCIAL_LINKS, STATS } from "./content";
 import { resolveIdentity } from "./identity";
 import type { Identity } from "./identity";
@@ -25,7 +25,7 @@ export type SiteConfig = {
   /** mapUrl = null คือไม่แสดงแผนที่ */
   contact: { address: string; phone: string; email: string; hours: string; lineOa: string; mapUrl: string | null };
   social: { label: string; href: string }[];
-  about: { history: string; vision: string; mission: string[]; board: string; team: string; licenseMediaId: string | null; deedMediaId: string | null };
+  about: AboutSetting;
   donate: { note: string; bankName: string; accountName: string; accountNo: string; promptPay: string };
 };
 

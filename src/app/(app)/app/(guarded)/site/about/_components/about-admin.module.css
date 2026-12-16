@@ -1,0 +1,451 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+/* โครงหน้า: เมนูลัดไปแต่ละส่วนด้านซ้าย (บนคอม) และฟอร์มด้านขวา */
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.formCol {
+  min-width: 0;
+}
+
+.toc {
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+}
+
+.tocTitle {
+  margin: 0 0 var(--space-xs);
+  color: var(--color-muted-foreground);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.tocList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tocLink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tocLink:hover {
+  background: var(--color-muted);
+}
+
+.tocLink:focus-visible {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.tocLink svg {
+  flex: none;
+  color: var(--color-primary);
+}
+
+.tocText {
+  flex: 1;
+  min-width: 0;
+}
+
+.tocCount {
+  flex: none;
+  min-width: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--color-muted);
+  color: var(--color-primary);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* แถบสถานะด้านบน */
+.statusBar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+}
+
+.statusTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.statusActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+/* การ์ดแต่ละส่วนของหน้า */
+.sectionCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-lg);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  scroll-margin-top: 88px;
+}
+
+.sectionHead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: var(--space-sm);
+  border-bottom: 2px solid var(--color-muted);
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+  color: var(--color-primary);
+  font-size: var(--fs-h2);
+  font-weight: 700;
+}
+
+.sectionTitle svg {
+  flex: none;
+}
+
+.twoCol,
+.splitCol {
+  display: grid;
+  gap: var(--space-md);
+  align-items: start;
+}
+
+.timelineFields {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+/* รายการที่เพิ่ม/ลบ/เรียงลำดับได้ (ไทม์ไลน์ ชุดกรรมการ กลุ่มทำเนียบ เอกสาร) */
+.itemList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.itemBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: var(--space-md);
+  border: 1px solid var(--color-divider);
+  border-left: 5px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+}
+
+.itemHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.itemLabel {
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+/* ปุ่มจัดการในแถว: ลดความสูงลงให้กะทัดรัดแต่ยังกดง่าย */
+.rowActions,
+.personControls {
+  --button-height: 44px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.rowActions button,
+.personControls button {
+  padding: 0 12px;
+  font-size: var(--fs-small);
+}
+
+.rowActions button svg,
+.personControls button svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* รายชื่อบุคคลในแต่ละชุด/กลุ่ม */
+.personBlock {
+  gap: var(--space-sm);
+  padding-top: var(--space-sm);
+  border-top: 1px dashed var(--color-border-control);
+}
+
+.personHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  --button-height: 44px;
+}
+
+.personHead button {
+  padding: 0 12px;
+  font-size: var(--fs-small);
+}
+
+.personHead button svg {
+  width: 20px;
+  height: 20px;
+}
+
+.personCount {
+  margin: 0;
+  color: var(--color-foreground);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.personList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.personRow {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-control);
+  background: var(--color-card);
+}
+
+.personIndex {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--color-muted);
+  color: var(--color-primary);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bulkBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+  border: 1px dashed var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-card);
+}
+
+.iconChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--space-xs);
+}
+
+.iconChoice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-xs);
+  min-height: var(--control-height);
+  padding: 8px 12px;
+  border: 2px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.iconChoice[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: #f0fdf4;
+  color: var(--color-accent);
+}
+
+.iconChoice:focus-visible {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.iconChoice:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.fieldLegend {
+  margin: 0 0 var(--space-xs);
+  font-weight: 700;
+  color: var(--color-foreground);
+}
+
+.imageBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.imagePreview {
+  max-width: min(100%, 320px);
+  max-height: 220px;
+  height: auto;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-control);
+  background: var(--color-muted);
+  object-fit: contain;
+}
+
+.fileInput {
+  min-height: var(--control-height);
+  font: inherit;
+  font-size: var(--fs-body);
+}
+
+.footerBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+}
+
+.previewFrame {
+  margin-top: var(--space-md);
+  overflow: hidden;
+  border: 2px dashed var(--color-border-control);
+  border-radius: var(--radius-card);
+}
+
+@media (max-width: 640px) {
+  .rowActions button,
+  .personControls button,
+  .personHead button {
+    width: auto;
+    flex: 1 1 auto;
+  }
+}
+
+@media (min-width: 768px) {
+  .statusBar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .twoCol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .timelineFields {
+    grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+  }
+
+  .personRow {
+    grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  .personIndex {
+    align-self: end;
+    margin-bottom: 8px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .layout {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--space-lg);
+  }
+
+  .formCol {
+    flex: 1;
+  }
+
+  .toc {
+    position: sticky;
+    top: 88px;
+    flex: none;
+    width: 250px;
+    padding: var(--space-md);
+  }
+
+  .tocList {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  .splitCol {
+    grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr);
+  }
+
+  .itemGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+    align-items: start;
+  }
+
+  /* แถบบันทึกลอยติดขอบล่างตอนเลื่อนฟอร์มยาว */
+  .footerBar {
+    position: sticky;
+    bottom: 16px;
+    z-index: 20;
+    box-shadow: 0 8px 24px rgb(15 23 42 / 0.18);
+  }
+}

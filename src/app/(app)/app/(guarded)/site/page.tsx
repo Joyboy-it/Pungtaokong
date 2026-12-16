@@ -1,4 +1,4 @@
-import { BookOpen, Eye, FileText, Globe, Newspaper, Quote, Settings2, Handshake } from "lucide-react";
+import { BookOpen, Eye, FileText, Globe, Landmark, Newspaper, Quote, Settings2, Handshake } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { withTransaction } from "@/lib/db";
@@ -26,10 +26,16 @@ export default async function SiteHubPage() {
   const actor = await requirePageActor();
   if (!can(actor, "content.manage") && !can(actor, "content.publish")) return <NoAccess />;
 
-  const { counts, settingDrafts } = await withTransaction(async (tx) => ({
-    counts: await siteContent.contentCounts(tx, actor, CONTENT_KINDS),
-    settingDrafts: (await siteContent.listSettingCards(tx, actor)).filter((card) => card.hasDraft).length,
-  }));
+  const { counts, settingDrafts, aboutDraft, aboutPublished } = await withTransaction(async (tx) => {
+    const cards = await siteContent.listSettingCards(tx, actor);
+    const aboutCard = cards.find((card) => card.key === "about");
+    return {
+      counts: await siteContent.contentCounts(tx, actor, CONTENT_KINDS),
+      settingDrafts: cards.filter((card) => card.key !== "about" && card.hasDraft).length,
+      aboutDraft: Boolean(aboutCard?.hasDraft),
+      aboutPublished: Boolean(aboutCard?.hasPublished),
+    };
+  });
   const canPublish = can(actor, "content.publish");
 
   return (
@@ -72,14 +78,27 @@ export default async function SiteHubPage() {
       <h2 className={styles.sectionTitle}>หน้าเว็บ</h2>
       <ul className={styles.hub}>
         <li>
+          <Link href="/app/site/about" className={styles.hubCard}>
+            <span className={styles.hubTitle}>
+              <Landmark size={28} strokeWidth={1.75} aria-hidden="true" />
+              หน้าเกี่ยวกับเรา
+            </span>
+            <span className={styles.hubText}>ประวัติและไทม์ไลน์ · วิสัยทัศน์และพันธกิจ · คณะกรรมการ · ทำเนียบ · ใบอนุญาตและการจดทะเบียน</span>
+            <span className={styles.hubCount}>
+              {aboutDraft ? "มีฉบับร่างรอเผยแพร่" : aboutPublished ? "แสดงอยู่ · ไม่มีรายการค้าง" : "ยังไม่เคยตั้งค่า"}
+            </span>
+          </Link>
+        </li>
+        <li>
           <Link href="/app/site/settings" className={styles.hubCard}>
             <span className={styles.hubTitle}>
               <Settings2 size={28} strokeWidth={1.75} aria-hidden="true" />
               ตั้งค่าหน้าเว็บ
             </span>
             <span className={styles.hubText}>
-              {Object.values(SETTING_SPECS)
-                .map((card) => card.label)
+              {Object.entries(SETTING_SPECS)
+                .filter(([key]) => key !== "about")
+                .map(([, card]) => card.label)
                 .join(" · ")}
             </span>
             <span className={styles.hubCount}>{settingDrafts > 0 ? `ฉบับร่าง ${settingDrafts} การ์ด` : "ไม่มีรายการค้าง"}</span>

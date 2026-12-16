@@ -85,6 +85,7 @@ describe("site hub", () => {
     expect(text).toContain("ฉบับร่าง 2 รายการ");
     expect(text).toContain("ตั้งค่าหน้าเว็บ");
     expect(text).toContain("ฉบับร่าง 1 การ์ด");
+    expect(screen.getByRole("link", { name: /หน้าเกี่ยวกับเรา/ }).getAttribute("href")).toBe("/app/site/about");
     expect(screen.queryByRole("link", { name: /บอร์ดประกาศ/ })).toBeNull();
   });
 

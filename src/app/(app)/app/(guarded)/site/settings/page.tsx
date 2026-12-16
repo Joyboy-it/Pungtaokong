@@ -1,4 +1,4 @@
-import { CheckCircle2, Eye, FileEdit } from "lucide-react";
+import { CheckCircle2, Eye, FileEdit, Landmark } from "lucide-react";
 import { withTransaction } from "@/lib/db";
 import { formatThaiDate } from "@/lib/time";
 import { can, displayNames } from "@/modules/identity";
@@ -58,15 +58,28 @@ export default async function SiteSettingsPage() {
                       {card.updatedAt ? ` เมื่อ ${formatThaiDate(card.updatedAt)}` : ""}
                     </p>
                   ) : null}
-                  <SettingCardForm
-                    settingKey={card.key}
-                    fields={spec.fields}
-                    initial={card.values}
-                    hasDraft={card.hasDraft}
-                    canManage={can(actor, "content.manage")}
-                    canPublish={can(actor, "content.publish")}
-                    isLastEditor={card.authorId === actor.id}
-                  />
+                  {card.key === "about" ? (
+                    <div className={styles.actions}>
+                      <LinkButton href="/app/site/about" icon={Landmark}>
+                        เปิดหน้าจัดการเกี่ยวกับเรา
+                      </LinkButton>
+                      {card.hasDraft ? (
+                        <LinkButton href="/app/site/about/preview" variant="secondary" icon={Eye}>
+                          ดูตัวอย่างหน้าเกี่ยวกับเรา
+                        </LinkButton>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <SettingCardForm
+                      settingKey={card.key}
+                      fields={spec.fields}
+                      initial={card.values}
+                      hasDraft={card.hasDraft}
+                      canManage={can(actor, "content.manage")}
+                      canPublish={can(actor, "content.publish")}
+                      isLastEditor={card.authorId === actor.id}
+                    />
+                  )}
                 </div>
               </details>
             </li>

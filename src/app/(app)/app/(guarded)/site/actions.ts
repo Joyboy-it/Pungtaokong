@@ -99,3 +99,15 @@ export async function publishSettingAction(input: { key: string }): Promise<Acti
   if (!key.success) return INVALID_INPUT;
   return run("content.publish", (tx, actor) => siteContent.publishSetting(tx, actor, key.data));
 }
+
+export async function saveAboutAction(input: unknown): Promise<ActionResult> {
+  return run("content.manage", (tx, actor) => siteContent.saveAboutDraft(tx, actor, input));
+}
+
+export async function publishAboutAction(): Promise<ActionResult> {
+  return run("content.publish", (tx, actor) => siteContent.publishSetting(tx, actor, "about"));
+}
+
+export async function discardAboutDraftAction(): Promise<ActionResult> {
+  return run("content.manage", (tx, actor) => siteContent.discardSettingDraft(tx, actor, "about"));
+}

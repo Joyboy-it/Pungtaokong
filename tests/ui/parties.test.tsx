@@ -90,7 +90,7 @@ describe("PartyForm", () => {
     const user = userEvent.setup();
     render(<PartyForm />);
     await user.click(screen.getByRole("button", { name: "บันทึกบุคคลภายนอก" }));
-    expect(screen.getAllByText("กรุณากรอกชื่อ")).toHaveLength(2);
+    expect(screen.getAllByText("กรุณากรอกชื่อหรือชื่อร้าน")).toHaveLength(2);
     expect(mocks.createPartyAction).not.toHaveBeenCalled();
   });
 
@@ -98,7 +98,7 @@ describe("PartyForm", () => {
     const user = userEvent.setup();
     render(<PartyForm />);
     await user.click(screen.getByRole("radio", { name: /บริษัทหรือร้านค้า/ }));
-    await user.type(screen.getByLabelText("ชื่อ"), "ร้านทองดี");
+    await user.type(screen.getByLabelText("ชื่อหรือบริษัท/ร้านค้า"), "ร้านทองดี");
     await user.type(screen.getByLabelText("เบอร์โทรศัพท์"), "0812345678");
     await user.click(screen.getByRole("button", { name: "บันทึกบุคคลภายนอก" }));
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/app/parties/11111111-1111-4111-8111-111111111111"));
@@ -108,7 +108,7 @@ describe("PartyForm", () => {
   it("returns to the page that sent the user here, carrying the new person", async () => {
     const user = userEvent.setup();
     render(<PartyForm returnTo="/app/auction/sales/new?event=abc" />);
-    await user.type(screen.getByLabelText("ชื่อ"), "คุณใหม่");
+    await user.type(screen.getByLabelText("ชื่อหรือบริษัท/ร้านค้า"), "คุณใหม่");
     await user.click(screen.getByRole("button", { name: "บันทึกบุคคลภายนอก" }));
     await waitFor(() =>
       expect(mocks.push).toHaveBeenCalledWith("/app/auction/sales/new?event=abc&bidder=11111111-1111-4111-8111-111111111111"),

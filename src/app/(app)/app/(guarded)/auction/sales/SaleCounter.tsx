@@ -1,7 +1,7 @@
 "use client";
 
 import Decimal from "decimal.js";
-import { LayoutGrid, Receipt, Save, Send, Trash2, UserRound } from "lucide-react";
+import { Banknote, Calculator, Info, LayoutGrid, Receipt, Save, Send, ShoppingBag } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
@@ -11,19 +11,18 @@ import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { DateField } from "@/ui/DateField";
-import { MoneyField } from "@/ui/MoneyField";
 import { NoticeDialog } from "@/ui/NoticeDialog";
 import { RadioCards } from "@/ui/RadioCards";
 import { SelectField } from "@/ui/SelectField";
 import { TextField } from "@/ui/TextField";
-import { thaiDay } from "../../format";
 import { PageHead } from "../../PageHead";
-import { PanelHead } from "../../expenses/[id]/edit/PanelHead";
 import { actSaleAction, createSaleDraftAction, saveSaleAction } from "../actions";
 import type { BidderChoice, ProductChoice } from "../actions";
 import { addDays } from "../dates";
 import { DAY } from "../labels";
-import { BidderPicker } from "./[id]/edit/BidderPicker";
+import { BillLine } from "./BillLine";
+import { PanelBar } from "./PanelBar";
+import { PartyBar } from "./PartyBar";
 import { ProductBoard } from "./ProductBoard";
 import { DEFAULT_DUE_DAYS, autosavePatch, billTotal, blankForm, canCreate, fullPatch, rowAmount, validateSale } from "./sale-draft";
 import type { Problems, Row, SaleForm, SalePatch } from "./sale-draft";
@@ -48,6 +47,8 @@ type Props = {
   initialBidder?: BidderChoice;
   draft?: Draft;
   backHref: string;
+  /** รหัสสินค้าที่ขายบ่อย (มากไปน้อย) ใช้เป็นแถวลัดในแผงเลือกสินค้า */
+  frequentIds?: string[];
 };
 
 const FAILED = "เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง";
@@ -80,7 +81,7 @@ function errorItems(errors: Problems): { id: string; message: string }[] {
   return items;
 }
 
-export function SaleCounter({ bidders, products, cashAccounts, initialBidder, draft, backHref }: Props) {
+export function SaleCounter({ bidders, products, cashAccounts, initialBidder, draft, backHref, frequentIds }: Props) {
   const router = useRouter();
   const today = bangkokDate(new Date());
   const [id, setId] = useState<string | null>(draft?.id ?? null);
@@ -168,6 +169,11 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
     }, 0);
   }
 
+  /** มือถือ: เลื่อนระหว่างส่วนเลือกสินค้ากับส่วนบิล (ไม่เคลื่อนไหวแบบนุ่ม เคารพผู้ที่ลดการเคลื่อนไหว) */
+  function jumpTo(sectionId: string) {
+    document.getElementById(sectionId)?.scrollIntoView?.({ block: "start" });
+  }
+
   /** ทำงานที่คุยกับเซิร์ฟเวอร์ครั้งละหนึ่งงาน ผิดพลาดแสดงเป็นข้อความถาวร */
   async function guarded(work: () => Promise<boolean>): Promise<boolean> {
     if (busy.current) return false;
@@ -209,13 +215,12 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
   function addProduct(productId: string) {
     const product = products.find((item) => item.id === productId);
     if (!product) return;
-    const price = new Decimal(product.salePrice);
     const row: Row = {
       key: nextKey(),
       productId,
       name: product.name,
       location: product.location,
-      price: price.gt(0) ? formatThb(price) : "",
+      price: "",
       quantity: "1",
       note: "",
     };
@@ -286,125 +291,63 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
         {error ? <Banner tone="error">{error}</Banner> : null}
       </div>
 
-      <div className={styles.work}>
-        <section className={`${styles.panel} ${styles.pickPanel}`} aria-labelledby="panel-pick">
-          <PanelHead id="panel-pick" icon={LayoutGrid} tone="green" title="เลือกสินค้า" hint="กดสินค้าเพื่อเพิ่มลงบิล กดซ้ำเพื่อเพิ่มอีกบรรทัด" />
-          <ProductBoard products={products} counts={counts} onAdd={addProduct} />
-        </section>
-      </div>
+      <PartyBar
+        locked={locked}
+        heldOn={form.heldOn}
+        bidder={bidder}
+        bidders={bidders}
+        errors={errors}
+        addHref={addHref}
+        onDateChange={changeDate}
+        onBidderSelect={(value) => {
+          setBidder(value);
+          update({ bidderId: value.id });
+        }}
+      />
 
-      <div className={styles.side}>
-        <section id="section-party" className={`${styles.panel} ${styles.partyPanel}`} aria-labelledby="panel-party">
-          <PanelHead id="panel-party" icon={UserRound} tone="violet" title="วันที่ประมูลและผู้ชนะ" />
-          {locked ? (
-            <>
-              <dl className={styles.summary}>
-                <div className={styles.summaryRow}>
-                  <dt>วันที่ประมูล</dt>
-                  <dd>{thaiDay(form.heldOn)}</dd>
-                </div>
-                <div className={styles.summaryRow}>
-                  <dt>ผู้ประมูล</dt>
-                  <dd>{bidder?.name}</dd>
-                </div>
-              </dl>
-              <p className={styles.statusNote}>เปลี่ยนวันที่ประมูลหรือผู้ประมูลไม่ได้หลังบันทึกร่างแล้ว หากเลือกผิด ให้สร้างยอดขายใหม่</p>
-            </>
-          ) : (
-            <>
-              <DateField
-                id="sale-date"
-                label="วันที่ประมูล"
-                helper="ใช้เป็นวันที่รับรู้ยอดขาย เลือกวันในอนาคตไม่ได้"
-                shortcuts={false}
-                value={form.heldOn}
-                onChange={changeDate}
-                error={errors.heldOn}
-              />
-              <BidderPicker
-                selected={bidder}
-                initial={bidders}
-                onSelect={(value) => {
-                  setBidder(value);
-                  update({ bidderId: value.id });
-                }}
-                error={errors.bidder}
-                addHref={addHref}
-              />
-            </>
-          )}
+      <section id="section-pick" className={`${styles.panel} ${styles.pickPanel}`} aria-labelledby="panel-pick">
+        <PanelBar id="panel-pick" icon={ShoppingBag} title="เลือกสินค้า" />
+        <div className={styles.panelBody}>
+          <p className={styles.panelHint}>กดสินค้าเพื่อเพิ่มลงบิล กดซ้ำเพื่อเพิ่มอีกบรรทัด</p>
+          <ProductBoard products={products} counts={counts} onAdd={addProduct} {...(frequentIds ? { frequentIds } : {})} />
+        </div>
+      </section>
+
+      <aside className={styles.ticket} aria-label="ใบรายการ">
+        <section id="section-lines" className={styles.panel} aria-labelledby="panel-bill">
+          <PanelBar id="panel-bill" icon={Receipt} title="บิลยอดขาย" aside={`${form.rows.length} รายการ`} />
+          <div className={styles.panelBody}>
+            <Button variant="secondary" icon={LayoutGrid} className={styles.toPick} onClick={() => jumpTo("section-pick")}>
+              กลับไปเลือกสินค้า
+            </Button>
+            {errors.items ? <p className={styles.fieldError}>{errors.items}</p> : null}
+            {form.rows.length === 0 ? <p className={styles.empty}>ยังไม่มีรายการ กดสินค้าเพื่อเพิ่มลงบิล</p> : null}
+            <div className={styles.lineList}>
+              {form.rows.map((row, index) => (
+                <BillLine
+                  key={row.key}
+                  index={index}
+                  row={row}
+                  problem={rowErrors[row.key]}
+                  amount={rowAmount(row)}
+                  onChange={(patch) => changeRow(row.key, patch)}
+                  onRemove={() => update({ rows: form.rows.filter((item) => item.key !== row.key) })}
+                />
+              ))}
+            </div>
+          </div>
         </section>
 
-        <aside className={styles.ticket} aria-label="ใบรายการ">
-          <div className={styles.ticketBody}>
-            <section id="section-lines" aria-labelledby="panel-bill">
-              <PanelHead id="panel-bill" icon={Receipt} tone="blue" title="บิลยอดขาย" aside={`${form.rows.length} รายการ`} />
-              {errors.items ? <p className={styles.fieldError}>{errors.items}</p> : null}
-              {form.rows.length === 0 ? <p className={styles.empty}>ยังไม่มีรายการ กดสินค้าเพื่อเพิ่มลงบิล</p> : null}
-              <div className={styles.lineList}>
-                {form.rows.length > 0 ? (
-                  <div className={styles.lineHead} aria-hidden="true">
-                    <span>สินค้า</span>
-                    <span>หมายเหตุ</span>
-                    <span>จำนวน</span>
-                    <span>ราคา</span>
-                    <span>ยอดรวม</span>
-                    <span />
-                  </div>
-                ) : null}
-                {form.rows.map((row, index) => {
-                  const problem = rowErrors[row.key];
-                  const amount = rowAmount(row);
-                  return (
-                    <section key={row.key} className={styles.lineBox} aria-label={`รายการที่ ${index + 1}`}>
-                      <h3 id={`line-name-${row.key}`} className={styles.lineName} tabIndex={-1}>
-                        {row.name}
-                        <span className={styles.lineWhere}>{row.location ?? "ไม่ระบุสถานที่"}</span>
-                      </h3>
-                      <div className={styles.lineNote}>
-                        <TextField label="หมายเหตุ (ไม่บังคับ)" value={row.note} onChange={(e) => changeRow(row.key, { note: e.target.value })} autoComplete="off" />
-                      </div>
-                      <div className={styles.lineQty}>
-                        <TextField
-                          id={`line-qty-${row.key}`}
-                          label="จำนวน"
-                          value={row.quantity}
-                          inputMode="numeric"
-                          onChange={(e) => changeRow(row.key, { quantity: e.target.value })}
-                          autoComplete="off"
-                          error={problem?.quantity}
-                        />
-                      </div>
-                      <div className={styles.linePrice}>
-                        <MoneyField id={`line-price-${row.key}`} label="ราคา (บาท)" value={row.price} onChange={(value) => changeRow(row.key, { price: value })} error={problem?.price} />
-                      </div>
-                      <p className={styles.lineTotal}>
-                        <span className={styles.lineTotalLabel}>{`ยอดรวมของบรรทัดที่ ${index + 1}`}</span>
-                        <span>{amount ? `${formatThb(amount)} บาท` : "–"}</span>
-                      </p>
-                      <Button
-                        variant="secondary"
-                        icon={Trash2}
-                        className={styles.lineDelete}
-                        aria-label={`ลบบรรทัดที่ ${index + 1}`}
-                        onClick={() => update({ rows: form.rows.filter((item) => item.key !== row.key) })}
-                      >
-                        ลบ
-                      </Button>
-                      {problem?.product ? <p className={styles.fieldError}>{problem.product}</p> : null}
-                    </section>
-                  );
-                })}
-              </div>
-            </section>
-
+        <section id="section-payment" className={`${styles.panel} ${styles.payCard}`} aria-labelledby="panel-payment">
+          <PanelBar id="panel-payment" icon={Banknote} tone="green" title="การรับเงิน" />
+          <div className={styles.payBody}>
             <RadioCards
               name="settlement"
               legend="วิธีรับเงินตอนขาย"
               value={form.settlement}
               options={[
-                { value: "installment", label: "ผ่อนชำระ", hint: "บันทึกยอดขายก่อน แล้วรับเงินทีหลัง" },
                 { value: "cash", label: "เงินสดเต็มจำนวน", hint: "ผู้ตรวจบันทึกยอดขายและรับเงินสดพร้อมกัน" },
+                { value: "installment", label: "ผ่อนชำระ", hint: "บันทึกยอดขายก่อน แล้วรับเงินทีหลัง" },
               ]}
               onChange={(value) => update({ settlement: value })}
             />
@@ -431,37 +374,35 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
               error={errors.dueOn}
             />
             <TextField label="หมายเหตุ" helper="ไม่บังคับ" value={form.note} onChange={(e) => update({ note: e.target.value })} autoComplete="off" />
-            <div className={styles.recap}>
-              <h3>สรุปก่อนส่ง</h3>
-              <dl className={styles.summary}>
-                <div className={styles.summaryRow}>
-                  <dt>ผู้ประมูล</dt>
-                  <dd>{bidder?.name ?? "ยังไม่ระบุ"}</dd>
-                </div>
-                <div className={styles.summaryRow}>
-                  <dt>วันที่ประมูล</dt>
-                  <dd>{DAY.test(form.heldOn) ? thaiDay(form.heldOn) : "ยังไม่ระบุ"}</dd>
-                </div>
-                <div className={styles.summaryRow}>
-                  <dt>จำนวนบรรทัด</dt>
-                  <dd>{form.rows.length}</dd>
-                </div>
-              </dl>
-            </div>
           </div>
-          <div className={styles.ticketBar}>
-            <p className={styles.ticketTotal} aria-live="polite">
-              รวม {total} บาท
+        </section>
+      </aside>
+
+      <div className={styles.bar}>
+        <div className={styles.barMain}>
+          <div className={styles.totalRow}>
+            <p id="sale-total" className={styles.ticketTotal} aria-live="polite">
+              <Calculator size={30} strokeWidth={2} aria-hidden="true" className={styles.totalIcon} />
+              <span className={styles.totalLabel}>รวมทั้งสิ้น</span>{" "}
+              <span className={styles.totalValue}>{total} บาท</span>
             </p>
-            <Button variant="secondary" icon={Save} pending={pending} onClick={saveDraft}>
-              บันทึกร่าง
-            </Button>
-            <Button icon={Send} pending={pending} onClick={requestSubmit}>
-              ส่งตรวจสอบ
-            </Button>
-            <p className={styles.note}>ส่งตรวจสอบแล้วแก้ไขยอดขายนี้ไม่ได้ ผู้ตรวจสอบจะตรวจต่อ</p>
+            {form.rows.length > 0 ? (
+              <Button variant="secondary" icon={Receipt} className={styles.toBill} onClick={() => jumpTo("section-lines")}>
+                {`ดูบิล (${form.rows.length})`}
+              </Button>
+            ) : null}
           </div>
-        </aside>
+          <Button variant="secondary" icon={Save} pending={pending} onClick={saveDraft}>
+            บันทึกร่าง
+          </Button>
+          <Button icon={Send} pending={pending} onClick={requestSubmit}>
+            ส่งตรวจสอบ
+          </Button>
+        </div>
+        <p className={styles.note}>
+          <Info size={22} strokeWidth={2} aria-hidden="true" />
+          <span>ส่งตรวจสอบแล้วแก้ไขยอดขายนี้ไม่ได้ ผู้ตรวจสอบจะตรวจต่อ</span>
+        </p>
       </div>
 
       {problemsOpen && problems.length > 0 ? (

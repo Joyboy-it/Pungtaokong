@@ -14,7 +14,12 @@ export const auction = {
     get: products.get,
     list: products.list,
     listActive: products.listActive,
+    locations: products.locations,
+    popularIds: products.popularIds,
     remove: products.remove,
+    setPhoto: products.setPhoto,
+    removePhoto: products.removePhoto,
+    openPhoto: products.openPhoto,
   },
   reports: {
     summary: reports.summary,

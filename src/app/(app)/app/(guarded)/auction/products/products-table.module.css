@@ -9,16 +9,14 @@
   display: none;
 }
 
-.stack,
-.pair {
+.stack {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
   min-width: 0;
 }
 
-.stack > *,
-.pair > * {
+.stack > * {
   margin-bottom: 0;
 }
 
@@ -44,7 +42,7 @@
 
 .table {
   width: 100%;
-  min-width: 46rem;
+  min-width: 52rem;
   border-collapse: collapse;
   background: var(--color-card);
   border: 1px solid var(--color-divider);
@@ -73,29 +71,79 @@
 .name {
   color: var(--color-primary);
   font-weight: 700;
-  text-decoration: none;
 }
 
 .code {
+  margin: 0;
   color: var(--color-muted-foreground);
   font-size: var(--fs-small);
   font-variant-numeric: tabular-nums;
 }
 
-.money,
-.moneyHead {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+.thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.editButton {
+  --button-height: 44px;
   white-space: nowrap;
 }
 
-.money {
+.card {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: var(--space-md);
+  padding: var(--space-md);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+}
+
+.card > .thumb {
+  align-self: start;
+  width: 5rem;
+  height: 5rem;
+}
+
+.card > .editButton {
+  grid-column: 1 / -1;
+}
+
+.cardText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.cardText > * {
+  margin: 0;
+}
+
+.cardName {
+  font-size: var(--fs-body);
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
-.qty {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.cardFor {
+  color: var(--color-muted-foreground);
 }
 
 .mark {
@@ -145,7 +193,8 @@
   }
 
   .titles,
-  .withForm .table tbody {
+  .withForm .table tbody,
+  .addRow .addSkip {
     display: none;
   }
 }
@@ -163,8 +212,10 @@
     vertical-align: top;
   }
 
-  .pair {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  /* คอลัมน์รูปและปุ่มกว้างพอดีเนื้อหา ปุ่มไม่ตัดบรรทัด */
+  .table th:nth-child(n + 5),
+  .table td:nth-child(n + 5) {
+    width: 1%;
+    white-space: nowrap;
   }
 }

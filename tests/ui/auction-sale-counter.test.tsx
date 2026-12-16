@@ -45,6 +45,7 @@ function renderNew() {
 }
 
 const tile = () => screen.getByRole("button", { name: /พระบูชา/ });
+const total = () => document.getElementById("sale-total")?.textContent ?? "";
 
 async function setDate(user: User, day: string) {
   const date = screen.getByLabelText("วันที่ประมูล");
@@ -52,21 +53,35 @@ async function setDate(user: User, day: string) {
   await user.type(date, day);
 }
 
+const bidderBox = () => screen.getByRole("combobox", { name: "ผู้ประมูล" });
+
+/** เปิดช่องผู้ประมูลแล้วเลือกจากรายการที่ขึ้นมา */
+async function pickBidder(user: User, name: RegExp = /คุณสมชาย ใจดี/) {
+  await user.click(bidderBox());
+  await user.click(await screen.findByRole("option", { name }));
+}
+
+/** กรอกราคาที่ได้จากการประมูล ช่องเริ่มว่างเพราะไม่ได้เอาราคาจากทะเบียนสินค้า */
+async function typePrice(user: User, amount = "12500") {
+  await user.type(screen.getByLabelText("ราคา (บาท)"), amount);
+}
+
 async function chooseParties(user: User) {
   await setDate(user, HELD_ON);
-  await user.click(screen.getByRole("radio", { name: /คุณสมชาย ใจดี/ }));
+  await pickBidder(user);
 }
 
 describe("SaleCounter", () => {
-  it("adds a bill line with the register price when a product is tapped, and a second line when tapped again", async () => {
+  it("adds a bill line with an empty price when a product is tapped, and a second line when tapped again", async () => {
     const user = userEvent.setup();
     renderNew();
+    expect(tile().textContent).not.toContain("12,500");
     await user.click(tile());
-    expect((screen.getByLabelText("ราคา (บาท)") as HTMLInputElement).value).toBe("12,500.00");
-    expect(screen.getAllByText(/รวม 12,500\.00 บาท/).length).toBeGreaterThanOrEqual(1);
+    expect((screen.getByLabelText("ราคา (บาท)") as HTMLInputElement).value).toBe("");
+    expect(total()).toContain("รวมทั้งสิ้น 0.00 บาท");
     await user.click(tile());
     expect(screen.getAllByLabelText("ราคา (บาท)")).toHaveLength(2);
-    expect(screen.getAllByText(/รวม 25,000\.00 บาท/).length).toBeGreaterThanOrEqual(1);
+    expect(total()).toContain("รวมทั้งสิ้น 0.00 บาท");
     await user.click(screen.getByRole("button", { name: "ลบบรรทัดที่ 2" }));
     expect(screen.getAllByLabelText("ราคา (บาท)")).toHaveLength(1);
   });
@@ -77,6 +92,8 @@ describe("SaleCounter", () => {
     await user.click(tile());
     expect(screen.getByLabelText("ราคา (บาท)").getAttribute("inputmode")).toBe("decimal");
     expect(screen.getByLabelText("จำนวน")).toBeTruthy();
+    expect(screen.queryByLabelText("หมายเหตุ (ไม่บังคับ)")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "เพิ่มหมายเหตุบรรทัดที่ 1" }));
     expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toBeTruthy();
   });
 
@@ -94,6 +111,7 @@ describe("SaleCounter", () => {
     renderNew();
     await chooseParties(user);
     await user.click(tile());
+    await typePrice(user);
     await waitFor(() => expect(mocks.saveSaleAction).toHaveBeenCalled(), { timeout: 4000 });
     expect(mocks.createSaleDraftAction).toHaveBeenCalledWith({ bidderId: BIDDER.id, heldOn: HELD_ON });
     expect(mocks.saveSaleAction).toHaveBeenLastCalledWith({
@@ -110,7 +128,7 @@ describe("SaleCounter", () => {
   it("does not create a draft for an auction date in the future and says so on submit", async () => {
     const user = userEvent.setup();
     renderNew();
-    await user.click(screen.getByRole("radio", { name: /คุณสมชาย ใจดี/ }));
+    await pickBidder(user);
     await setDate(user, "2999-01-01");
     await user.click(tile());
     await new Promise((resolve) => setTimeout(resolve, 1200));
@@ -136,7 +154,6 @@ describe("SaleCounter", () => {
     renderNew();
     await chooseParties(user);
     await user.click(tile());
-    await user.clear(screen.getByLabelText("ราคา (บาท)"));
     await user.click(screen.getByRole("button", { name: "ส่งตรวจสอบ" }));
     expect(screen.getAllByText("กรุณากรอกราคา").length).toBeGreaterThanOrEqual(1);
     expect(mocks.actSaleAction).not.toHaveBeenCalled();
@@ -147,6 +164,7 @@ describe("SaleCounter", () => {
     renderNew();
     await chooseParties(user);
     await user.click(tile());
+    await typePrice(user);
     await user.click(screen.getByRole("radio", { name: /เงินสดเต็มจำนวน/ }));
     await user.click(screen.getByRole("button", { name: "ส่งตรวจสอบ" }));
     expect(screen.getAllByText("กรุณาเลือกบัญชีเงินสด").length).toBeGreaterThanOrEqual(1);
@@ -158,6 +176,7 @@ describe("SaleCounter", () => {
     renderNew();
     await chooseParties(user);
     await user.click(tile());
+    await typePrice(user);
     const due = screen.getByLabelText("วันครบกำหนดชำระ");
     await user.clear(due);
     await user.type(due, "2026-10-01");
@@ -187,6 +206,7 @@ describe("SaleCounter", () => {
     renderNew();
     await chooseParties(user);
     await user.click(tile());
+    await typePrice(user);
     await user.click(screen.getByRole("button", { name: "ส่งตรวจสอบ" }));
 
     const dialog = await screen.findByRole("alertdialog");
@@ -212,6 +232,7 @@ describe("SaleCounter", () => {
     renderNew();
     await chooseParties(user);
     await user.click(tile());
+    await typePrice(user);
     await user.click(screen.getByRole("button", { name: "ส่งตรวจสอบ" }));
     expect(await screen.findByText("บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง")).toBeTruthy();
     expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -224,6 +245,7 @@ describe("SaleCounter", () => {
     renderNew();
     await chooseParties(user);
     await user.click(tile());
+    await typePrice(user);
     await user.click(screen.getByRole("button", { name: "บันทึกร่าง" }));
     await waitFor(() => expect(mocks.saveSaleAction).toHaveBeenCalled());
     await waitFor(() => expect(screen.getByRole("status").textContent).toContain("บันทึกร่างแล้ว"));
@@ -259,5 +281,267 @@ describe("SaleCounter", () => {
     await waitFor(() => expect(mocks.saveSaleAction).toHaveBeenCalled(), { timeout: 4000 });
     expect(mocks.saveSaleAction).toHaveBeenLastCalledWith(expect.objectContaining({ id: SALE_ID, items: [{ productId: PRODUCT.id, price: "12500.00", quantity: 2 }] }));
     expect(mocks.createSaleDraftAction).not.toHaveBeenCalled();
+  });
+
+  it("tells what was added to the bill and labels the line with สำหรับ instead of a place", async () => {
+    const user = userEvent.setup();
+    renderNew();
+    await user.click(tile());
+    expect(screen.getByText("เพิ่ม พระบูชา สำหรับ อยุธยา ลงบิลแล้ว (ในบิล 1 บรรทัด)")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "รายการที่ 1" }).textContent).toContain("สำหรับ อยุธยา");
+    expect(screen.queryByText(/ไม่ระบุสถานที่/)).toBeNull();
+  });
+
+  it("shows a jump to the bill with the line count only once there is a line, and a way back to the products", async () => {
+    const user = userEvent.setup();
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    renderNew();
+    expect(screen.queryByRole("button", { name: /ดูบิล/ })).toBeNull();
+    await user.click(tile());
+    await user.click(tile());
+    await user.click(screen.getByRole("button", { name: "ดูบิล (2)" }));
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect((scroll.mock.contexts[0] as HTMLElement).id).toBe("section-lines");
+    await user.click(screen.getByRole("button", { name: "กลับไปเลือกสินค้า" }));
+    expect((scroll.mock.contexts[1] as HTMLElement).id).toBe("section-pick");
+  });
+
+  it("changes the quantity with the เพิ่ม and ลด buttons and keeps the totals in step, never going below 1", async () => {
+    const user = userEvent.setup();
+    renderNew();
+    await user.click(tile());
+    await typePrice(user);
+    const qty = () => screen.getByLabelText("จำนวน") as HTMLInputElement;
+    const less = screen.getByRole("button", { name: "ลดจำนวนบรรทัดที่ 1" }) as HTMLButtonElement;
+    expect(qty().value).toBe("1");
+    expect(less.disabled).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "เพิ่มจำนวนบรรทัดที่ 1" }));
+    expect(qty().value).toBe("2");
+    expect(less.disabled).toBe(false);
+    expect(total()).toContain("รวมทั้งสิ้น 25,000.00 บาท");
+    expect(within(screen.getByRole("region", { name: "รายการที่ 1" })).getByText("25,000.00 บาท")).toBeTruthy();
+
+    await user.click(less);
+    expect(qty().value).toBe("1");
+    expect(less.disabled).toBe(true);
+    expect(total()).toContain("รวมทั้งสิ้น 12,500.00 บาท");
+  });
+
+  it("still lets the quantity be typed, flags a quantity below 1 on its line, and เพิ่ม repairs it", async () => {
+    const user = userEvent.setup();
+    renderNew();
+    await user.click(tile());
+    await typePrice(user);
+    const qty = screen.getByLabelText("จำนวน") as HTMLInputElement;
+    await user.clear(qty);
+    await user.type(qty, "0");
+    await user.click(screen.getByRole("button", { name: "ส่งตรวจสอบ" }));
+    expect(screen.getAllByText("กรุณากรอกจำนวนอย่างน้อย 1").length).toBeGreaterThanOrEqual(1);
+    await user.click(screen.getByRole("button", { name: "เพิ่มจำนวนบรรทัดที่ 1" }));
+    expect(qty.value).toBe("1");
+    await user.clear(qty);
+    await user.type(qty, "5");
+    expect(total()).toContain("รวมทั้งสิ้น 62,500.00 บาท");
+  });
+
+  it("keeps the line note out of sight until asked for, and sends it with the draft", async () => {
+    const user = userEvent.setup();
+    renderNew();
+    await chooseParties(user);
+    await user.click(tile());
+    await typePrice(user);
+    expect(screen.queryByLabelText("หมายเหตุ (ไม่บังคับ)")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "เพิ่มหมายเหตุบรรทัดที่ 1" }));
+    await user.type(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)"), "ถวายที่ศาล");
+    await waitFor(
+      () => expect(mocks.saveSaleAction).toHaveBeenLastCalledWith(expect.objectContaining({ items: [{ productId: PRODUCT.id, price: "12500.00", quantity: 1, note: "ถวายที่ศาล" }] })),
+      { timeout: 4000 },
+    );
+  });
+
+  it("opens the note of a draft line that already has one, without the เพิ่มหมายเหตุ button", () => {
+    render(
+      <SaleCounter
+        backHref={`/app/auction/sales/${SALE_ID}`}
+        bidders={[]}
+        products={[PRODUCT]}
+        cashAccounts={[CASH]}
+        draft={{
+          id: SALE_ID,
+          heldOn: HELD_ON,
+          bidder: BIDDER,
+          items: [{ productId: PRODUCT.id, description: "พระบูชา", location: "อยุธยา", price: "12500.00", quantity: 1, note: "ฝากส่ง" }],
+          dueOn: "2026-11-20",
+          note: null,
+          settlement: "installment",
+          cashAccountId: null,
+        }}
+      />,
+    );
+    expect((screen.getByLabelText("หมายเหตุ (ไม่บังคับ)") as HTMLInputElement).value).toBe("ฝากส่ง");
+    expect(screen.queryByRole("button", { name: /เพิ่มหมายเหตุ/ })).toBeNull();
+  });
+
+  it("puts the auction date and the bidder in a bar of their own above the products and the bill", () => {
+    renderNew();
+    const party = screen.getByRole("region", { name: "วันที่ประมูลและผู้ชนะ" });
+    const pick = screen.getByRole("region", { name: "เลือกสินค้า" });
+    expect(within(party).getByLabelText("วันที่ประมูล")).toBeTruthy();
+    expect(within(party).getByRole("combobox", { name: "ผู้ประมูล" })).toBeTruthy();
+    expect(party.compareDocumentPosition(pick) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const ticket = screen.getByRole("complementary", { name: "ใบรายการ" });
+    expect(within(ticket).queryByLabelText("วันที่ประมูล")).toBeNull();
+    expect(within(ticket).queryByRole("combobox")).toBeNull();
+  });
+
+  it("folds the chosen bidder into the same box, and opens the list again by clicking it before the draft exists", async () => {
+    const user = userEvent.setup();
+    renderNew();
+    await pickBidder(user);
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect((bidderBox() as HTMLInputElement).value).toBe("คุณสมชาย ใจดี");
+    expect(screen.getByText("BID-2026-0001 · 0812345678")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "เปลี่ยนผู้ประมูล" })).toBeNull();
+    await user.click(bidderBox());
+    expect(screen.getByRole("option", { name: /คุณสมชาย ใจดี/ }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("makes the date and the bidder read-only, with no change button, once the draft exists", async () => {
+    const user = userEvent.setup();
+    renderNew();
+    await chooseParties(user);
+    await user.click(tile());
+    await typePrice(user);
+    await waitFor(() => expect(mocks.createSaleDraftAction).toHaveBeenCalled(), { timeout: 4000 });
+    await waitFor(() => expect(screen.getByText(/เปลี่ยนวันที่ประมูลหรือผู้ประมูลไม่ได้/)).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "เปลี่ยนผู้ประมูล" })).toBeNull();
+    expect(screen.queryByLabelText("วันที่ประมูล")).toBeNull();
+    expect(screen.getAllByText("คุณสมชาย ใจดี").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("groups how the money is received in one box at the end of the bill and no longer repeats a summary", async () => {
+    const user = userEvent.setup();
+    renderNew();
+    const box = screen.getByRole("region", { name: "การรับเงิน" });
+    expect(within(box).getByRole("radio", { name: /ผ่อนชำระ/ })).toBeTruthy();
+    expect(within(box).getByLabelText("วันครบกำหนดชำระ")).toBeTruthy();
+    expect(within(box).getByLabelText("หมายเหตุ")).toBeTruthy();
+    expect(within(box).queryByLabelText("บัญชีเงินสด")).toBeNull();
+    await user.click(within(box).getByRole("radio", { name: /เงินสดเต็มจำนวน/ }));
+    expect(within(box).getByLabelText("บัญชีเงินสด")).toBeTruthy();
+    expect(screen.queryByText("สรุปก่อนส่ง")).toBeNull();
+    expect(within(screen.getByRole("complementary", { name: "ใบรายการ" })).getByRole("region", { name: "การรับเงิน" })).toBe(box);
+  });
+
+  it("passes the frequently sold products to the board as a ขายบ่อย filter button, not a separate section", () => {
+    render(<SaleCounter backHref="/app/auction" bidders={[BIDDER]} products={[PRODUCT]} cashAccounts={[CASH]} frequentIds={[PRODUCT.id]} />);
+    expect(screen.getByRole("button", { name: "ขายบ่อย" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("group", { name: "สินค้าขายบ่อย" })).toBeNull();
+  });
+
+  it("lays the party out as two cards: the date, and one bidder box that is both the search and the chosen bidder", async () => {
+    const user = userEvent.setup();
+    renderNew();
+    const party = screen.getByRole("region", { name: "วันที่ประมูลและผู้ชนะ" });
+    expect(within(party).queryByLabelText("ค้นหาผู้ประมูล")).toBeNull();
+    expect(within(party).queryByRole("button", { name: "ค้นหา" })).toBeNull();
+    expect(within(party).queryByRole("radio")).toBeNull();
+    expect(within(party).queryByRole("listbox")).toBeNull();
+    expect(bidderBox().getAttribute("aria-expanded")).toBe("false");
+    await user.click(bidderBox());
+    expect(bidderBox().getAttribute("aria-expanded")).toBe("true");
+    expect(within(party).getByRole("listbox")).toBeTruthy();
+    expect(within(party).getByRole("link", { name: "เพิ่มผู้ประมูลใหม่" })).toBeTruthy();
+  });
+
+  it("finds bidders while typing, with no search button, and fills the box with the one picked", async () => {
+    const other = { id: "77777777-7777-4777-8777-777777777777", code: "BID-2026-0002", name: "คุณมานี มีสุข", phone: "0899999999" };
+    mocks.searchBiddersAction.mockResolvedValue({ ok: true, rows: [other] });
+    const user = userEvent.setup();
+    renderNew();
+    await user.type(bidderBox(), "มานี");
+    await user.click(await screen.findByRole("option", { name: /คุณมานี มีสุข/ }));
+    expect(mocks.searchBiddersAction).toHaveBeenLastCalledWith({ q: "มานี" });
+    expect(mocks.searchBiddersAction).toHaveBeenCalledTimes(1);
+    expect((bidderBox() as HTMLInputElement).value).toBe("คุณมานี มีสุข");
+    expect(screen.getByText("BID-2026-0002 · 0899999999")).toBeTruthy();
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("picks with the keyboard: arrows and Enter, or Enter alone when one result is left", async () => {
+    const user = userEvent.setup();
+    renderNew();
+    await user.click(bidderBox());
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect((bidderBox() as HTMLInputElement).value).toBe("คุณสมชาย ใจดี");
+    const other = { id: "77777777-7777-4777-8777-777777777777", code: "BID-2026-0002", name: "คุณมานี มีสุข", phone: null };
+    mocks.searchBiddersAction.mockResolvedValue({ ok: true, rows: [other] });
+    await user.clear(bidderBox());
+    await user.type(bidderBox(), "มานี");
+    await screen.findByRole("option", { name: /คุณมานี มีสุข/ });
+    await user.keyboard("{Enter}");
+    expect((bidderBox() as HTMLInputElement).value).toBe("คุณมานี มีสุข");
+  });
+
+  it("puts the chosen name back and closes the list on Escape or when leaving the box with other text typed", async () => {
+    const user = userEvent.setup();
+    renderNew();
+    await pickBidder(user);
+    mocks.searchBiddersAction.mockResolvedValue({ ok: true, rows: [] });
+    await user.clear(bidderBox());
+    await user.type(bidderBox(), "xyz");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect((bidderBox() as HTMLInputElement).value).toBe("คุณสมชาย ใจดี");
+    await user.type(bidderBox(), "abc");
+    await user.tab();
+    await user.tab();
+    expect((bidderBox() as HTMLInputElement).value).toBe("คุณสมชาย ใจดี");
+  });
+
+  it("says nothing was found and keeps the add-bidder link, and says so when the search itself fails", async () => {
+    mocks.searchBiddersAction.mockResolvedValueOnce({ ok: true, rows: [] });
+    const user = userEvent.setup();
+    renderNew();
+    await user.type(bidderBox(), "ไม่มี");
+    expect(await screen.findByText(/ไม่พบผู้ประมูลที่ตรงกับ/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "เพิ่มผู้ประมูลใหม่" })).toBeTruthy();
+    mocks.searchBiddersAction.mockResolvedValueOnce({ ok: false, message: "ค้นหาไม่สำเร็จ" });
+    await user.type(bidderBox(), "x");
+    expect(await screen.findByText("ค้นหาไม่สำเร็จ")).toBeTruthy();
+  });
+
+  it("drops the bidder box once the draft exists", async () => {
+    const user = userEvent.setup();
+    renderNew();
+    await chooseParties(user);
+    await user.click(tile());
+    await typePrice(user);
+    await waitFor(() => expect(mocks.createSaleDraftAction).toHaveBeenCalled(), { timeout: 4000 });
+    await waitFor(() => expect(screen.getByText(/เปลี่ยนวันที่ประมูลหรือผู้ประมูลไม่ได้/)).toBeTruthy());
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("option")).toBeNull();
+  });
+
+  it("shows the minus and plus as icon-only buttons that are named in Thai for screen readers", async () => {
+    const user = userEvent.setup();
+    renderNew();
+    await user.click(tile());
+    expect(screen.getByRole("button", { name: "ลดจำนวนบรรทัดที่ 1" }).textContent).toBe("");
+    expect(screen.getByRole("button", { name: "เพิ่มจำนวนบรรทัดที่ 1" }).textContent).toBe("");
+  });
+
+  it("keeps the total, บันทึกร่าง and ส่งตรวจสอบ in one bar outside the bill, with the send note under it", async () => {
+    renderNew();
+    const ticket = screen.getByRole("complementary", { name: "ใบรายการ" });
+    for (const name of ["บันทึกร่าง", "ส่งตรวจสอบ"]) {
+      expect(screen.getByRole("button", { name })).toBeTruthy();
+      expect(within(ticket).queryByRole("button", { name })).toBeNull();
+    }
+    expect(total()).toBe("รวมทั้งสิ้น 0.00 บาท");
+    expect(ticket.contains(document.getElementById("sale-total"))).toBe(false);
+    expect(screen.getByText("ส่งตรวจสอบแล้วแก้ไขยอดขายนี้ไม่ได้ ผู้ตรวจสอบจะตรวจต่อ")).toBeTruthy();
   });
 });

@@ -6,6 +6,7 @@ import { Banner } from "@/ui/Banner";
 import { requirePageActor } from "../../../../../guard";
 import { BackLink } from "../../../../BackLink";
 import { orNotFound, requireId } from "../../../access";
+import { productPhotoUrl } from "../../../products/photo-url";
 import { SaleCounter } from "../../SaleCounter";
 
 export default async function EditSalePage({ params }: { params: Promise<{ id: string }> }) {
@@ -16,14 +17,15 @@ export default async function EditSalePage({ params }: { params: Promise<{ id: s
     withTransaction(async (tx) => {
       const sale = await auction.sales.get(tx, actor, id);
       const bidder = await auction.bidders.get(tx, actor, sale.bidderId);
-      const [products, accounts] = await Promise.all([
+      const [products, accounts, frequentIds] = await Promise.all([
         auction.products.listActive(tx, actor),
         treasury.listFinancialAccounts(tx, actor, { activeOnly: true }),
+        auction.products.popularIds(tx, actor),
       ]);
-      return { sale, bidder, products, accounts };
+      return { sale, bidder, products, accounts, frequentIds };
     }),
   );
-  const { sale, bidder, products, accounts } = data;
+  const { sale, bidder, products, accounts, frequentIds } = data;
 
   if (!can(actor, "record.create") || sale.makerId !== actor.id || sale.status !== "draft" || sale.kind !== "sale" || !sale.heldOn) {
     return (
@@ -39,8 +41,18 @@ export default async function EditSalePage({ params }: { params: Promise<{ id: s
     <SaleCounter
       backHref={`/app/auction/sales/${id}`}
       bidders={[]}
-      products={products.map(({ id: productId, code, name, location, salePrice, unit, stockQty }) => ({ id: productId, code, name, location, salePrice, unit, stockQty }))}
+      products={products.map(({ id: productId, code, name, location, salePrice, unit, stockQty, photoVersion }) => ({
+        id: productId,
+        code,
+        name,
+        location,
+        salePrice,
+        unit,
+        stockQty,
+        photoUrl: productPhotoUrl(productId, photoVersion),
+      }))}
       cashAccounts={accounts.filter((account) => account.type === "cash").map(({ id: accountId, name }) => ({ id: accountId, name }))}
+      frequentIds={frequentIds}
       draft={{
         id: sale.id,
         heldOn: sale.heldOn,

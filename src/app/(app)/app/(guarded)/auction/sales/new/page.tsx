@@ -6,6 +6,7 @@ import { can } from "@/modules/identity";
 import { Banner } from "@/ui/Banner";
 import { requirePageActor } from "../../../../guard";
 import { BackLink } from "../../../BackLink";
+import { productPhotoUrl } from "../../products/photo-url";
 import { SaleCounter } from "../SaleCounter";
 
 type Query = { bidder?: string | string[] };
@@ -28,15 +29,17 @@ export default async function NewSalePage({ searchParams }: { searchParams: Prom
   }
 
   const data = await withTransaction(async (tx) => {
-    const [recentBidders, activeProducts, accounts] = await Promise.all([
+    const [recentBidders, activeProducts, accounts, frequentIds] = await Promise.all([
       auction.bidders.list(tx, actor, { page: 1 }),
       auction.products.listActive(tx, actor),
       treasury.listFinancialAccounts(tx, actor, { activeOnly: true }),
+      auction.products.popularIds(tx, actor),
     ]);
     const pickedBidder = bidderParam.success ? await loadOrNull(() => auction.bidders.get(tx, actor, bidderParam.data)) : null;
     return {
       recentBidders: recentBidders.rows,
       products: activeProducts,
+      frequentIds,
       cashAccounts: accounts.filter((account) => account.type === "cash").map(({ id: accountId, name }) => ({ id: accountId, name })),
       pickedBidder,
     };
@@ -50,8 +53,18 @@ export default async function NewSalePage({ searchParams }: { searchParams: Prom
     <SaleCounter
       backHref="/app/auction"
       bidders={usable.map(toChoice)}
-      products={data.products.map(({ id: productId, code, name, location, salePrice, unit, stockQty }) => ({ id: productId, code, name, location, salePrice, unit, stockQty }))}
+      products={data.products.map(({ id: productId, code, name, location, salePrice, unit, stockQty, photoVersion }) => ({
+        id: productId,
+        code,
+        name,
+        location,
+        salePrice,
+        unit,
+        stockQty,
+        photoUrl: productPhotoUrl(productId, photoVersion),
+      }))}
       cashAccounts={data.cashAccounts}
+      frequentIds={data.frequentIds}
       initialBidder={picked}
     />
   );

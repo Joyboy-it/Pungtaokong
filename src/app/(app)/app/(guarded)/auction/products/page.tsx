@@ -1,20 +1,19 @@
-import { ArrowLeft, ArrowRight, BadgeCheck, CircleOff, List } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, CircleOff, List, Package } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import Link from "next/link";
 import { withTransaction } from "@/lib/db";
 import { auction } from "@/modules/auction";
-import type { ProductStatus } from "@/modules/auction";
+import type { ProductRow, ProductStatus } from "@/modules/auction";
 import { can } from "@/modules/identity";
 import { Banner } from "@/ui/Banner";
 import { LinkButton } from "@/ui/LinkButton";
-import { ListRow } from "@/ui/ListRow";
 import { StatusTabs } from "@/ui/StatusTabs";
 import { requirePageActor } from "../../../guard";
 import { PageHead } from "../../PageHead";
-import { money } from "../../format";
 import { canSeeIncome } from "../access";
 import styles from "../auction.module.css";
 import { ProductAddRow } from "./ProductAddRow";
+import { ProductEditButton } from "./ProductEditButton";
+import { productPhotoUrl } from "./photo-url";
 import list from "./products-table.module.css";
 
 const PAGE_SIZE = 10;
@@ -50,12 +49,40 @@ function ProductMark({ status }: { status: ProductStatus }) {
   );
 }
 
+/** รูปย่อของสินค้า ไม่มีรูปให้ใช้ไอคอนกล่อง */
+function Thumb({ row }: { row: ProductRow }) {
+  const url = productPhotoUrl(row.id, row.photoVersion);
+  return (
+    <span className={list.thumb}>
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element -- รูปมาจากเส้นทางที่ตรวจสิทธิ์เอง ไม่ผ่านตัวปรับขนาดภาพของ Next
+        <img src={url} alt={`รูปของ ${row.name}`} loading="lazy" decoding="async" />
+      ) : (
+        <>
+          <Package size={28} strokeWidth={1.75} aria-hidden="true" data-no-photo />
+          <span className={styles.visuallyHidden}>ไม่มีรูป</span>
+        </>
+      )}
+    </span>
+  );
+}
+
+const editable = (row: ProductRow) => ({
+  id: row.id,
+  code: row.code,
+  name: row.name,
+  location: row.location,
+  status: row.status,
+  note: row.note,
+  photoVersion: row.photoVersion,
+});
+
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<Query> }) {
   const actor = await requirePageActor();
   if (!canSeeIncome(actor)) {
     return (
       <>
-        <PageHead backHref="/app/auction" title="สินค้า" description="ทะเบียนสินค้าสำหรับใส่ในยอดขาย จำนวนในทะเบียนไม่ลดเมื่อขาย" />
+        <PageHead backHref="/app/auction" title="สินค้า" description="ทะเบียนสินค้าสำหรับใส่ในยอดขาย" />
         <Banner tone="error">คุณไม่มีสิทธิ์ดูสินค้า หากต้องการใช้งาน กรุณาติดต่อผู้ดูแลระบบ</Banner>
       </>
     );
@@ -65,19 +92,23 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const q = first(query.q).trim().slice(0, 100);
   const status = tabStatus(first(query.status));
   const page = Math.max(1, Math.floor(Number(first(query.page))) || 1);
-  const { rows, total, counts } = await withTransaction((tx) =>
-    auction.products.list(tx, actor, { page, ...(q ? { q } : {}), ...(status ? { status } : {}) }),
-  );
+  const maker = can(actor, "record.create");
+  const {
+    list: { rows, total, counts },
+    locations,
+  } = await withTransaction(async (tx) => ({
+    list: await auction.products.list(tx, actor, { page, ...(q ? { q } : {}), ...(status ? { status } : {}) }),
+    locations: maker ? await auction.products.locations(tx, actor) : [],
+  }));
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const filtering = Boolean(q || status);
-  const maker = can(actor, "record.create");
 
   return (
     <>
       <PageHead
         backHref="/app/auction"
         title="สินค้า"
-        description="ทะเบียนสินค้าสำหรับใส่ในยอดขาย จำนวนในทะเบียนไม่ลดเมื่อขาย"
+        description="ทะเบียนสินค้าสำหรับใส่ในยอดขาย"
       />
       <StatusTabs
         label="กรองตามสถานะ"
@@ -91,7 +122,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         }))}
         search={{
           action: "/app/auction/products",
-          label: "ค้นหารหัส ชื่อ หรือสถานที่",
+          label: "ค้นหารหัส ชื่อ หรือสำหรับ",
           q,
           ...(status ? { hidden: { status } } : {}),
         }}
@@ -103,36 +134,33 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
               <caption className={styles.visuallyHidden}>รายการสินค้า เรียงตามรหัส</caption>
               <thead>
                 <tr className={list.titles}>
-                  <th scope="col">สินค้า</th>
-                  <th scope="col">สถานที่</th>
-                  <th scope="col" className={list.moneyHead}>
-                    ราคาขาย
-                  </th>
-                  <th scope="col" className={list.moneyHead}>
-                    ต้นทุน
-                  </th>
-                  <th scope="col">ในทะเบียน</th>
+                  <th scope="col">รหัสสินค้า</th>
+                  <th scope="col">ชื่อสินค้า</th>
+                  <th scope="col">สำหรับ</th>
                   <th scope="col">สถานะ</th>
+                  <th scope="col">รูป</th>
+                  {maker ? <th scope="col">จัดการ</th> : null}
                 </tr>
-                {maker ? <ProductAddRow /> : null}
+                {maker ? <ProductAddRow locations={locations} /> : null}
               </thead>
               {rows.length > 0 ? (
                 <tbody>
                   {rows.map((row) => (
                     <tr key={row.id}>
-                      <td>
-                        <Link className={list.name} href={`/app/auction/products/${row.id}`}>
-                          {row.name}
-                        </Link>
-                        <div className={list.code}>{row.code}</div>
-                      </td>
+                      <td className={list.code}>{row.code}</td>
+                      <td className={list.name}>{row.name}</td>
                       <td>{row.location ?? "ไม่ระบุ"}</td>
-                      <td className={list.money}>{`${money(row.salePrice)} บาท`}</td>
-                      <td className={list.money}>{`${money(row.cost)} บาท`}</td>
-                      <td className={list.qty}>{`${row.stockQty} ${row.unit}`}</td>
                       <td>
                         <ProductMark status={row.status} />
                       </td>
+                      <td>
+                        <Thumb row={row} />
+                      </td>
+                      {maker ? (
+                        <td>
+                          <ProductEditButton product={editable(row)} locations={locations} />
+                        </td>
+                      ) : null}
                     </tr>
                   ))}
                 </tbody>
@@ -145,17 +173,18 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         <p className={styles.empty}>{filtering ? "ไม่พบสินค้าที่ตรงกับคำค้นหรือสถานะนี้" : "ยังไม่มีสินค้า"}</p>
       ) : null}
       {rows.length > 0 ? (
-        <div className={list.cards}>
+        <div className={list.cards} data-view="cards">
           {rows.map((row) => (
-            <ListRow
-              key={row.id}
-              href={`/app/auction/products/${row.id}`}
-              title={row.name}
-              subtitle={row.code}
-              amount={money(row.salePrice)}
-              badge={<ProductMark status={row.status} />}
-              flags={[row.location ?? "ไม่ระบุ", `คงเหลือ ${row.stockQty} ${row.unit}`]}
-            />
+            <article key={row.id} className={list.card} data-card>
+              <Thumb row={row} />
+              <div className={list.cardText}>
+                <h2 className={list.cardName}>{row.name}</h2>
+                <p className={list.code}>{row.code}</p>
+                <p className={list.cardFor}>{`สำหรับ ${row.location ?? "ไม่ระบุ"}`}</p>
+                <ProductMark status={row.status} />
+              </div>
+              {maker ? <ProductEditButton product={editable(row)} locations={locations} /> : null}
+            </article>
           ))}
         </div>
       ) : null}

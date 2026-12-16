@@ -1,0 +1,156 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: var(--space-md);
+  overflow-y: auto;
+  background: rgb(15 23 42 / 0.7);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  width: 100%;
+  max-width: 640px;
+  margin: auto;
+  padding: var(--space-lg);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+}
+
+.dialog h2 {
+  margin: 0;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.form > * {
+  margin-bottom: 0;
+}
+
+.photo {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-md);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-card);
+}
+
+.photo legend {
+  padding: 0 var(--space-xs);
+  font-weight: 600;
+}
+
+.photoBody {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.preview {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 7rem;
+  height: 7rem;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
+}
+
+.preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photoControls {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.photoControls > * {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .photoControls {
+    align-items: stretch;
+  }
+}
+
+.pick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: var(--control-height);
+  padding: 0 var(--space-md);
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  background: var(--color-card);
+  color: var(--color-primary);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pick:hover {
+  background: var(--color-muted);
+}
+
+.pick:focus-within {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.pickBusy {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.hint {
+  color: var(--color-muted-foreground);
+  font-size: var(--fs-small);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+/* ปุ่มสองปุ่มกว้างเท่ากัน ห่างกันอย่างน้อย 24px กันกดผิด */
+.action {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.danger {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-divider);
+}
+
+.dangerHint {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: var(--fs-small);
+}

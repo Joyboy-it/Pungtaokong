@@ -87,6 +87,8 @@ export type ProductChoice = {
   salePrice: string;
   unit: string;
   stockQty: number;
+  /** ลิงก์รูปสินค้า ว่างเมื่อสินค้าไม่มีรูป (ปุ่มขายใช้ไอคอนแทน) */
+  photoUrl?: string | null;
 };
 
 export async function createProductAction(input: {

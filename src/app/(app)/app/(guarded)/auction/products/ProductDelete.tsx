@@ -1,15 +1,13 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { removeProductAction } from "../actions";
 
-export function ProductDelete({ id, name }: { id: string; name: string }) {
-  const router = useRouter();
+export function ProductDelete({ id, name, onDeleted }: { id: string; name: string; onDeleted: () => void }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -24,8 +22,7 @@ export function ProductDelete({ id, name }: { id: string; name: string }) {
         setFailure(result.message);
         return;
       }
-      router.push("/app/auction/products");
-      router.refresh();
+      onDeleted();
     } catch {
       setFailure("เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง");
     } finally {

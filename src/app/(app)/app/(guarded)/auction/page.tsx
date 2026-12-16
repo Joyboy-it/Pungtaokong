@@ -64,7 +64,7 @@ export default async function AuctionHomePage({ searchParams }: { searchParams: 
     {
       href: "/app/auction/products",
       title: "สินค้า",
-      text: "รหัส ราคา และจำนวนในทะเบียน",
+      text: "รหัส ชื่อ และสำหรับ",
       icon: Package,
       tone: "blue",
     },

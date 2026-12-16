@@ -490,6 +490,8 @@ model AuctionProduct {
   unit      String            @default("ชุด")
   status    String            @default("active")
   note      String?
+  photoKey  String?           @map("photo_key")
+  photoMime String?           @map("photo_mime")
   createdBy String            @map("created_by") @db.Uuid
   createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   items     AuctionSaleItem[]

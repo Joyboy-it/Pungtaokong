@@ -41,7 +41,7 @@ export function PartyForm({ person, returnTo }: Props) {
     if (busy.current) return;
     setFailure(null);
     if (name.trim().length === 0) {
-      setNameError("กรุณากรอกชื่อ");
+      setNameError("กรุณากรอกชื่อหรือชื่อร้าน");
       setTimeout(() => summary.current?.focus(), 0);
       return;
     }
@@ -88,7 +88,8 @@ export function PartyForm({ person, returnTo }: Props) {
         <RadioCards name="partyKind" legend="ประเภท" value={kind} options={[...BIDDER_KINDS]} onChange={setKind} />
         <TextField
           id="party-name"
-          label="ชื่อ"
+          label="ชื่อหรือบริษัท/ร้านค้า"
+          helper="ช่องเดียว ใส่ชื่อคน หรือชื่อบริษัทหรือร้านค้า"
           value={name}
           onChange={(e) => {
             setName(e.target.value);

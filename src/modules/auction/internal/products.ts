@@ -1,6 +1,7 @@
 import type { Tx } from "@/lib/db";
 import { MoneyError, parseMoney, toDb } from "@/lib/money";
 import { record } from "@/modules/audit";
+import { images } from "@/modules/documents";
 import type { Actor } from "@/modules/identity";
 import { assertCanSee, assertMaker, clean, pageOf } from "./access";
 import { AuctionError } from "./errors";
@@ -50,6 +51,7 @@ function toRow(row: {
   unit: string;
   status: string;
   note: string | null;
+  photoKey: string | null;
 }): ProductRow {
   return {
     id: row.id,
@@ -62,7 +64,13 @@ function toRow(row: {
     unit: row.unit,
     status: row.status as ProductStatus,
     note: row.note,
+    photoVersion: versionOf(row.photoKey),
   };
+}
+
+/** ส่วนท้ายของ key (UUID สุ่มของไฟล์) เปลี่ยนทุกครั้งที่อัปโหลดใหม่ จึงใช้เป็นเลขรุ่นของรูปได้ */
+function versionOf(key: string | null): string | null {
+  return key ? (key.split("/").pop() ?? null) : null;
 }
 
 async function taken(error: unknown): Promise<never> {
@@ -147,6 +155,48 @@ export async function update(tx: Tx, by: Actor, id: string, patch: Partial<Produ
   await record(tx, { actorId: by.id, entityType: "auction_product", entityId: id, action: "update", before, after });
 }
 
+/** ตั้งหรือเปลี่ยนรูปของสินค้า (หนึ่งรูปต่อสินค้า) ไฟล์เก่ายังอยู่ในที่เก็บไฟล์แต่ไม่มีแถวอ้างถึงแล้ว */
+export async function setPhoto(tx: Tx, by: Actor, id: string, file: { bytes: Uint8Array }): Promise<{ version: string }> {
+  assertMaker(by, "change a product photo");
+  const row = await tx.auctionProduct.findUnique({ where: { id }, select: { photoKey: true, photoMime: true } });
+  if (!row) throw new AuctionError("NOT_FOUND", `Product ${id} not found`);
+  const stored = await images.store(file.bytes);
+  await tx.auctionProduct.update({ where: { id }, data: { photoKey: stored.key, photoMime: stored.mime } });
+  await record(tx, {
+    actorId: by.id,
+    entityType: "auction_product",
+    entityId: id,
+    action: "photo_set",
+    before: { photo: row.photoKey ? { mime: row.photoMime } : null },
+    after: { photo: { mime: stored.mime, size: file.bytes.byteLength } },
+  });
+  return { version: versionOf(stored.key) as string };
+}
+
+export async function removePhoto(tx: Tx, by: Actor, id: string): Promise<void> {
+  assertMaker(by, "remove a product photo");
+  const row = await tx.auctionProduct.findUnique({ where: { id }, select: { photoKey: true, photoMime: true } });
+  if (!row) throw new AuctionError("NOT_FOUND", `Product ${id} not found`);
+  if (!row.photoKey) return;
+  await tx.auctionProduct.update({ where: { id }, data: { photoKey: null, photoMime: null } });
+  await record(tx, {
+    actorId: by.id,
+    entityType: "auction_product",
+    entityId: id,
+    action: "photo_remove",
+    before: { photo: { mime: row.photoMime } },
+    after: { photo: null },
+  });
+}
+
+/** อ่านรูปสินค้าที่หน้าจอใช้ (สำเนาย่อ) สิทธิ์เดียวกับการดูทะเบียนสินค้า ไม่ลง audit เพราะรูปเดียวกันถูกโหลดซ้ำตามทุกหน้าที่แสดงสินค้า */
+export async function openPhoto(tx: Tx, actor: Actor, id: string): Promise<{ mime: string; bytes: Uint8Array }> {
+  assertCanSee(actor, "Product");
+  const row = await tx.auctionProduct.findUnique({ where: { id }, select: { photoKey: true, photoMime: true } });
+  if (!row?.photoKey || !row.photoMime) throw new AuctionError("NOT_FOUND", `Product ${id} has no photo`);
+  return images.readDisplay(row.photoKey);
+}
+
 export async function get(tx: Tx, actor: Actor, id: string): Promise<ProductRow> {
   assertCanSee(actor, "Product");
   const row = await tx.auctionProduct.findUnique({ where: { id } });
@@ -192,6 +242,31 @@ export async function listActive(tx: Tx, actor: Actor): Promise<ProductRow[]> {
   assertCanSee(actor, "Product");
   const rows = await tx.auctionProduct.findMany({ where: { status: "active" }, orderBy: [{ code: "asc" }] });
   return rows.map(toRow);
+}
+
+/** ค่า "สำหรับ" ที่เคยใช้ในทะเบียน (ไม่ซ้ำ เรียงตามตัวอักษร) ใช้เป็นตัวช่วยเลือกในฟอร์มสินค้าเพื่อไม่ให้สะกดต่างกัน */
+export async function locations(tx: Tx, actor: Actor): Promise<string[]> {
+  assertCanSee(actor, "Product");
+  const rows = await tx.auctionProduct.findMany({
+    where: { location: { not: null } },
+    distinct: ["location"],
+    select: { location: true },
+    orderBy: [{ location: "asc" }],
+  });
+  return rows.flatMap((row) => (row.location ? [row.location] : []));
+}
+
+/** รหัสสินค้าที่ใช้งานอยู่ซึ่งถูกใส่ในบรรทัดยอดขายบ่อยที่สุด (มากไปน้อย) นับทุกบรรทัดรวมยอดที่ยกเลิกแล้ว เพราะวัดความถี่ที่เลือก ไม่ใช่ยอดเงิน */
+export async function popularIds(tx: Tx, actor: Actor, limit = 8): Promise<string[]> {
+  assertCanSee(actor, "Product");
+  const rows = await tx.auctionSaleItem.groupBy({
+    by: ["productId"],
+    where: { productId: { not: null }, product: { status: "active" } },
+    _count: { _all: true },
+    orderBy: [{ _count: { productId: "desc" } }, { productId: "asc" }],
+    take: limit,
+  });
+  return rows.flatMap((row) => (row.productId ? [row.productId] : []));
 }
 
 /** ลบได้เฉพาะสินค้าที่ยังไม่ถูกใช้ในยอดขาย ของที่ใช้อยู่ปิดใช้งานแทน */

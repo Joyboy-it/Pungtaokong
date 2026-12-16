@@ -198,6 +198,8 @@ export type ProductRow = {
   unit: string;
   status: ProductStatus;
   note: string | null;
+  /** ค่าที่เปลี่ยนทุกครั้งที่เปลี่ยนรูป ใช้ต่อท้ายลิงก์รูปเพื่อไม่ให้เบราว์เซอร์ใช้รูปเก่า ว่างเมื่อไม่มีรูป */
+  photoVersion: string | null;
 };
 
 export type BidderKind = "person" | "company";

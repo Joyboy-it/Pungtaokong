@@ -18,7 +18,7 @@
 2. **Say it in plain Thai.** No English or accounting jargon in the interface (see Vocabulary).
 3. **Tap only.** Every action works with a single tap. No swipe-only, drag, long-press, double-tap, or hover-only actions.
 4. **Never lose work.** Drafts autosave. Mistakes can be undone or corrected before the final confirm.
-5. **Show, don't hide.** Visible labels on every control. No icon-only buttons. No hidden menus on tablet and desktop.
+5. **Show, don't hide.** Visible labels on every control. No icon-only buttons, except the − / + quantity stepper (see Components). No hidden menus on tablet and desktop.
 6. **Confirm what matters.** Money and approval actions repeat what will happen before they run.
 
 ## Color Palette (Light theme)
@@ -98,7 +98,7 @@ Shared:
 
 ## Components
 
-- **Buttons:** primary = accent bg + white text; secondary = outline in primary (2px); destructive = destructive bg. Radius 12px on phone, 8px on computer. Text weight 600. Min height 56px on phone and 40px on computer. Full width only for a lone primary button on a phone. Every button has a **verb label** (e.g. "บันทึกร่าง", "ส่งตรวจสอบ", "อนุมัติ") plus an icon beside it. No "ตกลง"/"OK". Pressed state visible within 100ms (color change, no layout shift). Hover on computer is a color change within 150–200ms. Disable and show spinner while submitting (prevents double-submit).
+- **Buttons:** primary = accent bg + white text; secondary = outline in primary (2px); destructive = destructive bg. Radius 12px on phone, 8px on computer. Text weight 600. Min height 56px on phone and 40px on computer. Full width only for a lone primary button on a phone. Every button has a **verb label** (e.g. "บันทึกร่าง", "ส่งตรวจสอบ", "อนุมัติ") plus an icon beside it. No "ตกลง"/"OK". Pressed state visible within 100ms (color change, no layout shift). Hover on computer is a color change within 150–200ms. Disable and show spinner while submitting (prevents double-submit). **Exception:** the quantity stepper on the sale counter (`BillLine`) uses icon-only − and + buttons, square at the control height (48px phone, 40px computer), 2px stroke icons, each with a Thai `aria-label` that names the action and the line (e.g. "ลดจำนวนบรรทัดที่ 1"). **Panel band:** a card on the sale counter may start with a solid blue band (`--tile-blue-*` gradient, white text, icon + title, optional count chip with a white border); the payment card uses a green band (`--tile-green-*`). Text on the band is white and at least 1rem.
 - **Inputs:** 48px high on phone, 40px on computer, 1.5px `--color-border-control`, radius follows the button, body-size text, **visible label above** (no placeholder-only). On a computer line-item grid the label may be visually clipped if the column heading says the same thing; the label stays in the accessibility tree. Helper text under the label when the format is not obvious (e.g. "ตัวเลขเท่านั้น เช่น 1,500.00"). Focus: 3px ring. Money fields: `inputmode="decimal"`, thousands separator added automatically. Phone fields: `inputmode="tel"`. Never block paste.
 - **Date input:** large calendar cells (>= 48px), Buddhist year, quick buttons "วันนี้" and "เมื่อวาน".
 - **Select / choice:** prefer large option buttons (radio cards) over dropdowns when there are 6 or fewer options.
@@ -164,7 +164,7 @@ Small. 150-250ms color/opacity, and a card may lift at most 2px on hover or focu
 
 ## Anti-Patterns (Do NOT Use)
 
-- Emojis or icon-only buttons
+- Emojis or icon-only buttons (the quantity stepper − / + with Thai aria-labels is the one allowed exception)
 - On a phone: targets below 48px, primary buttons below 56px, text below 16px
 - On a computer: controls below about 40px, or body text below 16px
 - Swipe-only, drag, long-press, double-tap, hover-only, or pull-to-refresh actions

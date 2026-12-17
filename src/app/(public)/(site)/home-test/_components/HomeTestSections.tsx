@@ -23,7 +23,7 @@ import shell from "../../site.module.css";
 import styles from "../home-test.module.css";
 import { reveal } from "../reveal";
 
-const COUNT = { projects: 3, news: 4, books: 3, testimonials: 3, sponsors: 5 } as const;
+const COUNT = { projects: 3, news: 4, books: 3, testimonials: 3 } as const;
 const WAY_ICONS = [HeartHandshake, Users, Handshake] as const;
 
 function Title({ id, children }: { id: string; children: React.ReactNode }) {
@@ -243,13 +243,13 @@ export function TestSponsors({ sponsors }: { sponsors: PublicPage<PublicSponsor>
       <div className={styles.wrap}>
         <Title id="t-sponsors">ผู้สนับสนุนหลัก</Title>
         <ul className={`${styles.grid} ${styles.sponsors}`}>
-          {sponsors.items.slice(0, COUNT.sponsors).map((item, index) => (
+          {sponsors.items.map((item, index) => (
             <li key={`${item.id}-${index}`} className={styles.cardItem} {...reveal("up", index)}>
               <HomeSponsorCard item={item} />
             </li>
           ))}
         </ul>
-        {sponsors.total > COUNT.sponsors ? <SeeAll href="/sponsors" label="ดูทั้งหมด" /> : null}
+        {sponsors.total > sponsors.items.length ? <SeeAll href="/sponsors" label="ดูทั้งหมด" /> : null}
       </div>
     </section>
   );

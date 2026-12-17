@@ -15,8 +15,6 @@ import {
 } from "./home-test/_components/HomeTestSections";
 import styles from "./home-test/home-test.module.css";
 
-const SPONSOR_POOL = 50;
-
 /** หน้าแรก ?motion=css ใช้เอฟเฟกต์แบบ CSS ล้วนเพื่อเทียบ */
 export default async function HomePage({ searchParams }: { searchParams?: Promise<{ motion?: string }> } = {}) {
   const [params, config, home, consent] = await Promise.all([
@@ -26,7 +24,7 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
     readEmbedConsent(),
   ]);
   const cssOnly = params.motion === "css";
-  const sponsors = { ...home.sponsors, items: shuffle(home.sponsors.items).slice(0, SPONSOR_POOL) };
+  const sponsors = { ...home.sponsors, items: shuffle(home.sponsors.items) };
   const facebookAllowed = consent.status === "set" && consent.facebook;
   const mapsAllowed = consent.status === "set" && consent.maps;
   return (

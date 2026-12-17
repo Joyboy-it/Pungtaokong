@@ -249,7 +249,7 @@ describe("home page", () => {
     expect(count("ข่าวและกิจกรรมล่าสุด")).toBe(4);
     expect(count("เสียงจากผู้รับประโยชน์และผู้บริจาค")).toBe(3);
     const sponsorSection = screen.getByRole("region", { name: "ผู้สนับสนุนหลัก" });
-    expect(sponsorSection.querySelectorAll("li").length).toBe(5);
+    expect(sponsorSection.querySelectorAll("li").length).toBe(12);
     const href = (name: string, link: RegExp) => within(screen.getByRole("region", { name })).getAllByRole("link", { name: link })[0]?.getAttribute("href");
     expect(href("โครงการเด่น", /ดูโครงการทั้งหมด/)).toBe("/projects");
     expect(href("ข่าวและกิจกรรมล่าสุด", /ดูข่าวทั้งหมด/)).toBe("/news");
@@ -257,7 +257,7 @@ describe("home page", () => {
     expect(href("ผู้สนับสนุนหลัก", /ดูทั้งหมด/)).toBe("/sponsors");
   });
 
-  it("sends at most 50 sponsors to the home page and does not keep the stored order", async () => {
+  it("shows every sponsor sent to the home page and does not keep the stored order", async () => {
     const items = Array.from({ length: 60 }, (_, i) => ({
       id: `s${i}`,
       name: `ผู้สนับสนุน ${i}`,
@@ -269,7 +269,7 @@ describe("home page", () => {
     render(await HomePage());
     const section = screen.getByRole("region", { name: "ผู้สนับสนุนหลัก" });
     const names = within(section).getAllByText(/ผู้สนับสนุน \d+/).map((node) => node.textContent);
-    expect(names).toHaveLength(5);
+    expect(names).toHaveLength(60);
     expect(names[0]).not.toBe("ผู้สนับสนุน 0");
     expect(within(section).getAllByRole("link", { name: /ดูทั้งหมด/ }).length).toBeGreaterThan(0);
     vi.spyOn(Math, "random").mockRestore();

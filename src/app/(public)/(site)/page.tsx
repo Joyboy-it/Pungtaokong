@@ -1,57 +1,61 @@
-import {
-  FeaturedProjects,
-  Hero,
-  HomeBooks,
-  NewsAndFacebook,
-  NoticeBar,
-  Sponsors,
-  Stats,
-  Testimonials,
-  Ways,
-} from "./_components/HomeSections";
+import { NoticeBar } from "./_components/HomeSections";
 import { readEmbedConsent } from "./consent.server";
-import sections from "./sections.module.css";
 import { shuffle } from "./shuffle";
 import { getConfig, getHome } from "./site-data";
+import { MotionController } from "./home-test/_components/MotionController";
+import {
+  TestBooks,
+  TestHero,
+  TestNews,
+  TestProjects,
+  TestSponsors,
+  TestStats,
+  TestTestimonials,
+  TestWays,
+} from "./home-test/_components/HomeTestSections";
+import styles from "./home-test/home-test.module.css";
 
-const HOME_SPONSOR_SHOW = 50;
+const SPONSOR_POOL = 50;
 
-export default async function HomePage() {
-  const [config, home, consent] = await Promise.all([getConfig(), getHome(), readEmbedConsent()]);
-  const sponsors = { ...home.sponsors, items: shuffle(home.sponsors.items).slice(0, HOME_SPONSOR_SHOW) };
+/** หน้าแรก ?motion=css ใช้เอฟเฟกต์แบบ CSS ล้วนเพื่อเทียบ */
+export default async function HomePage({ searchParams }: { searchParams?: Promise<{ motion?: string }> } = {}) {
+  const [params, config, home, consent] = await Promise.all([
+    searchParams ?? Promise.resolve({ motion: undefined }),
+    getConfig(),
+    getHome(),
+    readEmbedConsent(),
+  ]);
+  const cssOnly = params.motion === "css";
+  const sponsors = { ...home.sponsors, items: shuffle(home.sponsors.items).slice(0, SPONSOR_POOL) };
   const facebookAllowed = consent.status === "set" && consent.facebook;
   const mapsAllowed = consent.status === "set" && consent.maps;
   return (
-    <main id="main" className={sections.page} data-page="home">
+    <main id="main" className={styles.page} data-page="home" data-motion={cssOnly ? "css" : "js"}>
+      {cssOnly ? null : <MotionController />}
       <NoticeBar notice={config.notice} />
-      <Hero hero={config.hero} />
-      <Stats stats={config.stats} />
+      <TestHero hero={config.hero} />
+      <TestStats stats={config.stats} />
       {home.projects.items.length > 0 || home.news.items.length > 0 || config.facebook || home.books.items.length > 0 ? (
-        <div className={sections.storyBand} data-band="home">
+        <div className={styles.story}>
           {config.homeBand.imageSrc ? (
             <div
-              className={sections.storyPhoto}
+              className={styles.storyPhoto}
               data-photo="home"
               style={{ backgroundImage: `linear-gradient(rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.2)), url("${config.homeBand.imageSrc}")` }}
               aria-hidden="true"
             />
           ) : null}
-          <div className={sections.storyContent}>
-            {config.homeBand.imageAlt ? <span className={sections.srOnly}>{config.homeBand.imageAlt}</span> : null}
-            <FeaturedProjects projects={home.projects} />
-            <NewsAndFacebook
-              facebook={config.facebook}
-              facebookAllowed={facebookAllowed}
-              mapsAllowed={mapsAllowed}
-              news={home.news}
-            />
-            <HomeBooks books={home.books} />
+          <div className={styles.storyContent}>
+            {config.homeBand.imageAlt ? <span className={styles.srOnly}>{config.homeBand.imageAlt}</span> : null}
+            <TestProjects projects={home.projects} />
+            <TestNews facebook={config.facebook} facebookAllowed={facebookAllowed} mapsAllowed={mapsAllowed} news={home.news} />
+            <TestBooks books={home.books} />
           </div>
         </div>
       ) : null}
-      <Ways />
-      <Testimonials testimonials={home.testimonials} />
-      <Sponsors sponsors={sponsors} />
+      <TestWays />
+      <TestTestimonials testimonials={home.testimonials} />
+      <TestSponsors sponsors={sponsors} />
     </main>
   );
 }

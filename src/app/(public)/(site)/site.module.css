@@ -204,30 +204,29 @@
   padding: var(--space-xs) var(--space-md);
 }
 
-/* หน้าทดสอบเท่านั้น: เนื้อหาในแถบเมนูและท้ายหน้ากว้าง 1280px เท่าเนื้อหา หน้าอื่นยัง 1200px */
-.site:has([data-page="home-test"]) .headerInner,
-.site:has([data-page="home-test"]) .footerInner {
+/* หน้าแรก: เนื้อหาในแถบเมนูและท้ายหน้ากว้าง 1280px เท่าเนื้อหา หน้าอื่นยัง 1200px */
+.site:has([data-page="home"]) .headerInner,
+.site:has([data-page="home"]) .footerInner {
   max-width: 1280px;
   padding-inline: 16px;
 }
 
 @media (min-width: 640px) {
-  .site:has([data-page="home-test"]) .headerInner,
-  .site:has([data-page="home-test"]) .footerInner {
+  .site:has([data-page="home"]) .headerInner,
+  .site:has([data-page="home"]) .footerInner {
     padding-inline: 24px;
   }
 }
 
 @media (min-width: 1024px) {
-  .site:has([data-page="home-test"]) .headerInner,
-  .site:has([data-page="home-test"]) .footerInner {
+  .site:has([data-page="home"]) .headerInner,
+  .site:has([data-page="home"]) .footerInner {
     padding-inline: 32px;
   }
 }
 
 @media (max-width: 1023px) {
-  .site:has([data-page="home"]) .footerMap,
-  .site:has([data-page="home-test"]) .footerMap {
+  .site:has([data-page="home"]) .footerMap {
     width: 100%;
     max-width: none;
     height: 280px;

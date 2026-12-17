@@ -105,7 +105,8 @@ describe("home page", () => {
     for (const name of ["โครงการเด่น", "ข่าวและกิจกรรมล่าสุด", "เสียงจากผู้รับประโยชน์และผู้บริจาค", "ผู้สนับสนุนหลัก"]) {
       const section = screen.getByRole("region", { name });
       expect(screen.queryByRole("region", { name: `รายการ${name}` }), name).toBeNull();
-      expect(within(section).queryByRole("button"), name).toBeNull();
+      const buttons = within(section).queryAllByRole("button").map((button) => button.textContent);
+      expect(buttons, name).toEqual(name === "ข่าวและกิจกรรมล่าสุด" ? ["แสดงฟีด Facebook"] : []);
       expect(section.querySelector("[tabindex]"), name).toBeNull();
     }
   });
@@ -248,8 +249,7 @@ describe("home page", () => {
     expect(count("ข่าวและกิจกรรมล่าสุด")).toBe(4);
     expect(count("เสียงจากผู้รับประโยชน์และผู้บริจาค")).toBe(3);
     const sponsorSection = screen.getByRole("region", { name: "ผู้สนับสนุนหลัก" });
-    expect(sponsorSection.querySelectorAll("li").length).toBe(12);
-    expect(sponsorSection.querySelectorAll("li")[10]?.className).toContain("hidePhone");
+    expect(sponsorSection.querySelectorAll("li").length).toBe(5);
     const href = (name: string, link: RegExp) => within(screen.getByRole("region", { name })).getAllByRole("link", { name: link })[0]?.getAttribute("href");
     expect(href("โครงการเด่น", /ดูโครงการทั้งหมด/)).toBe("/projects");
     expect(href("ข่าวและกิจกรรมล่าสุด", /ดูข่าวทั้งหมด/)).toBe("/news");
@@ -269,7 +269,7 @@ describe("home page", () => {
     render(await HomePage());
     const section = screen.getByRole("region", { name: "ผู้สนับสนุนหลัก" });
     const names = within(section).getAllByText(/ผู้สนับสนุน \d+/).map((node) => node.textContent);
-    expect(names).toHaveLength(50);
+    expect(names).toHaveLength(5);
     expect(names[0]).not.toBe("ผู้สนับสนุน 0");
     expect(within(section).getAllByRole("link", { name: /ดูทั้งหมด/ }).length).toBeGreaterThan(0);
     vi.spyOn(Math, "random").mockRestore();

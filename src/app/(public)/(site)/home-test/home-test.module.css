@@ -1,6 +1,6 @@
 /*
- * หน้าทดสอบ /home-test: กรอบเนื้อหา 1280px (เท่า saijaithai.or.th) เอฟเฟกต์เลื่อนถึงแล้วเล่น
- * ข้อยกเว้นของ pages/public-site.md เฉพาะหน้านี้ ดูหัวข้อ "หน้าทดสอบ /home-test"
+ * หน้าแรก: กรอบเนื้อหา 1280px (เท่า saijaithai.or.th) เอฟเฟกต์เลื่อนถึงแล้วเล่น
+ * กติกาอยู่ใน pages/public-site.md หัวข้อ "Motion หน้าสาธารณะ"
  * ทุก animation อยู่ใน prefers-reduced-motion: no-preference ไม่มีอะไรเล่นวนซ้ำ
  */
 .page {

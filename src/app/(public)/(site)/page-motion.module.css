@@ -1,0 +1,118 @@
+/*
+ * Motion ของหน้าภายในที่เปิดใช้ (เกี่ยวกับเรา โครงการ ข่าว หนังสือ ติดต่อเรา) ใช้กฎเดียวกับหน้าแรก
+ * ดู design-system/pungtaokong/pages/public-site.md หัวข้อ "Motion หน้าสาธารณะ"
+ * ทุก animation อยู่ใน prefers-reduced-motion: no-preference ผู้ใช้ที่ปิดการเคลื่อนไหวเห็นหน้าเดียวกันแบบนิ่ง
+ * HTML มีเนื้อหาครบเสมอ MotionController ซ่อนเฉพาะองค์ประกอบใต้จอหลัง hydrate แล้วแสดงครั้งเดียวเมื่อเลื่อนถึง
+ * ใช้คุณสมบัติ translate แยกจาก transform เพื่อไม่ทับ transform ของ hover เดิมของการ์ด
+ */
+.motion {
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+
+  overflow-x: clip;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* เปิดหน้า: หัวเรื่องและคำอธิบายเลื่อนขึ้นทีละชั้น */
+  .motion [data-enter] {
+    animation: enter 800ms var(--ease) var(--reveal-delay, 0ms) both;
+  }
+
+  /* เลื่อนถึงแล้วเล่น: จุดเริ่มของแต่ละเอฟเฟกต์ */
+  .motion [data-reveal="up"] {
+    --from: 0 32px;
+  }
+
+  .motion [data-reveal="down"] {
+    --from: 0 -32px;
+  }
+
+  .motion [data-reveal="left"] {
+    --from: -48px 0;
+  }
+
+  .motion [data-reveal="right"] {
+    --from: 48px 0;
+  }
+
+  .motion [data-reveal="fade"] {
+    --from: 0 0;
+  }
+
+  /* มี data-state เฉพาะองค์ประกอบที่ถูกซ่อนไว้ตอนโหลด (ใต้จอ) transform และ box-shadow คงไว้ให้ hover เดิมของการ์ดยังนุ่ม */
+  .motion[data-motion="js"] [data-reveal][data-state] {
+    transition:
+      opacity 700ms var(--ease) var(--reveal-delay, 0ms),
+      translate 700ms var(--ease) var(--reveal-delay, 0ms),
+      transform 250ms var(--ease),
+      box-shadow 250ms ease,
+      border-color 150ms;
+  }
+
+  .motion[data-motion="js"] [data-reveal][data-state="hidden"] {
+    opacity: 0;
+    translate: var(--from);
+  }
+
+  .motion[data-motion="js"] [data-reveal][data-state="shown"] {
+    opacity: 1;
+    translate: none;
+  }
+
+  /* แถบความคืบหน้าโตถึงค่าจริงเมื่อการ์ดโชว์ */
+  .motion [data-reveal] [data-progress] {
+    transform-origin: left center;
+    transition: transform 900ms var(--ease) 300ms;
+  }
+
+  .motion [data-reveal][data-state="hidden"] [data-progress] {
+    transform: scaleX(0);
+  }
+
+  /* hover / โฟกัส: ยกไม่เกิน 6px รูปซูมไม่เกิน 1.05 */
+  .motion [data-lift="child"] > * {
+    transition:
+      transform 250ms var(--ease),
+      box-shadow 250ms ease,
+      border-color 150ms;
+  }
+
+  .motion [data-lift="child"]:hover > *,
+  .motion [data-lift="child"]:focus-within > * {
+    transform: translateY(-6px);
+    box-shadow: 0 14px 28px rgb(127 29 29 / 0.18);
+  }
+
+  .motion [data-lift="self"] {
+    transition:
+      transform 250ms var(--ease),
+      box-shadow 250ms ease,
+      border-color 150ms;
+  }
+
+  .motion [data-lift="self"]:hover,
+  .motion [data-lift="self"]:focus-within {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 28px rgb(127 29 29 / 0.18);
+  }
+
+  .motion [data-lift] [data-frame] img {
+    transition: transform 400ms var(--ease);
+  }
+
+  .motion [data-lift]:hover [data-frame] img,
+  .motion [data-lift]:focus-within [data-frame] img {
+    transform: scale(1.05);
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+
+  to {
+    opacity: 1;
+    translate: none;
+  }
+}

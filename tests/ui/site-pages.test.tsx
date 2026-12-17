@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -18,6 +19,10 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock("@/app/(public)/(site)/site-data", async () => (await import("../helpers/site-fixtures")).siteDataMock());
+// ตัวควบคุม motion ไม่มี DOM ของตัวเอง ใช้ตัวแทนเพื่อตรวจว่าหน้าไหนติดตั้งไว้ (พฤติกรรมจริงทดสอบใน home-test-motion.test.tsx)
+vi.mock("@/app/(public)/(site)/home-test/_components/MotionController", () => ({
+  MotionController: () => <div data-testid="motion-controller" />,
+}));
 // ตัวอ่านพลิกหน้าทดสอบแยกใน site-flipbook.test.tsx ที่นี่ตรวจเฉพาะว่าหน้าส่งข้อมูลถูกต้อง
 vi.mock("@/app/(public)/(site)/_components/FlipBook", () => ({
   FlipBook: (props: { title: string; pageMediaIds: string[]; thumbMediaIds: string[]; pageWidth: number; pageHeight: number }) => (
@@ -25,6 +30,7 @@ vi.mock("@/app/(public)/(site)/_components/FlipBook", () => ({
   ),
 }));
 
+import { AboutView } from "@/app/(public)/(site)/about/_components/AboutView";
 import AboutPage from "@/app/(public)/(site)/about/page";
 import BooksPage from "@/app/(public)/(site)/books/page";
 import BookDetailPage from "@/app/(public)/(site)/books/[slug]/page";
@@ -40,7 +46,7 @@ import StoriesPage from "@/app/(public)/(site)/stories/page";
 import * as data from "@/app/(public)/(site)/site-data";
 import { emptyAboutSetting } from "@/modules/site-content";
 import { resolveConfig } from "@/app/(public)/(site)/config";
-import { BOOKS, NEWS, PROJECTS, page } from "../helpers/site-fixtures";
+import { BOOKS, BOOK_CARDS, NEWS, PROJECTS, page } from "../helpers/site-fixtures";
 
 afterEach(() => {
   consent.value = undefined;
@@ -290,5 +296,78 @@ describe("site pages", () => {
   it("a malformed ?page= falls back to page 1", async () => {
     render(await NewsPage({ searchParams: Promise.resolve({ page: "-5abc" }) }));
     expect(data.getNewsPage).toHaveBeenLastCalledWith(1);
+  });
+});
+
+describe("page motion", () => {
+  it.each([
+    ["about", () => AboutPage()],
+    ["projects", () => ProjectsPage()],
+    ["news", () => NewsPage()],
+    ["books", () => BooksPage()],
+    ["contact", () => ContactPage()],
+  ])("%s plays the entrance effect and scroll-in effect like the homepage", async (_name, makePage) => {
+    const { container } = render(await makePage());
+    expect(container.querySelector('[data-motion="js"]')).not.toBeNull();
+    expect(screen.getAllByTestId("motion-controller").length).toBe(1);
+    expect(container.querySelector("h1")?.closest("[data-enter]")).not.toBeNull();
+  });
+
+  it.each([
+    ["about", () => AboutPage()],
+    ["projects", () => ProjectsPage()],
+    ["news", () => NewsPage()],
+    ["books", () => BooksPage()],
+    ["contact", () => ContactPage()],
+  ])("%s uses the same 1280px frame as the homepage, including the header and footer", async (_name, makePage) => {
+    const { container } = render(await makePage());
+    expect(container.querySelector('[data-frame="wide"]')).not.toBeNull();
+    const frame = (file: string) => readFileSync(`src/app/(public)/(site)/${file}`, "utf8");
+    expect(frame("site.module.css")).toMatch(/\.site:has\(\[data-page="home"\], \[data-frame="wide"\]\) \.headerInner/);
+    expect(frame("sections.module.css")).toMatch(/\.innerPage\[data-frame="wide"\] \.inner \{\s*max-width: 1280px;/);
+    expect(frame("about/about.module.css")).toMatch(/\.page\[data-frame="wide"\] \.inner \{\s*max-width: 1280px;/);
+  });
+
+  it("the history section animates its photo, paragraphs and timeline one by one", async () => {
+    const { container } = render(await AboutPage());
+    const history = container.querySelector("#history")!;
+    const timelineItems = [...history.querySelectorAll("ol > li")];
+    const paragraphs = [...history.querySelectorAll("p")].filter((p) => !p.closest("li"));
+    expect(timelineItems.length).toBeGreaterThan(0);
+    expect(paragraphs.length).toBeGreaterThan(0);
+    for (const el of [...timelineItems, ...paragraphs]) expect(el.hasAttribute("data-reveal"), el.textContent ?? "").toBe(true);
+    expect(history.querySelector("ol")?.closest("[data-reveal]")?.getAttribute("data-reveal")).toBe("right");
+  });
+
+  it("each list card reveals on scroll, staggered by 90ms per column position", async () => {
+    const four = <T extends { slug: string }>(sample: T) => [0, 1, 2, 3].map((i) => ({ ...sample, slug: `${sample.slug}-${i}` }));
+    vi.mocked(data.getProjectsPage).mockResolvedValueOnce(page(four(PROJECTS[0]!)));
+    vi.mocked(data.getNewsPage).mockResolvedValueOnce(page(four(NEWS[0]!)));
+    vi.mocked(data.getBooksPage).mockResolvedValueOnce(page(four(BOOK_CARDS[0]!)));
+    for (const make of [() => ProjectsPage(), () => NewsPage(), () => BooksPage()]) {
+      const { container, unmount } = render(await make());
+      const items = [...container.querySelectorAll("li[data-reveal]")] as HTMLElement[];
+      expect(items.map((li) => li.style.getPropertyValue("--reveal-delay"))).toEqual(["", "90ms", "180ms", ""]);
+      unmount();
+    }
+  });
+
+  it("the about and contact pages reveal their panels and sections", async () => {
+    const about = render(await AboutPage());
+    expect(about.container.querySelectorAll("[data-reveal]").length).toBeGreaterThan(4);
+    about.unmount();
+    const contact = render(await ContactPage());
+    expect(contact.container.querySelector("section[data-reveal]")).not.toBeNull();
+  });
+
+  it("pages outside the requested set and the admin preview stay without motion", async () => {
+    const donate = render(await DonatePage());
+    expect(donate.container.querySelector("[data-motion],[data-reveal],[data-enter],[data-frame]")).toBeNull();
+    expect(screen.queryByTestId("motion-controller")).toBeNull();
+    donate.unmount();
+    const { about } = await data.getConfig();
+    const preview = render(<AboutView about={about} mediaBase="/app/site/media" />);
+    expect(preview.container.querySelector("[data-motion],[data-reveal],[data-enter],[data-frame]")).toBeNull();
+    expect(screen.queryByTestId("motion-controller")).toBeNull();
   });
 });

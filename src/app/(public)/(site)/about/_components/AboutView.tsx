@@ -2,6 +2,9 @@ import { Building2, ChevronDown, Eye, ShieldCheck, Target, UserCheck, Users } fr
 import type { LucideIcon } from "lucide-react";
 import type { AboutDirectoryIcon, AboutSetting } from "@/modules/site-content/about";
 import { LotusMark } from "../../_components/Ornament";
+import { MotionController } from "../../home-test/_components/MotionController";
+import { enter, reveal, type RevealEffect } from "../../home-test/reveal";
+import motion from "../../page-motion.module.css";
 import { AboutDocuments } from "./AboutDocuments";
 import styles from "../about.module.css";
 
@@ -50,9 +53,9 @@ function LotusOrnament() {
   );
 }
 
-function SectionPill({ number, title, headingId }: { number: string; title: string; headingId: string }) {
+function SectionPill({ number, title, headingId, animated }: { number: string; title: string; headingId: string; animated?: boolean }) {
   return (
-    <div className={styles.pillRow}>
+    <div className={styles.pillRow} {...(animated ? reveal("up") : {})}>
       <h2 id={headingId} className={styles.pill}>
         <span className={styles.pillBadge} aria-hidden="true">
           <LotusMark className={styles.pillLotus} />
@@ -75,10 +78,15 @@ function splitParagraphs(text: string): string[] {
 export function AboutView({
   about,
   mediaBase = "/media",
+  animated = false,
 }: {
   about: AboutSetting;
   mediaBase?: string;
+  /** เปิดเอฟเฟกต์เปิดหน้าและเลื่อนถึงแล้วเล่นแบบหน้าแรก เฉพาะหน้าสาธารณะ (หน้าตัวอย่างของเจ้าหน้าที่ไม่ใช้) */
+  animated?: boolean;
 }) {
+  const fx = (effect: RevealEffect, step = 0) => (animated ? reveal(effect, step) : {});
+  const intro = (step = 0) => (animated ? enter(step) : {});
   const historyParagraphs = splitParagraphs(about.history);
   const hasHistory = Boolean(historyParagraphs.length > 0 || about.historyImageMediaId || about.timeline.length > 0);
   const hasVision = Boolean(about.vision || about.mission.length > 0);
@@ -96,26 +104,37 @@ export function AboutView({
           : "1";
 
   return (
-    <div className={styles.page}>
+    <div className={animated ? `${styles.page} ${motion.motion}` : styles.page} data-motion={animated ? "js" : undefined} data-frame={animated ? "wide" : undefined}>
+      {animated ? <MotionController /> : null}
       <header className={styles.hero}>
         <div className={styles.heroInner}>
-          <h1 className={styles.heroTitle}>เกี่ยวกับเรา</h1>
-          {about.heroSubtitle ? <p className={styles.heroSubtitle}>{about.heroSubtitle}</p> : null}
+          <h1 className={styles.heroTitle} {...intro()}>
+            เกี่ยวกับเรา
+          </h1>
+          {about.heroSubtitle ? (
+            <p className={styles.heroSubtitle} {...intro(1)}>
+              {about.heroSubtitle}
+            </p>
+          ) : null}
           <LotusOrnament />
-          {about.heroTagline ? <p className={styles.heroTagline}>{about.heroTagline}</p> : null}
+          {about.heroTagline ? (
+            <p className={styles.heroTagline} {...intro(2)}>
+              {about.heroTagline}
+            </p>
+          ) : null}
         </div>
       </header>
 
       <div className={styles.inner}>
         {hasHistory ? (
           <section id="history" className={styles.section} aria-labelledby="about-history-title">
-            <SectionPill number="01" title="ประวัติความเป็นมา" headingId="about-history-title" />
+            <SectionPill number="01" title="ประวัติความเป็นมา" headingId="about-history-title" animated={animated} />
             <div className={styles.panel}>
               <div className={styles.historyGrid} data-columns={historyColumns}>
                 {historyParagraphs.length > 0 || about.historyImageMediaId ? (
                   <div className={styles.historyStory}>
                     {about.historyImageMediaId ? (
-                      <div className={styles.historyPhotoFrame}>
+                      <div className={styles.historyPhotoFrame} {...fx("left")}>
                         {/* eslint-disable-next-line @next/next/no-img-element -- ภาพจากเส้นทางสื่อที่ตรวจสิทธิ์เอง */}
                         <img
                           src={`${mediaBase}/${about.historyImageMediaId}`}
@@ -127,18 +146,20 @@ export function AboutView({
                     {historyParagraphs.length > 0 ? (
                       <div className={styles.historyCopy}>
                         {historyParagraphs.map((paragraph, index) => (
-                          <p key={index}>{paragraph}</p>
+                          <p key={index} {...fx("up", Math.min(index, 2))}>
+                            {paragraph}
+                          </p>
                         ))}
                       </div>
                     ) : null}
                   </div>
                 ) : null}
                 {about.timeline.length > 0 ? (
-                  <div className={styles.timelinePanel}>
+                  <div className={styles.timelinePanel} {...fx("right")}>
                     <h3 className={styles.timelineHeading}>ไทม์ไลน์เหตุการณ์สำคัญ</h3>
                     <ol className={styles.timeline} aria-label="ไทม์ไลน์ประวัติความเป็นมา">
                       {about.timeline.map((item, index) => (
-                        <li key={`${item.year}-${index}`} className={styles.timelineItem}>
+                        <li key={`${item.year}-${index}`} className={styles.timelineItem} {...fx("left", index % 3)}>
                           <span className={styles.timelineYear}>{item.year}</span>
                           <p className={styles.timelineDesc}>{item.description}</p>
                         </li>
@@ -153,10 +174,10 @@ export function AboutView({
 
         {hasVision ? (
           <section id="vision" className={styles.section} aria-labelledby="about-vision-title">
-            <SectionPill number="02" title="วิสัยทัศน์และพันธกิจ" headingId="about-vision-title" />
+            <SectionPill number="02" title="วิสัยทัศน์และพันธกิจ" headingId="about-vision-title" animated={animated} />
             <div className={styles.visionWrap}>
               {about.vision ? (
-                <article className={`${styles.visionCard} ${styles.visionCardFirst}`}>
+                <article className={`${styles.visionCard} ${styles.visionCardFirst}`} {...fx("left")}>
                   <span className={styles.goldCircle} aria-hidden="true">
                     <Eye size={28} strokeWidth={2} />
                   </span>
@@ -167,7 +188,7 @@ export function AboutView({
                 </article>
               ) : null}
               {about.mission.length > 0 ? (
-                <article className={`${styles.visionCard} ${!about.vision ? styles.visionCardFirst : ""}`}>
+                <article className={`${styles.visionCard} ${!about.vision ? styles.visionCardFirst : ""}`} {...fx("right")}>
                   <span className={styles.goldCircle} aria-hidden="true">
                     <Target size={28} strokeWidth={2} />
                   </span>
@@ -187,10 +208,10 @@ export function AboutView({
 
         {hasBoard ? (
           <section id="board" className={styles.section} aria-labelledby="about-board-title">
-            <SectionPill number="03" title="คณะกรรมการ" headingId="about-board-title" />
+            <SectionPill number="03" title="คณะกรรมการ" headingId="about-board-title" animated={animated} />
             <div className={styles.panel}>
               {about.chairpersonName ? (
-                <div className={styles.chairperson}>
+                <div className={styles.chairperson} {...fx("up")}>
                   <span className={styles.goldCircle} aria-hidden="true">
                     <Users size={28} strokeWidth={2} />
                   </span>
@@ -211,6 +232,7 @@ export function AboutView({
                         className={styles.accordion}
                         data-wide={group.members.length > WIDE_LIST_MIN ? "true" : undefined}
                         open
+                        {...fx("up", index % 3)}
                       >
                         <summary className={styles.accordionSummary}>
                           <span className={styles.accordionTitle}>
@@ -244,7 +266,7 @@ export function AboutView({
 
         {hasDirectory ? (
           <section id="directory" className={styles.section} aria-labelledby="about-directory-title">
-            <SectionPill number="04" title="ทำเนียบ" headingId="about-directory-title" />
+            <SectionPill number="04" title="ทำเนียบ" headingId="about-directory-title" animated={animated} />
             <div className={styles.panel}>
               <div className={styles.directoryGrid}>
                 {about.directories.map((group, index) => {
@@ -254,6 +276,7 @@ export function AboutView({
                       key={`${group.title}-${index}`}
                       className={styles.directoryCard}
                       data-wide={group.members.length > WIDE_LIST_MIN ? "true" : undefined}
+                      {...fx("up", index % 3)}
                     >
                       <span className={styles.goldCircle} aria-hidden="true">
                         <Icon size={26} strokeWidth={2} />
@@ -286,7 +309,7 @@ export function AboutView({
 
         {hasDocuments ? (
           <section id="license" className={styles.section} aria-labelledby="about-license-title">
-            <SectionPill number="05" title="ใบอนุญาตและการจดทะเบียน" headingId="about-license-title" />
+            <SectionPill number="05" title="ใบอนุญาตและการจดทะเบียน" headingId="about-license-title" animated={animated} />
             <div className={styles.panel}>
               <AboutDocuments documents={about.documents} mediaBase={mediaBase} />
             </div>

@@ -543,6 +543,24 @@
   max-width: 1600px;
 }
 
+/* กรอบ 1280px เท่าหน้าแรก (เกี่ยวกับเรา โครงการ ข่าว หนังสือ ติดต่อเรา) */
+.innerPage[data-frame="wide"] .inner {
+  max-width: 1280px;
+  padding-inline: 16px;
+}
+
+@media (min-width: 640px) {
+  .innerPage[data-frame="wide"] .inner {
+    padding-inline: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .innerPage[data-frame="wide"] .inner {
+    padding-inline: 32px;
+  }
+}
+
 /* โหมดอ่านเต็มหน้าต่างของหน้าอ่านหนังสือต้องอยู่เหนือ Header (20) และการ์ดถามการฝัง (25) */
 .inner:has([data-immersive]) {
   z-index: 40;

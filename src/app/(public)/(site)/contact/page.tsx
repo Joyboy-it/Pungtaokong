@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { InnerPage } from "../_components/InnerPage";
 import { MapEmbed } from "../_components/MapEmbed";
 import { readEmbedConsent } from "../consent.server";
+import { reveal } from "../home-test/reveal";
 import { getConfig } from "../site-data";
 import styles from "../sections.module.css";
 
@@ -21,8 +22,8 @@ export default async function ContactPage() {
   ].filter((row) => row.value !== "");
   const mapUrl = contact.mapUrl;
   return (
-    <InnerPage title="ติดต่อเรา" lead="สอบถามข้อมูล สมัครอาสาสมัคร หรือติดต่อเป็นพันธมิตร">
-      <section className={styles.panel} aria-labelledby="contact-details">
+    <InnerPage animated title="ติดต่อเรา" lead="สอบถามข้อมูล สมัครอาสาสมัคร หรือติดต่อเป็นพันธมิตร">
+      <section className={styles.panel} aria-labelledby="contact-details" {...reveal("up")}>
         <h2 id="contact-details">ช่องทางติดต่อ</h2>
         {rows.length > 0 ? (
           <dl className={styles.dl}>

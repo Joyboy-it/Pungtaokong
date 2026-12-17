@@ -22,7 +22,8 @@ export function MotionController() {
           observer.unobserve(entry.target);
         }
       },
-      { threshold: 0.12, rootMargin: "0px 0px -6% 0px" },
+      // ขอบบนขยายขึ้นไปไกลมาก: ตัวที่ถูกเลื่อนข้ามไปเหนือจออย่างรวดเร็ว (ลิงก์ในหน้า, ปุ่ม End) ยังนับว่าอยู่ในพื้นที่ จึงถูกแสดงด้วย
+      { threshold: 0.12, rootMargin: "100000px 0px -6% 0px" },
     );
     for (const el of hidden) {
       el.dataset.state = "hidden";

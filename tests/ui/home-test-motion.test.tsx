@@ -7,6 +7,7 @@ import { reveal } from "@/app/(public)/(site)/home-test/reveal";
 
 type Entry = { target: Element; isIntersecting: boolean };
 let callback: (entries: Entry[]) => void = () => {};
+let observerOptions: { rootMargin?: string } = {};
 const observed = new Set<Element>();
 const unobserved: Element[] = [];
 let disconnected = false;
@@ -21,8 +22,9 @@ function mockEnvironment(reducedMotion: boolean) {
   vi.stubGlobal(
     "IntersectionObserver",
     class {
-      constructor(cb: (entries: Entry[]) => void) {
+      constructor(cb: (entries: Entry[]) => void, options: { rootMargin?: string } = {}) {
         callback = cb;
+        observerOptions = options;
       }
       observe(el: Element) {
         observed.add(el);
@@ -97,6 +99,18 @@ describe("MotionController", () => {
     act(() => callback([{ target, isIntersecting: true }]));
     expect(target.getAttribute("data-state")).toBe("shown");
     expect(unobserved).toContain(target);
+  });
+
+  it("keeps watching far above the viewport, so elements the reader jumps past are still shown", () => {
+    render(
+      <div>
+        {below()}
+        <MotionController />
+      </div>,
+    );
+    // ผู้ชมที่กระโดดข้ามไปล่างสุดทันทีไม่เคยทำให้ตัวกลางทางตัดผ่านเส้นขอบล่างทีละตัว ขอบบนจึงต้องขยายขึ้นไปครอบพื้นที่เหนือจอทั้งหมด
+    const [topMargin] = (observerOptions.rootMargin ?? "").split(" ");
+    expect(Number.parseInt(topMargin ?? "0", 10)).toBeGreaterThanOrEqual(50000);
   });
 
   it("does nothing for people who prefer reduced motion", () => {

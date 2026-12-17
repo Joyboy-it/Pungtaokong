@@ -11,7 +11,7 @@ export default async function AboutPage() {
   const { about } = await getConfig();
   return (
     <main id="main">
-      <AboutView about={about} mediaBase="/media" />
+      <AboutView animated about={about} mediaBase="/media" />
     </main>
   );
 }

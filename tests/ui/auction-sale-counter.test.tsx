@@ -92,9 +92,9 @@ describe("SaleCounter", () => {
     await user.click(tile());
     expect(screen.getByLabelText("ราคา (บาท)").getAttribute("inputmode")).toBe("decimal");
     expect(screen.getByLabelText("จำนวน")).toBeTruthy();
-    expect(screen.queryByLabelText("หมายเหตุ (ไม่บังคับ)")).toBeNull();
+    expect(screen.queryByLabelText("หมายเหตุบรรทัดที่ 1")).toBeNull();
     await user.click(screen.getByRole("button", { name: "เพิ่มหมายเหตุบรรทัดที่ 1" }));
-    expect(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)")).toBeTruthy();
+    expect(screen.getByLabelText("หมายเหตุบรรทัดที่ 1")).toBeTruthy();
   });
 
   it("creates nothing while the auction date or the bidder is still missing", async () => {
@@ -171,20 +171,6 @@ describe("SaleCounter", () => {
     expect(mocks.actSaleAction).not.toHaveBeenCalled();
   });
 
-  it("rejects a due date before the auction date", async () => {
-    const user = userEvent.setup();
-    renderNew();
-    await chooseParties(user);
-    await user.click(tile());
-    await typePrice(user);
-    const due = screen.getByLabelText("วันครบกำหนดชำระ");
-    await user.clear(due);
-    await user.type(due, "2026-10-01");
-    await user.click(screen.getByRole("button", { name: "ส่งตรวจสอบ" }));
-    expect(screen.getAllByText("วันครบกำหนดต้องไม่ก่อนวันที่ประมูล").length).toBeGreaterThanOrEqual(1);
-    expect(mocks.actSaleAction).not.toHaveBeenCalled();
-  });
-
   it("asks for an auction date when the field is cleared", async () => {
     const user = userEvent.setup();
     renderNew();
@@ -192,13 +178,6 @@ describe("SaleCounter", () => {
     await user.click(screen.getByRole("button", { name: "ส่งตรวจสอบ" }));
     expect(screen.getAllByText("กรุณาเลือกวันที่ประมูล").length).toBeGreaterThanOrEqual(1);
     expect(mocks.createSaleDraftAction).not.toHaveBeenCalled();
-  });
-
-  it("defaults the due date to the auction date + 14 days and follows the date until it is edited", async () => {
-    const user = userEvent.setup();
-    renderNew();
-    await setDate(user, HELD_ON);
-    expect((screen.getByLabelText("วันครบกำหนดชำระ") as HTMLInputElement).value).toBe("2026-11-15");
   });
 
   it("saves everything, then submits only after the confirm dialog, and opens the sale page", async () => {
@@ -272,7 +251,7 @@ describe("SaleCounter", () => {
       />,
     );
     expect((screen.getByLabelText("ราคา (บาท)") as HTMLInputElement).value).toBe("12,500.00");
-    expect((screen.getByLabelText("วันครบกำหนดชำระ") as HTMLInputElement).value).toBe("2026-11-20");
+    expect(screen.queryByLabelText("วันครบกำหนดชำระ")).toBeNull();
     expect(screen.queryByLabelText("วันที่ประมูล")).toBeNull();
     expect(screen.getAllByText("คุณสมชาย ใจดี").length).toBeGreaterThanOrEqual(1);
 
@@ -352,9 +331,9 @@ describe("SaleCounter", () => {
     await chooseParties(user);
     await user.click(tile());
     await typePrice(user);
-    expect(screen.queryByLabelText("หมายเหตุ (ไม่บังคับ)")).toBeNull();
+    expect(screen.queryByLabelText("หมายเหตุบรรทัดที่ 1")).toBeNull();
     await user.click(screen.getByRole("button", { name: "เพิ่มหมายเหตุบรรทัดที่ 1" }));
-    await user.type(screen.getByLabelText("หมายเหตุ (ไม่บังคับ)"), "ถวายที่ศาล");
+    await user.type(screen.getByLabelText("หมายเหตุบรรทัดที่ 1"), "ถวายที่ศาล");
     await waitFor(
       () => expect(mocks.saveSaleAction).toHaveBeenLastCalledWith(expect.objectContaining({ items: [{ productId: PRODUCT.id, price: "12500.00", quantity: 1, note: "ถวายที่ศาล" }] })),
       { timeout: 4000 },
@@ -380,7 +359,7 @@ describe("SaleCounter", () => {
         }}
       />,
     );
-    expect((screen.getByLabelText("หมายเหตุ (ไม่บังคับ)") as HTMLInputElement).value).toBe("ฝากส่ง");
+    expect((screen.getByLabelText("หมายเหตุบรรทัดที่ 1") as HTMLInputElement).value).toBe("ฝากส่ง");
     expect(screen.queryByRole("button", { name: /เพิ่มหมายเหตุ/ })).toBeNull();
   });
 
@@ -426,7 +405,7 @@ describe("SaleCounter", () => {
     renderNew();
     const box = screen.getByRole("region", { name: "การรับเงิน" });
     expect(within(box).getByRole("radio", { name: /ผ่อนชำระ/ })).toBeTruthy();
-    expect(within(box).getByLabelText("วันครบกำหนดชำระ")).toBeTruthy();
+    expect(within(box).queryByLabelText("วันครบกำหนดชำระ")).toBeNull();
     expect(within(box).getByLabelText("หมายเหตุ")).toBeTruthy();
     expect(within(box).queryByLabelText("บัญชีเงินสด")).toBeNull();
     await user.click(within(box).getByRole("radio", { name: /เงินสดเต็มจำนวน/ }));
@@ -533,15 +512,14 @@ describe("SaleCounter", () => {
     expect(screen.getByRole("button", { name: "เพิ่มจำนวนบรรทัดที่ 1" }).textContent).toBe("");
   });
 
-  it("keeps the total, บันทึกร่าง and ส่งตรวจสอบ in one bar outside the bill, with the send note under it", async () => {
+  it("keeps the total, บันทึกร่าง and ส่งตรวจสอบ under the payment card", async () => {
     renderNew();
     const ticket = screen.getByRole("complementary", { name: "ใบรายการ" });
-    for (const name of ["บันทึกร่าง", "ส่งตรวจสอบ"]) {
-      expect(screen.getByRole("button", { name })).toBeTruthy();
-      expect(within(ticket).queryByRole("button", { name })).toBeNull();
-    }
+    const payment = within(ticket).getByRole("region", { name: "การรับเงิน" });
+    const save = within(ticket).getByRole("button", { name: "บันทึกร่าง" });
+    expect(within(ticket).getByRole("button", { name: "ส่งตรวจสอบ" })).toBeTruthy();
     expect(total()).toBe("รวมทั้งสิ้น 0.00 บาท");
-    expect(ticket.contains(document.getElementById("sale-total"))).toBe(false);
-    expect(screen.getByText("ส่งตรวจสอบแล้วแก้ไขยอดขายนี้ไม่ได้ ผู้ตรวจสอบจะตรวจต่อ")).toBeTruthy();
+    expect(ticket.contains(document.getElementById("sale-total"))).toBe(true);
+    expect(payment.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

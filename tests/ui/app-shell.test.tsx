@@ -177,6 +177,16 @@ describe("AppShell", () => {
     }
   });
 
+  it("widens the member list so the table fits", () => {
+    mocks.pathname.mockReturnValue("/app/members");
+    const { container } = render(
+      <AppShell name="สมชาย ใจดี" items={ITEMS} initialTextSize="normal">
+        <p>เนื้อหา</p>
+      </AppShell>,
+    );
+    expect(container.firstElementChild?.className.split(" ")).toContain(shellStyles.wide);
+  });
+
   it("does not show a back-to-menu link on inner pages", () => {
     mocks.pathname.mockReturnValue("/app/auction/donations");
     render(

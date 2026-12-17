@@ -23,6 +23,7 @@ export function FacebookFeed({
   allowed: boolean;
   maps: boolean;
 }) {
+  const feedRef = useRef<HTMLElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [size, setSize] = useState({ width: FACEBOOK_PLUGIN_WIDTH, height: FACEBOOK_PLUGIN_HEIGHT });
   const href = parseFacebookPageUrl(pageUrl);
@@ -31,9 +32,12 @@ export function FacebookFeed({
   useLayoutEffect(() => {
     // ตอนเปิดหน้าครั้งแรกยังไม่ยินยอม จึงยังไม่มีกรอบ ต้องวัดใหม่เมื่อ iframe ถูกใส่หลังยินยอม
     if (!allowed) return;
-    const frame = frameRef.current;
-    if (!frame) return;
+    const feed = feedRef.current;
+    if (!feed) return;
     const measure = () => {
+      // iframe ถูกสร้างใหม่เมื่อขนาดเปลี่ยน ต้องอ่าน ref ปัจจุบันทุกครั้ง ไม่เก็บตัวเก่าที่ถูกถอดออกแล้ว
+      const frame = frameRef.current;
+      if (!frame) return;
       const box = frame.getBoundingClientRect();
       // กรอบที่ยังไม่ถูกจัดวาง (เช่นตอนเทสต์) คงขนาดเริ่มต้นไว้
       if (box.width < 180 || box.height < 70) return;
@@ -41,21 +45,26 @@ export function FacebookFeed({
       setSize((prev) => (prev.width === next.width && prev.height === next.height ? prev : next));
     };
     measure();
-    if (typeof ResizeObserver === "undefined") return;
+    window.addEventListener("resize", measure);
+    if (typeof ResizeObserver === "undefined") return () => window.removeEventListener("resize", measure);
     const observer = new ResizeObserver(measure);
-    observer.observe(frame);
-    return () => observer.disconnect();
+    observer.observe(feed);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
   }, [allowed]);
 
   // ลิงก์ที่ไม่ผ่านการตรวจ (ไม่ควรเกิด เพราะตรวจตอนบันทึกแล้ว) ไม่แสดงส่วนนี้เลย ไม่ใส่ลงใน iframe หรือลิงก์
   if (!src || !href) return null;
   return (
-    <aside aria-labelledby="facebook-feed" className={sections.facebook}>
+    <aside ref={feedRef} aria-labelledby="facebook-feed" className={sections.facebook}>
       <h2 id="facebook-feed" className={motion.reveal}>
         {heading}
       </h2>
       {allowed ? (
         <iframe
+          key={`${size.width}x${size.height}`}
           ref={frameRef}
           title={`ไทม์ไลน์ Facebook: ${heading}`}
           src={src}

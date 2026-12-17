@@ -231,7 +231,7 @@ export function Testimonials({ testimonials }: { testimonials: PublicPage<Public
 
 const SPONSOR_VISIBLE = { phone: 10, mid: 24, desk: 50 } as const;
 
-function HomeSponsorCard({ item }: { item: PublicSponsor }) {
+export function HomeSponsorCard({ item }: { item: PublicSponsor }) {
   const picture = item.logoMediaId ? (
     // eslint-disable-next-line @next/next/no-img-element -- ภาพจากเส้นทาง /media ที่ตรวจสิทธิ์เอง ไม่ทราบขนาดล่วงหน้า
     <img src={`/media/${item.logoMediaId}`} alt="" loading="lazy" decoding="async" className={sections.sponsorPhoto} />

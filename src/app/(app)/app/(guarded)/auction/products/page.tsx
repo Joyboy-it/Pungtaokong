@@ -82,7 +82,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   if (!canSeeIncome(actor)) {
     return (
       <>
-        <PageHead backHref="/app/auction" title="สินค้า" description="ทะเบียนสินค้าสำหรับใส่ในยอดขาย" />
+        <PageHead backHref="/app/auction" title="สินค้า" />
         <Banner tone="error">คุณไม่มีสิทธิ์ดูสินค้า หากต้องการใช้งาน กรุณาติดต่อผู้ดูแลระบบ</Banner>
       </>
     );
@@ -108,7 +108,6 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       <PageHead
         backHref="/app/auction"
         title="สินค้า"
-        description="ทะเบียนสินค้าสำหรับใส่ในยอดขาย"
       />
       <StatusTabs
         label="กรองตามสถานะ"

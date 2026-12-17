@@ -499,11 +499,6 @@
   overflow-wrap: anywhere;
 }
 
-.chairpersonRole {
-  color: var(--color-muted-foreground);
-  font-weight: 500;
-}
-
 .subHeading {
   margin: 0 0 var(--space-sm);
   color: var(--site-brand);

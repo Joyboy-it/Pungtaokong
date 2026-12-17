@@ -20,6 +20,7 @@ describe("seedChart (test data awaiting accountant confirmation)", () => {
         "AUCTION_RECEIVABLE",
         "AUCTION_REVENUE",
         "DONATION_REVENUE",
+        "MEMBER_CODE_REVENUE",
         "BAD_DEBT_EXPENSE",
         "OPENING_BALANCE_EQUITY",
       ]) {

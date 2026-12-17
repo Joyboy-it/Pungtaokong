@@ -102,7 +102,7 @@ export function BillLine({ index, row, problem, amount, onChange, onRemove }: Pr
 
       <div className={styles.lineNote}>
         {noteOpen ? (
-          <TextField label="หมายเหตุ (ไม่บังคับ)" value={row.note} onChange={(e) => onChange({ note: e.target.value })} autoComplete="off" />
+          <TextField label={`หมายเหตุบรรทัดที่ ${number}`} value={row.note} onChange={(e) => onChange({ note: e.target.value })} autoComplete="off" />
         ) : (
           <Button variant="secondary" icon={StickyNote} className={styles.noteToggle} aria-label={`เพิ่มหมายเหตุบรรทัดที่ ${number}`} onClick={() => setNoteOpen(true)}>
             เพิ่มหมายเหตุ

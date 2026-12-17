@@ -433,14 +433,14 @@ export function AboutEditor({
 
             <div className={styles.twoCol}>
               <TextField
-                label="ชื่อประธานกรรมการ"
+                label="ชื่อบนแถบคณะกรรมการ"
                 value={data.chairpersonName}
                 disabled={disabled}
                 autoComplete="off"
                 onChange={(e) => setData((prev) => ({ ...prev, chairpersonName: e.target.value }))}
               />
               <TextField
-              label="ตำแหน่งประธานกรรมการ (ไม่บังคับ)"
+              label="ตำแหน่งบนแถบคณะกรรมการ (ไม่บังคับ)"
               value={data.chairpersonRole}
                 disabled={disabled}
                 autoComplete="off"

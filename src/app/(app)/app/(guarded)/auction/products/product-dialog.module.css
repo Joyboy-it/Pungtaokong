@@ -124,11 +124,6 @@
   cursor: progress;
 }
 
-.hint {
-  color: var(--color-muted-foreground);
-  font-size: var(--fs-small);
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;

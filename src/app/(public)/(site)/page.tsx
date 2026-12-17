@@ -22,7 +22,7 @@ export default async function HomePage() {
   const facebookAllowed = consent.status === "set" && consent.facebook;
   const mapsAllowed = consent.status === "set" && consent.maps;
   return (
-    <main id="main" className={sections.page}>
+    <main id="main" className={sections.page} data-page="home">
       <NoticeBar notice={config.notice} />
       <Hero hero={config.hero} />
       <Stats stats={config.stats} />

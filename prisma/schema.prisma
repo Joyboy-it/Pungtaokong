@@ -61,6 +61,7 @@ model JournalEntry {
   auctionPayment   AuctionPayment?
   auctionWriteOff  AuctionWriteOff?
   donation         Donation?
+  memberCodeSale   MemberCodeSale?
 
   @@map("journal_entries")
 }
@@ -282,6 +283,7 @@ model FinancialAccount {
   auctionPayments AuctionPayment[]
   cashSales       AuctionSale[]
   donations       Donation[]
+  memberCodeSales MemberCodeSale[]
 
   @@map("financial_accounts")
 }
@@ -604,6 +606,65 @@ model Donation {
   @@index([partyId])
   @@index([makerId])
   @@map("donations")
+}
+
+/// สมาชิก (ADR 0018) ไม่ใช่รายการการเงิน แก้ได้ ลบไม่ได้เมื่อมียอดขายรหัสอ้างอิง ไม่เก็บที่อยู่ เลขบัตร วันเกิด
+model Member {
+  id        String           @id @default(uuid()) @db.Uuid
+  name      String
+  phone     String?
+  note      String?
+  photoKey  String?          @map("photo_key")
+  photoMime String?          @map("photo_mime")
+  createdBy String           @map("created_by") @db.Uuid
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  sales     MemberCodeSale[]
+
+  @@map("members")
+}
+
+/// รหัสสมาชิก เลขล้วน 1-8 หลักเก็บเป็นข้อความ สถานะขายแล้วไม่เก็บที่นี่ คำนวณจากยอดขายที่ Post แล้วและไม่ถูกกลับรายการ
+/// locked = ล็อกไว้ประมูล (ธงกันขายเท่านั้น)
+model MemberCode {
+  id        String           @id @default(uuid()) @db.Uuid
+  code      String           @unique
+  locked    Boolean          @default(false)
+  lockNote  String?          @map("lock_note")
+  createdBy String           @map("created_by") @db.Uuid
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  sales     MemberCodeSale[]
+
+  @@map("member_codes")
+}
+
+/// จำหน่ายรหัสสมาชิก (เลขที่ MEM) สถานะอยู่ที่ approval_cases (record_type = 'member_code_sale')
+/// แถวที่ Post แล้วแก้ไม่ได้ ทุกแถวลบไม่ได้ (trigger)
+model MemberCodeSale {
+  id                 String            @id @default(uuid()) @db.Uuid
+  memberId           String?           @map("member_id") @db.Uuid
+  member             Member?           @relation(fields: [memberId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  codeId             String?           @map("code_id") @db.Uuid
+  code               MemberCode?       @relation(fields: [codeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// ชื่อสมาชิกและรหัสตอน Post รายการที่ลงบัญชีแล้วไม่เปลี่ยนตามการแก้ทะเบียน
+  memberName         String?           @map("member_name")
+  codeText           String?           @map("code_text")
+  amount             Decimal?          @db.Decimal(18, 2)
+  receivedOn         DateTime?         @map("received_on") @db.Date
+  method             String?
+  financialAccountId String?           @map("financial_account_id") @db.Uuid
+  financialAccount   FinancialAccount? @relation(fields: [financialAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  note               String?
+  makerId            String            @map("maker_id") @db.Uuid
+  docNumber          String?           @unique @map("doc_number")
+  journalEntryId     String?           @unique @map("journal_entry_id") @db.Uuid
+  journalEntry       JournalEntry?     @relation(fields: [journalEntryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  postedAt           DateTime?         @map("posted_at") @db.Timestamptz(6)
+
+  @@index([memberId])
+  @@index([codeId])
+  @@index([makerId])
+  @@map("member_code_sales")
 }
 
 // ---------------------------------------------------------------------------

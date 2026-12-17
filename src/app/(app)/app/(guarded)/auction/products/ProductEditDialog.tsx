@@ -26,9 +26,9 @@ export type EditableProduct = {
   photoVersion: string | null;
 };
 
-const STATUSES: { value: ProductStatus; label: string; hint: string }[] = [
-  { value: "active", label: "ใช้งาน", hint: "เลือกใส่ในยอดขายใหม่ได้" },
-  { value: "inactive", label: "หยุดใช้งาน", hint: "ของเดิมที่ขายไปแล้วยังอยู่ เลือกในยอดขายใหม่ไม่ได้" },
+const STATUSES: { value: ProductStatus; label: string }[] = [
+  { value: "active", label: "ใช้งาน" },
+  { value: "inactive", label: "หยุดใช้งาน" },
 ];
 const FOCUSABLE = "button:not(:disabled), input:not(:disabled), [href], select:not(:disabled), textarea:not(:disabled)";
 
@@ -132,12 +132,11 @@ export function ProductEditDialog({ product, locations, onClose }: { product: Ed
         <form onSubmit={submit} className={styles.form} noValidate>
           <ErrorSummary problems={problems} summaryRef={summary} />
           {failure ? <Banner tone="error">{failure}</Banner> : null}
-          <TextField id={`${titleId}-code`} label="รหัสสินค้า" helper="ระบบออกให้ตอนเพิ่ม แก้ได้ถ้าต้องการเปลี่ยน" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" error={errors.code} />
+          <TextField id={`${titleId}-code`} label="รหัสสินค้า" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" error={errors.code} />
           <TextField id={`${titleId}-name`} label="ชื่อสินค้า" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" error={errors.name} />
           <TextField
             id={`${titleId}-location`}
             label="สำหรับ"
-            helper="ไม่บังคับ เช่น ชื่อองค์ที่ถวาย หรือจุดที่วาง เลือกจากที่เคยใช้เพื่อไม่ให้สะกดต่างกัน"
             value={location}
             onChange={(e) => setLocation(e.target.value)}
             autoComplete="off"
@@ -149,7 +148,7 @@ export function ProductEditDialog({ product, locations, onClose }: { product: Ed
             ))}
           </datalist>
           <RadioCards name={`${titleId}-status`} legend="สถานะ" value={status} options={STATUSES} onChange={setStatus} />
-          <TextField id={`${titleId}-note`} label="หมายเหตุ" helper="ไม่บังคับ" value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" />
+          <TextField id={`${titleId}-note`} label="หมายเหตุ" value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" />
           <ProductPhotoField productId={product.id} version={photoVersion} onChanged={changePhoto} />
           <div className={styles.actions}>
             <Button variant="secondary" icon={ArrowLeft} className={styles.action} onClick={onClose} disabled={pending}>

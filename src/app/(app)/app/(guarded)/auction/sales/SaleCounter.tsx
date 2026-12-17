@@ -1,7 +1,7 @@
 "use client";
 
 import Decimal from "decimal.js";
-import { Banknote, Calculator, Info, LayoutGrid, Receipt, Save, Send, ShoppingBag } from "lucide-react";
+import { Banknote, Calculator, LayoutGrid, Receipt, Save, Send, ShoppingBag } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
@@ -10,7 +10,6 @@ import { bangkokDate } from "@/lib/time";
 import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
-import { DateField } from "@/ui/DateField";
 import { NoticeDialog } from "@/ui/NoticeDialog";
 import { RadioCards } from "@/ui/RadioCards";
 import { SelectField } from "@/ui/SelectField";
@@ -118,7 +117,6 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
   const busy = useRef(false);
   const dirty = useRef(false);
   const idRef = useRef<string | null>(draft?.id ?? null);
-  const dueEdited = useRef(Boolean(draft));
   const pendingFocus = useRef<string | null>(null);
 
   const locked = id !== null;
@@ -233,7 +231,7 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
   }
 
   function changeDate(heldOn: string) {
-    update({ heldOn, ...(DAY.test(heldOn) && !dueEdited.current ? { dueOn: addDays(heldOn, DEFAULT_DUE_DAYS) } : {}) });
+    update({ heldOn, ...(DAY.test(heldOn) ? { dueOn: addDays(heldOn, DEFAULT_DUE_DAYS) } : {}) });
   }
 
   async function saveDraft() {
@@ -308,7 +306,6 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
       <section id="section-pick" className={`${styles.panel} ${styles.pickPanel}`} aria-labelledby="panel-pick">
         <PanelBar id="panel-pick" icon={ShoppingBag} title="เลือกสินค้า" />
         <div className={styles.panelBody}>
-          <p className={styles.panelHint}>กดสินค้าเพื่อเพิ่มลงบิล กดซ้ำเพื่อเพิ่มอีกบรรทัด</p>
           <ProductBoard products={products} counts={counts} onAdd={addProduct} {...(frequentIds ? { frequentIds } : {})} />
         </div>
       </section>
@@ -321,7 +318,7 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
               กลับไปเลือกสินค้า
             </Button>
             {errors.items ? <p className={styles.fieldError}>{errors.items}</p> : null}
-            {form.rows.length === 0 ? <p className={styles.empty}>ยังไม่มีรายการ กดสินค้าเพื่อเพิ่มลงบิล</p> : null}
+            {form.rows.length === 0 ? <p className={styles.empty}>ยังไม่มีรายการ</p> : null}
             <div className={styles.lineList}>
               {form.rows.map((row, index) => (
                 <BillLine
@@ -346,8 +343,8 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
               legend="วิธีรับเงินตอนขาย"
               value={form.settlement}
               options={[
-                { value: "cash", label: "เงินสดเต็มจำนวน", hint: "ผู้ตรวจบันทึกยอดขายและรับเงินสดพร้อมกัน" },
-                { value: "installment", label: "ผ่อนชำระ", hint: "บันทึกยอดขายก่อน แล้วรับเงินทีหลัง" },
+                { value: "cash", label: "เงินสดเต็มจำนวน" },
+                { value: "installment", label: "ผ่อนชำระ" },
               ]}
               onChange={(value) => update({ settlement: value })}
             />
@@ -361,22 +358,9 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
                 error={errors.account}
               />
             ) : null}
-            <DateField
-              id="sale-due"
-              label="วันครบกำหนดชำระ"
-              helper={`เริ่มต้นเป็นวันประมูล + ${DEFAULT_DUE_DAYS} วัน แก้ได้ แต่ไม่ก่อนวันที่ประมูล`}
-              shortcuts={false}
-              value={form.dueOn}
-              onChange={(value) => {
-                dueEdited.current = true;
-                update({ dueOn: value });
-              }}
-              error={errors.dueOn}
-            />
-            <TextField label="หมายเหตุ" helper="ไม่บังคับ" value={form.note} onChange={(e) => update({ note: e.target.value })} autoComplete="off" />
+            <TextField label="หมายเหตุ" value={form.note} onChange={(e) => update({ note: e.target.value })} autoComplete="off" />
           </div>
         </section>
-      </aside>
 
       <div className={styles.bar}>
         <div className={styles.barMain}>
@@ -399,11 +383,8 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
             ส่งตรวจสอบ
           </Button>
         </div>
-        <p className={styles.note}>
-          <Info size={22} strokeWidth={2} aria-hidden="true" />
-          <span>ส่งตรวจสอบแล้วแก้ไขยอดขายนี้ไม่ได้ ผู้ตรวจสอบจะตรวจต่อ</span>
-        </p>
       </div>
+      </aside>
 
       {problemsOpen && problems.length > 0 ? (
         <NoticeDialog title="ยังกรอกไม่ครบ" onClose={() => setProblemsOpen(false)}>

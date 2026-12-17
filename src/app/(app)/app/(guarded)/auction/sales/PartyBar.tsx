@@ -59,8 +59,8 @@ export function PartyBar({ locked, heldOn, bidder, bidders, errors, addHref, onD
               <DateField
                 id="sale-date"
                 label="วันที่ประมูล"
-                helper="ใช้เป็นวันที่รับรู้ยอดขาย เลือกวันในอนาคตไม่ได้"
                 shortcuts={false}
+                echo={false}
                 value={heldOn}
                 onChange={onDateChange}
                 error={errors.heldOn}

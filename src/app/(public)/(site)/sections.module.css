@@ -347,6 +347,19 @@
   background: var(--color-muted);
 }
 
+/* หน้าแรกบนจอเล็ก: เอาขอบในออกเพื่อให้ปลั๊กอิน Facebook ใช้ความกว้างเนื้อหาเต็ม */
+@media (max-width: 1023px) {
+  .page .facebook {
+    padding-inline: 0;
+    border-inline: 0;
+    background: transparent;
+  }
+
+  .page .facebookFrame {
+    min-height: 560px;
+  }
+}
+
 /* เสียงผู้รับประโยชน์: กรอบทองเท่ากันทุกด้าน พื้นครีม ชื่อเป็นสีแบรนด์ */
 .quote {
   display: flex;

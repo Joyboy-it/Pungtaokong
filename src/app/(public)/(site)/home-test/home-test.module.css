@@ -1,0 +1,589 @@
+/*
+ * หน้าทดสอบ /home-test: กรอบเนื้อหา 1280px (เท่า saijaithai.or.th) เอฟเฟกต์เลื่อนถึงแล้วเล่น
+ * ข้อยกเว้นของ pages/public-site.md เฉพาะหน้านี้ ดูหัวข้อ "หน้าทดสอบ /home-test"
+ * ทุก animation อยู่ใน prefers-reduced-motion: no-preference ไม่มีอะไรเล่นวนซ้ำ
+ */
+.page {
+  --site-gold: #b98a1e;
+  --site-gold-deep: #8a5f0a;
+  --site-gold-line: #d9b45a;
+  --site-cream: #fffaf0;
+  --site-cream-deep: #fdf0e2;
+  --section-space: 64px;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+
+  display: flex;
+  flex-direction: column;
+  /* เอฟเฟกต์เลื่อนเข้าจากข้างไม่ทำให้หน้าเลื่อนแนวนอน */
+  overflow-x: clip;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.section {
+  padding: var(--section-space) 0;
+}
+
+.tint {
+  border-block: 1px solid var(--site-gold-line);
+  background: linear-gradient(180deg, var(--site-cream) 0%, var(--site-cream-deep) 100%);
+}
+
+/* พื้นหลังภาพของโครงการเด่น ข่าว และวารสาร (ภาพเดียวกับหน้าแรก ตั้งที่ /app/site/settings) */
+.story {
+  position: relative;
+}
+
+.storyContent {
+  position: relative;
+  z-index: 1;
+}
+
+.storyPhoto {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-size: cover;
+  pointer-events: none;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.dark {
+  background:
+    radial-gradient(ellipse 50% 80% at 100% 0%, rgb(255 255 255 / 0.1), transparent 70%),
+    linear-gradient(180deg, var(--site-brand) 0%, #651616 100%);
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  margin: 0 0 40px;
+  color: var(--site-brand);
+  font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+  line-height: 1.3;
+}
+
+.title::after {
+  content: "";
+  width: 72px;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--site-gold), var(--site-gold-line));
+  transform-origin: left center;
+}
+
+.dark .title {
+  color: #ffffff;
+}
+
+.seeAll,
+.seeAllPlain {
+  display: flex;
+  justify-content: center;
+  margin-top: 40px;
+}
+
+.grid {
+  display: grid;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grid > li {
+  min-width: 0;
+}
+
+.grid > li > * {
+  height: 100%;
+}
+
+/* Hero */
+.heroBand {
+  padding: 40px 0 112px;
+  background:
+    radial-gradient(ellipse 55% 60% at 8% 0%, rgb(255 233 190 / 0.85), transparent 70%),
+    radial-gradient(ellipse 50% 60% at 95% 100%, rgb(254 214 205 / 0.7), transparent 70%),
+    linear-gradient(180deg, var(--site-cream) 0%, var(--site-cream-deep) 100%);
+}
+
+.hero {
+  display: grid;
+  gap: 40px;
+  align-items: center;
+}
+
+.heroPlain {
+  grid-template-columns: 1fr;
+}
+
+.heroText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.heroText h1 {
+  margin: 0;
+  color: var(--site-brand);
+  font-size: clamp(2rem, 5.2vw, 3.5rem);
+  line-height: 1.3;
+}
+
+.heroText p {
+  max-width: 34em;
+  margin: 0;
+  font-size: clamp(1.125rem, 2vw, 1.375rem);
+  line-height: 1.7;
+}
+
+.heroDonate {
+  min-height: 72px;
+  padding: 0 32px;
+  font-size: var(--fs-h3);
+}
+
+.heroPhoto {
+  position: relative;
+  padding: 0 0 20px 20px;
+}
+
+/* กรอบเส้นทองเยื้องด้านหลังรูป */
+.heroPhoto::before {
+  content: "";
+  position: absolute;
+  inset: 20px 20px 0 0;
+  border: 2px solid var(--site-gold-line);
+  border-radius: 32px;
+}
+
+.heroFrame {
+  position: relative;
+  overflow: hidden;
+  border: 6px solid #fffdf7;
+  border-radius: 32px;
+  box-shadow: 0 24px 56px rgb(138 95 10 / 0.28);
+}
+
+.heroImage {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ตัวเลขผลงาน: การ์ดลอยทับขอบล่าง Hero */
+.statsWrap {
+  position: relative;
+  z-index: 1;
+  margin-top: -64px;
+}
+
+.stats {
+  display: grid;
+  gap: 24px;
+  margin: 0;
+  padding: 32px 24px;
+  list-style: none;
+  border: 1px solid var(--site-gold-line);
+  border-radius: 28px;
+  background: #fffdf8;
+  box-shadow: 0 20px 48px rgb(138 95 10 / 0.18);
+}
+
+.stats li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.statValue {
+  color: var(--site-brand);
+  font-size: clamp(2.25rem, 5vw, 3.25rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.statUnit {
+  font-size: var(--fs-body);
+}
+
+.statLabel {
+  color: var(--color-muted-foreground);
+  font-weight: 600;
+}
+
+/* การ์ดเนื้อหา: ใช้การ์ดเดิม ยกขึ้นและรูปซูมเมื่อ hover/โฟกัส */
+.cardItem > * {
+  border-radius: 24px;
+}
+
+.newsBoard {
+  display: grid;
+  gap: 48px;
+}
+
+.newsMain,
+.fbWrap {
+  min-width: 0;
+}
+
+.fbWrap {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.fbWrap > * {
+  flex: 1;
+}
+
+/* วิธีมีส่วนร่วม */
+.wayCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 32px;
+  border-radius: 24px;
+  background: #fffdf8;
+  color: var(--color-foreground);
+  text-decoration: none;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
+}
+
+.wayCard h3,
+.wayCard p {
+  margin: 0;
+}
+
+.wayCard h3 {
+  color: var(--site-brand);
+  font-size: var(--fs-h2);
+}
+
+.wayCard p {
+  flex: 1;
+}
+
+.wayIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--site-gold-deep), var(--site-gold));
+  color: #ffffff;
+}
+
+/* จอเล็ก 2 ช่อง เพื่อไม่ให้โลโก้เบียด คอมเป็นแถวเดียว 5 ช่องเต็มความกว้าง */
+.sponsors {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.sponsors img {
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+}
+
+@media (min-width: 640px) {
+  .wrap {
+    padding: 0 24px;
+  }
+
+  .cols2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cols3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+
+  .sponsors {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* แท็บเล็ตใช้สองคอลัมน์ เพื่อไม่ให้ Facebook Page Plugin กว้างเกินขีดจำกัด 500px */
+@media (min-width: 768px) {
+  .newsBoard {
+    grid-template-columns: minmax(0, 1.55fr) minmax(180px, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .page {
+    --section-space: 112px;
+  }
+
+  .wrap {
+    padding: 0 32px;
+  }
+
+  /* ภาพพื้นหลังตรึงกับหน้าจอ เนื้อหาเลื่อนทับ เหมือนหน้าแรก */
+  .storyPhoto {
+    background-attachment: fixed;
+  }
+
+  .heroBand {
+    padding: 80px 0 160px;
+  }
+
+  .hero {
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 72px;
+  }
+
+  .heroPlain {
+    grid-template-columns: 1fr;
+  }
+
+  .statsWrap {
+    margin-top: -96px;
+  }
+
+  .stats {
+    padding: 48px;
+  }
+
+  .cols3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .grid {
+    gap: 32px;
+  }
+
+  .newsBoard {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 64px;
+  }
+
+  .sponsors {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 24px;
+  }
+}
+
+/* จอเล็ก: ช่อง Facebook ไม่มีขอบใน เพื่อให้ภาพกินเต็มความกว้างของเนื้อหา */
+@media (max-width: 1023px) {
+  .fbWrap > * {
+    padding-inline: 0;
+    border-inline: 0;
+    background: transparent;
+  }
+
+  .fbWrap iframe {
+    width: 100%;
+    min-height: 560px;
+  }
+}
+
+/* ---------- Motion ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  /* Hero เล่นตอนเปิดหน้าด้วย CSS ล้วน ไม่รอ JavaScript */
+  .heroIn {
+    animation: rise 800ms var(--ease) both;
+  }
+
+  .d1 {
+    animation-delay: 80ms;
+  }
+
+  .d2 {
+    animation-delay: 240ms;
+  }
+
+  .d3 {
+    animation-delay: 400ms;
+  }
+
+  .heroPhoto {
+    animation: slide-right 1000ms var(--ease) 200ms both;
+  }
+
+  .heroImage {
+    animation: settle 1400ms var(--ease) 200ms both;
+  }
+
+  .heroPhoto::before {
+    animation: outline 1000ms var(--ease) 500ms both;
+  }
+
+  /* เลื่อนถึงแล้วเล่น: จุดเริ่มของแต่ละเอฟเฟกต์ */
+  .page [data-reveal="up"] {
+    --from: translate3d(0, 32px, 0);
+  }
+
+  .page [data-reveal="down"] {
+    --from: translate3d(0, -32px, 0);
+  }
+
+  .page [data-reveal="left"] {
+    --from: translate3d(-48px, 0, 0);
+  }
+
+  .page [data-reveal="right"] {
+    --from: translate3d(48px, 0, 0);
+  }
+
+  .page [data-reveal="fade"] {
+    --from: none;
+  }
+
+  /* โหมดหลัก (IntersectionObserver): มี data-state เฉพาะองค์ประกอบที่ถูกซ่อนไว้ตอนโหลด */
+  .page[data-motion="js"] [data-reveal][data-state] {
+    transition:
+      opacity 700ms var(--ease) var(--reveal-delay, 0ms),
+      transform 700ms var(--ease) var(--reveal-delay, 0ms);
+  }
+
+  .page[data-motion="js"] [data-reveal][data-state="hidden"] {
+    opacity: 0;
+    transform: var(--from);
+  }
+
+  .page[data-motion="js"] [data-reveal][data-state="shown"] {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* เส้นทองใต้หัวข้อขยายออก และแถบความคืบหน้าโตถึงค่าจริงเมื่อโชว์ */
+  .title::after {
+    transition: transform 700ms var(--ease) 250ms;
+  }
+
+  .title[data-state="hidden"]::after {
+    transform: scaleX(0);
+  }
+
+  .cardItem [data-progress] {
+    transform-origin: left center;
+    transition: transform 900ms var(--ease) 300ms;
+  }
+
+  .cardItem[data-state="hidden"] [data-progress] {
+    transform: scaleX(0);
+  }
+
+  /* hover / โฟกัส: ยกไม่เกิน 6px รูปซูมไม่เกิน 1.05 */
+  .cardItem > *,
+  .wayCard {
+    transition:
+      transform 250ms var(--ease),
+      box-shadow 250ms ease,
+      border-color 150ms;
+  }
+
+  .cardItem:hover > *,
+  .cardItem:focus-within > *,
+  .wayCard:hover,
+  .wayCard:focus-visible {
+    transform: translateY(-6px);
+    box-shadow: 0 14px 28px rgb(127 29 29 / 0.18);
+  }
+
+  .cardItem [data-frame] img {
+    transition: transform 400ms var(--ease);
+  }
+
+  .cardItem:hover [data-frame] img,
+  .cardItem:focus-within [data-frame] img {
+    transform: scale(1.05);
+  }
+
+  /* โหมดเทียบ (?motion=css): CSS ล้วน ไม่ใช้ JavaScript */
+  @supports (animation-timeline: view()) {
+    .page[data-motion="css"] [data-reveal] {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 32px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes slide-right {
+  from {
+    opacity: 0;
+    transform: translate3d(64px, 0, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes settle {
+  from {
+    transform: scale(1.08);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@keyframes outline {
+  from {
+    opacity: 0;
+    transform: translate3d(-16px, 16px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: var(--from, translate3d(0, 32px, 0));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

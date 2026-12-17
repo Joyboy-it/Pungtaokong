@@ -11,4 +11,6 @@ export const FIELD_LABELS: Record<string, string> = {
   paidOn: "วันที่รับเงิน",
   financialAccountId: "บัญชีเงินที่รับเงิน",
   note: "บันทึกการติดตาม",
+  memberId: "สมาชิก",
+  code: "รหัสสมาชิก",
 };

@@ -195,11 +195,8 @@ export function AboutView({
                     <Users size={28} strokeWidth={2} />
                   </span>
                   <div className={styles.chairpersonBody}>
-                    <h3 className={styles.chairpersonLabel}>ประธานกรรมการ</h3>
-                    <p className={styles.chairpersonText}>
-                      {about.chairpersonName}
-                      {about.chairpersonRole ? <span className={styles.chairpersonRole}> — {about.chairpersonRole}</span> : null}
-                    </p>
+                    <h3 className={styles.chairpersonLabel}>{about.chairpersonRole || "ประธานกรรมการ"}</h3>
+                    <p className={styles.chairpersonText}>{about.chairpersonName}</p>
                   </div>
                 </div>
               ) : null}

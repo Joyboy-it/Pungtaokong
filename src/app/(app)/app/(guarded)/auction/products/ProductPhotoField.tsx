@@ -98,7 +98,6 @@ export function ProductPhotoField({ productId, version, onChanged }: { productId
               ลบรูป
             </Button>
           ) : null}
-          <p className={styles.hint}>รูป JPEG หรือ PNG ไม่เกิน 10 MB รูปบันทึกทันทีที่เลือก ไม่ต้องกดบันทึกสินค้า</p>
           {failure ? <Banner tone="error">{failure}</Banner> : null}
         </div>
       </div>

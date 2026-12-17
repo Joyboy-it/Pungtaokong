@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const consent = vi.hoisted(() => ({ value: undefined as string | undefined }));
@@ -27,6 +27,11 @@ afterEach(() => {
 const many = <T,>(items: T[], count: number) => Array.from({ length: count }, (_, i) => items[i % items.length]);
 
 describe("home page", () => {
+  it("marks the real home page so its phone embeds can fill the content width", async () => {
+    const { container } = render(await HomePage());
+    expect(container.querySelector("main")?.getAttribute("data-page")).toBe("home");
+  });
+
   it("has every section in the agreed order", async () => {
     render(await HomePage());
     const order = [
@@ -140,6 +145,48 @@ describe("home page", () => {
     expect(src.searchParams.get("width")).toBe("420");
     expect(src.searchParams.get("height")).toBe("760");
     measure.mockRestore();
+  });
+
+  it("recreates the Facebook iframe when its responsive size changes", () => {
+    let width = 320;
+    const measure = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      () =>
+        ({
+          width,
+          height: 560,
+          top: 0,
+          left: 0,
+          bottom: 560,
+          right: width,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        }) as DOMRect,
+    );
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor() {}
+        observe() {}
+        disconnect() {}
+      },
+    );
+    render(
+      <FacebookFeed
+        allowed
+        heading="ติดตามข่าวสารทาง Facebook"
+        maps
+        pageUrl="https://www.facebook.com/profile.php?id=61597256122892"
+      />,
+    );
+    const first = screen.getByTitle(/ไทม์ไลน์ Facebook/);
+    width = 366;
+    act(() => window.dispatchEvent(new Event("resize")));
+    const next = screen.getByTitle(/ไทม์ไลน์ Facebook/);
+    expect(next).not.toBe(first);
+    expect(new URL(next.getAttribute("src") ?? "").searchParams.get("width")).toBe("366");
+    measure.mockRestore();
+    vi.unstubAllGlobals();
   });
 
   it("does not load the Facebook timeline from a forged consent cookie", async () => {

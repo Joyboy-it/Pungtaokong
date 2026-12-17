@@ -1,4 +1,4 @@
-import { Contact, Gavel, Gift, WalletCards } from "lucide-react";
+import { Contact, Gavel, Gift, IdCard, WalletCards } from "lucide-react";
 import Link from "next/link";
 import { withTransaction } from "@/lib/db";
 import { auction } from "@/modules/auction";
@@ -28,7 +28,7 @@ export default async function IncomePage() {
   return (
     <>
       <h1>รายรับ</h1>
-      <p>เลือกงานที่ต้องการ ประมูลกับบริจาคแยกกัน เพื่อเข้าได้ทันที</p>
+      <p>เลือกงานที่ต้องการ ประมูล บริจาค และสมาชิกแยกกัน เพื่อเข้าได้ทันที</p>
       <nav aria-label="งานรายรับ" className={styles.features}>
         <Link href="/app/auction" className={`${styles.entry} ${styles.feature}`}>
           <span className={styles.entryHead}>
@@ -50,6 +50,13 @@ export default async function IncomePage() {
             บริจาค
           </span>
           <span className={styles.entryNote}>รับเงินบริจาค รวมผู้ไม่ระบุชื่อ</span>
+        </Link>
+        <Link href="/app/members" className={`${styles.entry} ${styles.feature}`}>
+          <span className={styles.entryHead}>
+            <IdCard size={32} strokeWidth={2} aria-hidden="true" />
+            สมาชิก
+          </span>
+          <span className={styles.entryNote}>ทะเบียนสมาชิกและจำหน่ายรหัสสมาชิก</span>
         </Link>
       </nav>
       <nav aria-label="ทางลัดของรายรับ" className={styles.entries}>

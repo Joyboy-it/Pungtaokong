@@ -6,6 +6,8 @@ import { DonationError } from "@/modules/donations";
 import type { DonationErrorCode } from "@/modules/donations";
 import { ExpenseError } from "@/modules/expenses";
 import { LedgerError } from "@/modules/ledger";
+import { MemberError } from "@/modules/members";
+import type { MemberErrorCode } from "@/modules/members";
 import { PartyError } from "@/modules/parties";
 import type { PartyErrorCode } from "@/modules/parties";
 import { ReversalError } from "@/modules/reversals";
@@ -131,6 +133,24 @@ const DONATION: Record<Exclude<DonationErrorCode, "INCOMPLETE">, string> = {
   DONOR_IN_USE: "ผู้บริจาคนี้มีรายการบริจาคแล้ว ลบไม่ได้",
 };
 
+const MEMBER: Record<Exclude<MemberErrorCode, "INCOMPLETE">, string> = {
+  FORBIDDEN,
+  NOT_FOUND,
+  INVALID,
+  AMOUNT_INVALID: "กรอกยอดเป็นตัวเลขที่มากกว่า 0 ทศนิยมไม่เกิน 2 ตำแหน่ง เช่น 1,500.00",
+  NOT_DRAFT: "แก้ไขได้เฉพาะรายการที่ยังเป็นร่าง",
+  NOT_POSTED: "ยกเลิกได้เฉพาะรายการที่บันทึกบัญชีแล้ว",
+  ACCOUNT_INVALID: "บัญชีเงินที่เลือกใช้ไม่ได้ กรุณาเลือกบัญชีอื่น",
+  PAID_BEFORE_OPENING: "วันที่รับเงินต้องไม่ก่อนวันที่ยกยอดของบัญชีเงินนี้ หรือบัญชีนี้ยังไม่ได้บันทึกยอดยกมา",
+  PAYMENT_PROOF_REQUIRED: "การโอนต้องแนบสลิปก่อนส่งตรวจสอบ",
+  FILE_LIMIT: "แนบไฟล์ได้ไม่เกิน 10 ไฟล์ต่อรายการ",
+  MEMBER_IN_USE: "สมาชิกคนนี้มีรายการจำหน่ายรหัสแล้ว ลบไม่ได้",
+  MEMBER_HAS_CODE: "สมาชิกคนนี้มีรหัสอยู่แล้ว หนึ่งคนมีได้หนึ่งรหัส ถ้าจะเปลี่ยนรหัส ต้องยกเลิกรายการจำหน่ายเดิมก่อน",
+  CODE_INVALID: "รหัสสมาชิกต้องเป็นตัวเลข 0-9 ความยาว 1-8 หลัก",
+  CODE_TAKEN: "รหัสนี้ถูกจำหน่ายหรือมีอยู่ในทะเบียนแล้ว กรุณาเลือกรหัสอื่น",
+  CODE_LOCKED: "รหัสนี้ถูกล็อกไว้ประมูล จำหน่ายไม่ได้จนกว่าผู้ดูแลการเงินจะปลดล็อก",
+};
+
 /**
  * แปลงข้อผิดพลาดของโมดูลเป็นข้อความไทยที่บอกวิธีแก้ คืน null ถ้าไม่รู้จัก (ผู้เรียกใช้ข้อความกลาง ไม่แสดงข้อความดิบ)
  */
@@ -146,6 +166,11 @@ export function domainErrorMessage(error: unknown): string | null {
   }
   if (error instanceof DonationError) {
     if (error.code !== "INCOMPLETE") return DONATION[error.code];
+    const names = (error.fields ?? []).map((field) => FIELD_LABELS[field] ?? field);
+    return names.length > 0 ? `กรอกข้อมูลให้ครบก่อน ยังขาด: ${names.join(", ")}` : "กรอกข้อมูลให้ครบก่อน";
+  }
+  if (error instanceof MemberError) {
+    if (error.code !== "INCOMPLETE") return MEMBER[error.code];
     const names = (error.fields ?? []).map((field) => FIELD_LABELS[field] ?? field);
     return names.length > 0 ? `กรอกข้อมูลให้ครบก่อน ยังขาด: ${names.join(", ")}` : "กรอกข้อมูลให้ครบก่อน";
   }

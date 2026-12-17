@@ -25,12 +25,6 @@
   background: var(--color-muted);
 }
 
-.hint {
-  margin: 0;
-  color: var(--color-muted-foreground);
-  font-size: var(--fs-small);
-}
-
 .addButton {
   width: 100%;
 }

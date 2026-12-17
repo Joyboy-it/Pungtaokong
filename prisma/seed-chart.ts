@@ -23,6 +23,7 @@ export const SEED_ACCOUNTS: SeedAccount[] = [
   { key: "OPENING_BALANCE_EQUITY", code: "3010", name: "ยอดยกมา", type: "equity" },
   { key: "AUCTION_REVENUE", code: "4010", name: "รายได้จากการประมูล", type: "revenue" },
   { key: "DONATION_REVENUE", code: "4020", name: "รายได้เงินบริจาค", type: "revenue" },
+  { key: "MEMBER_CODE_REVENUE", code: "4030", name: "รายได้จำหน่ายรหัสสมาชิก", type: "revenue" },
   { key: "EXPENSE_OFFICE", code: "5010", name: "ค่าใช้จ่ายสำนักงาน", type: "expense" },
   { key: "EXPENSE_UTILITIES", code: "5020", name: "ค่าสาธารณูปโภค", type: "expense" },
   { key: "EXPENSE_TRAVEL", code: "5030", name: "ค่าเดินทาง", type: "expense" },

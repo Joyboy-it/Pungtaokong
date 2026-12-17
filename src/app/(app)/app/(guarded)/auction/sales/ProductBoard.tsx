@@ -109,7 +109,6 @@ export function ProductBoard({ products, onAdd, counts = {}, frequentIds = [] }:
         <TextField
           type="search"
           label="ค้นหาสินค้า"
-          helper="พิมพ์ชื่อ รหัส หรือสำหรับ ถ้าเหลือรายการเดียว กด Enter เพื่อเพิ่มลงบิล"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={searchKey}

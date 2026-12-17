@@ -10,6 +10,7 @@ const SYSTEM_ACCOUNTS: { key: string; type: AccountType; name: string }[] = [
   { key: "AUCTION_RECEIVABLE", type: "asset", name: "ลูกหนี้ประมูล" },
   { key: "AUCTION_REVENUE", type: "revenue", name: "รายได้จากการประมูล" },
   { key: "DONATION_REVENUE", type: "revenue", name: "รายได้จากการบริจาค" },
+  { key: "MEMBER_CODE_REVENUE", type: "revenue", name: "รายได้จากการจำหน่ายรหัสสมาชิก" },
   { key: "BAD_DEBT_EXPENSE", type: "expense", name: "หนี้สูญ" },
 ];
 

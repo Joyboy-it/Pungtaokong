@@ -10,7 +10,6 @@ import { TextField } from "@/ui/TextField";
 import { createProductAction } from "../actions";
 import { ErrorSummary } from "../ErrorSummary";
 import type { FieldProblem } from "../ErrorSummary";
-import page from "../auction.module.css";
 import list from "./products-table.module.css";
 
 const FORM_ID = "auction-product-add";
@@ -69,18 +68,18 @@ export function ProductAddRow({ locations = [] }: { locations?: string[] }) {
 
   return (
     <>
-      <tr className={list.addMeta}>
-        <td colSpan={6}>
-          <form id={FORM_ID} onSubmit={submit} />
-          <ErrorSummary problems={problems} summaryRef={summary} />
-          {failure ? <Banner tone="error">{failure}</Banner> : null}
-          {saved ? <Banner tone="success">{saved}</Banner> : null}
-          <p className={list.hint}>รหัสสินค้าออกให้อัตโนมัติ สินค้าใหม่เป็นสถานะใช้งาน หมายเหตุและรูปใส่ทีหลังที่ปุ่มแก้ไข</p>
-        </td>
-      </tr>
+      {failure || saved || problems.length > 0 ? (
+        <tr className={list.addMeta}>
+          <td colSpan={6}>
+            <ErrorSummary problems={problems} summaryRef={summary} />
+            {failure ? <Banner tone="error">{failure}</Banner> : null}
+            {saved ? <Banner tone="success">{saved}</Banner> : null}
+          </td>
+        </tr>
+      ) : null}
       <tr className={list.addRow}>
         <td className={list.addSkip}>
-          <span className={list.hint}>ออกให้อัตโนมัติ</span>
+          <form id={FORM_ID} onSubmit={submit} />
         </td>
         <td>
           <div className={list.stack}>
@@ -95,9 +94,7 @@ export function ProductAddRow({ locations = [] }: { locations?: string[] }) {
             ))}
           </datalist>
         </td>
-        <td colSpan={2} className={list.addSkip}>
-          <span className={page.visuallyHidden}>สินค้าใหม่ตั้งเป็นใช้งาน</span>
-        </td>
+        <td colSpan={2} className={list.addSkip} />
         <td>
           <Button type="submit" form={FORM_ID} icon={PackagePlus} pending={pending} className={list.addButton}>
             เพิ่มสินค้า

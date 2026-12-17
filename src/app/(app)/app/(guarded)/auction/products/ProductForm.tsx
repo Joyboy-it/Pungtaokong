@@ -17,7 +17,6 @@ export function ProductForm({ locations = [] }: { locations?: string[] }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
-  const [note, setNote] = useState("");
   const [errors, setErrors] = useState<{ name?: string }>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -41,7 +40,7 @@ export function ProductForm({ locations = [] }: { locations?: string[] }) {
     setPending(true);
     setFailure(null);
     try {
-      const result = await createProductAction({ name: name.trim(), location: location.trim(), note: note.trim(), salePrice: "0.00" });
+      const result = await createProductAction({ name: name.trim(), location: location.trim(), salePrice: "0.00" });
       if (!result.ok) return setFailure(result.message);
       router.push("/app/auction/products");
       router.refresh();
@@ -58,12 +57,10 @@ export function ProductForm({ locations = [] }: { locations?: string[] }) {
       <form onSubmit={submit} className={styles.form} noValidate>
         <ErrorSummary problems={problems} summaryRef={summary} />
         {failure ? <Banner tone="error">{failure}</Banner> : null}
-        <p>รหัสสินค้าจะออกให้อัตโนมัติเมื่อบันทึก</p>
         <TextField id="product-name" label="ชื่อสินค้า" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" error={errors.name} />
         <TextField
           id="product-location"
           label="สำหรับ"
-          helper="ไม่บังคับ เช่น ชื่อองค์ที่ถวาย หรือจุดที่วาง เลือกจากที่เคยใช้เพื่อไม่ให้สะกดต่างกัน"
           value={location}
           onChange={(e) => setLocation(e.target.value)}
           autoComplete="off"
@@ -74,7 +71,6 @@ export function ProductForm({ locations = [] }: { locations?: string[] }) {
             <option key={value} value={value} />
           ))}
         </datalist>
-        <TextField id="product-note" label="หมายเหตุ" helper="ไม่บังคับ" value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" />
         <Button type="submit" icon={Save} pending={pending}>
           บันทึกสินค้า
         </Button>

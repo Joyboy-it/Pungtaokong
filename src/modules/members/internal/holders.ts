@@ -2,7 +2,7 @@ import type { Tx } from "@/lib/db";
 import { MemberError } from "./errors";
 import { MEMBER_CODE_SALE } from "./types";
 
-export type Holder = { saleId: string; memberId: string; codeId: string };
+export type Holder = { saleId: string; memberId: string; codeId: string; fromAuction: boolean };
 
 /**
  * ยอดขายที่ถือรหัสอยู่จริง คือ Post แล้วและยังไม่ถูกกลับรายการ ไม่เก็บสถานะ "ขายแล้ว" เป็นคอลัมน์
@@ -15,7 +15,7 @@ export async function activeHolders(tx: Tx, only: { codeIds?: string[]; memberId
   ];
   const posted = await tx.memberCodeSale.findMany({
     where: { postedAt: { not: null }, ...(scope.length > 0 ? { OR: scope } : {}) },
-    select: { id: true, memberId: true, codeId: true },
+    select: { id: true, memberId: true, codeId: true, fromAuction: true },
   });
   if (posted.length === 0) return [];
   const reversed = await tx.reversal.findMany({
@@ -24,7 +24,9 @@ export async function activeHolders(tx: Tx, only: { codeIds?: string[]; memberId
   });
   const gone = new Set(reversed.map((r) => r.sourceId));
   return posted.flatMap((s) =>
-    gone.has(s.id) || s.memberId === null || s.codeId === null ? [] : [{ saleId: s.id, memberId: s.memberId, codeId: s.codeId }],
+    gone.has(s.id) || s.memberId === null || s.codeId === null
+      ? []
+      : [{ saleId: s.id, memberId: s.memberId, codeId: s.codeId, fromAuction: s.fromAuction }],
   );
 }
 

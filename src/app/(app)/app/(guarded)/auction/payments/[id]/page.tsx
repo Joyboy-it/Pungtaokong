@@ -52,7 +52,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
     actor,
     record: detail,
     steps,
-    canSubmit: true,
+    canSubmit: false,
     canReverse: posted && !detail.reversed && reversalClosed,
   });
   const own = detail.makerId === actor.id;
@@ -127,8 +127,8 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
 
       <div className={styles.actions}>
         {detail.status === "draft" && own && can(actor, "record.create") ? (
-          <LinkButton href={`/app/auction/payments/${id}/edit`} icon={Pencil} variant="secondary">
-            แก้ไขร่าง
+          <LinkButton href={`/app/auction/payments/${id}/edit`} icon={Pencil}>
+            แก้ไขร่างและบันทึก
           </LinkButton>
         ) : null}
         {posted && !detail.reversed ? (

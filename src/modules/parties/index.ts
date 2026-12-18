@@ -5,6 +5,7 @@ export const party = {
   update: parties.update,
   get: parties.get,
   list: parties.list,
+  summary: parties.summary,
   remove: parties.remove,
   anonymize: parties.anonymize,
 };
@@ -12,4 +13,4 @@ export const party = {
 export { PartyError } from "./internal/errors";
 export type { PartyErrorCode } from "./internal/errors";
 export { ANONYMIZED_NAME, nameOnRecord } from "./internal/types";
-export type { PartyInput, PartyKind, PartyRow } from "./internal/types";
+export type { PartyCounts, PartyInput, PartyKind, PartyRoleFilter, PartyRow, PartySort } from "./internal/types";

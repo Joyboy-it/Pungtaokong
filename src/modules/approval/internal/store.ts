@@ -1,6 +1,7 @@
 import type { Tx } from "@/lib/db";
 import { parseMoney, toDb } from "@/lib/money";
 import { record } from "@/modules/audit";
+import { can } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
 import { decide } from "./decide";
 import type { Action, Path, Requirement, Status } from "./decide";
@@ -133,6 +134,53 @@ export async function act(
   });
 
   return { status: result.next, round: nextRound };
+}
+
+/** บันทึกตรงจากสถานะร่างเป็น posted บนเส้นทาง A (ไม่ผ่านขั้นส่งตรวจ) สำหรับรายการที่อนุญาตให้ผู้บันทึกออกเอกสารได้ทันที */
+export async function postDirect(
+  tx: Tx,
+  a: { caseId: string; actor: Actor; amount?: string },
+): Promise<{ status: "posted"; round: number }> {
+  await tx.$queryRaw`SELECT id FROM approval_cases WHERE id = ${a.caseId}::uuid FOR UPDATE`;
+
+  const current = await tx.approvalCase.findUnique({ where: { id: a.caseId } });
+  if (!current) {
+    throw new ApprovalError("CASE_NOT_FOUND", `Approval case ${a.caseId} not found`);
+  }
+  if (current.status !== "draft" || current.path !== "A") {
+    throw new ApprovalError("ILLEGAL_TRANSITION", `Direct post is only allowed on draft Path A cases`);
+  }
+  if (!can(a.actor, "record.create") || a.actor.id !== current.makerId) {
+    throw new ApprovalError("NOT_PERMITTED", `Only the maker may direct-post this record`);
+  }
+
+  const nextAmount = a.amount !== undefined ? toDb(parseMoney(a.amount)) : null;
+
+  await tx.approvalStep.create({
+    data: {
+      caseId: current.id,
+      round: current.round,
+      action: "post",
+      actorId: a.actor.id,
+    },
+  });
+  await tx.approvalCase.update({
+    where: { id: current.id },
+    data: {
+      status: "posted",
+      ...(nextAmount !== null ? { amount: nextAmount } : {}),
+    },
+  });
+  await record(tx, {
+    actorId: a.actor.id,
+    entityType: "approval_case",
+    entityId: current.id,
+    action: "post",
+    before: { status: current.status, round: current.round },
+    after: { status: "posted", round: current.round },
+  });
+
+  return { status: "posted", round: current.round };
 }
 
 export async function statusOf(

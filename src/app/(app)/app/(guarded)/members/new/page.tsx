@@ -7,7 +7,7 @@ import { requirePageActor } from "../../../guard";
 import { PageHead } from "../../PageHead";
 import { SaleForm } from "../SaleForm";
 
-type Query = { member?: string | string[] };
+type Query = { member?: string | string[]; code?: string | string[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function NewMemberPage({ searchParams }: { searchParams: Promise<Query> }) {
@@ -23,9 +23,11 @@ export default async function NewMemberPage({ searchParams }: { searchParams: Pr
   }
   const query = await searchParams;
   const memberParam = Array.isArray(query.member) ? query.member[0] : query.member;
+  const codeParam = Array.isArray(query.code) ? query.code[0] : query.code;
+  const stripped = codeParam && /^[0-9]{1,8}$/.test(codeParam) ? codeParam.replace(/^0+/, "") : "";
+  const presetCode = /^[1-9][0-9]{0,7}$/.test(stripped) ? stripped : null;
   const data = await withTransaction(async (tx) => {
-    const [codes, accounts, preset] = await Promise.all([
-      members.codes.available(tx, actor),
+    const [accounts, preset] = await Promise.all([
       treasury.listFinancialAccounts(tx, actor, { activeOnly: true }),
       // ขายรหัสใหม่ให้สมาชิกเดิม ใช้ได้เมื่อสมาชิกนั้นยังไม่มีรหัส
       memberParam && UUID.test(memberParam)
@@ -35,7 +37,7 @@ export default async function NewMemberPage({ searchParams }: { searchParams: Pr
           })
         : Promise.resolve(null),
     ]);
-    return { codes, accounts, preset: preset && preset.code === null ? preset : null };
+    return { accounts, preset: preset && preset.code === null ? preset : null };
   });
 
   return (
@@ -45,7 +47,7 @@ export default async function NewMemberPage({ searchParams }: { searchParams: Pr
         {...(data.preset
           ? { presetMember: { id: data.preset.id, name: data.preset.name, phone: data.preset.phone, note: data.preset.note, photoVersion: data.preset.photoVersion } }
           : {})}
-        codeChoices={data.codes}
+        {...(presetCode ? { presetCode } : {})}
         accounts={data.accounts.map(({ id, name, type }) => ({ id, name, type }))}
       />
     </>

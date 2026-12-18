@@ -589,7 +589,22 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: var(--space-xs) var(--space-md);
+    gap: 0;
+  }
+
+  .navList > li {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* ขีดคั่นระหว่างหัวข้อ เป็นเส้นตกแต่ง ไม่ถูกอ่านเป็นข้อความ */
+  .navList > li + li::before {
+    content: "";
+    width: 1px;
+    height: 0.9em;
+    margin-inline: 0.7rem;
+    background: rgb(255 255 255 / 0.7);
+    flex: none;
   }
 
   .navLink {
@@ -601,23 +616,28 @@
   .headerActions {
     display: flex;
     align-items: center;
-    gap: var(--space-md);
+    margin-left: 0.35rem;
+    padding-left: 0.85rem;
+    border-left: 1px solid rgb(255 255 255 / 0.45);
   }
 
   .loginLink {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-xs);
-    min-height: var(--tap-min);
-    padding: 0 var(--space-md);
-    border: 2px solid #ffffff;
-    border-radius: var(--radius-control);
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    font-size: var(--fs-small);
     font-weight: 600;
+    white-space: nowrap;
   }
 
   .loginLink:hover {
-    background: #ffffff;
-    color: var(--site-brand);
+    background: rgb(255 255 255 / 0.16);
+    color: #ffffff;
     text-decoration: none;
   }
 

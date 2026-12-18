@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, UserRound } from "lucide-react";
+import { CalendarDays, Lock, UserRound } from "lucide-react";
 import { DateField } from "@/ui/DateField";
 import { thaiDay } from "../../format";
 import type { BidderChoice } from "../actions";
@@ -19,7 +19,7 @@ type Props = {
   onBidderSelect: (value: BidderChoice) => void;
 };
 
-/** แถวบนสุดของหน้า: การ์ดวันที่ประมูล และการ์ดผู้ประมูล (ค้นหา เลือก และแสดงผู้ที่เลือกในใบเดียว) */
+/** แถบข้อมูลผู้ประมูลและวันที่ประมูลแบบกะทัดรัดในแถวบนสุดของเคาน์เตอร์ขาย */
 export function PartyBar({ locked, heldOn, bidder, bidders, errors, addHref, onDateChange, onBidderSelect }: Props) {
   return (
     <section id="section-party" className={styles.partyRow} aria-labelledby="panel-party">
@@ -27,10 +27,10 @@ export function PartyBar({ locked, heldOn, bidder, bidders, errors, addHref, onD
         วันที่ประมูลและผู้ชนะ
       </h2>
       {locked ? (
-        <>
+        <div className={styles.lockedRow}>
           <div className={styles.partyCard}>
             <span className={styles.partyIcon}>
-              <CalendarDays size={26} strokeWidth={2} aria-hidden="true" />
+              <CalendarDays size={20} strokeWidth={2} aria-hidden="true" />
             </span>
             <dl className={styles.partyText}>
               <dt>วันที่ประมูล</dt>
@@ -39,7 +39,7 @@ export function PartyBar({ locked, heldOn, bidder, bidders, errors, addHref, onD
           </div>
           <div className={styles.partyCard}>
             <span className={styles.partyIcon}>
-              <UserRound size={26} strokeWidth={2} aria-hidden="true" />
+              <UserRound size={20} strokeWidth={2} aria-hidden="true" />
             </span>
             <dl className={styles.partyText}>
               <dt>ผู้ประมูล</dt>
@@ -47,13 +47,16 @@ export function PartyBar({ locked, heldOn, bidder, bidders, errors, addHref, onD
               {bidder ? <dd className={styles.partySub}>{[bidder.code, bidder.phone].filter(Boolean).join(" · ")}</dd> : null}
             </dl>
           </div>
-          <p className={`${styles.statusNote} ${styles.partyWide}`}>เปลี่ยนวันที่ประมูลหรือผู้ประมูลไม่ได้หลังบันทึกร่างแล้ว หากเลือกผิด ให้สร้างยอดขายใหม่</p>
-        </>
+          <p className={`${styles.lockNotice} ${styles.partyWide}`}>
+            <Lock size={14} strokeWidth={2.2} aria-hidden="true" />
+            <span>เปลี่ยนวันที่ประมูลหรือผู้ประมูลไม่ได้หลังบันทึกร่างแล้ว หากเลือกผิด ให้สร้างยอดขายใหม่</span>
+          </p>
+        </div>
       ) : (
-        <>
-          <div className={styles.partyCard}>
+        <div className={styles.partyGrid}>
+          <div className={`${styles.partyCard} ${styles.dateCard}`}>
             <span className={styles.partyIcon}>
-              <CalendarDays size={26} strokeWidth={2} aria-hidden="true" />
+              <CalendarDays size={20} strokeWidth={2} aria-hidden="true" />
             </span>
             <div className={styles.partyField}>
               <DateField
@@ -68,7 +71,7 @@ export function PartyBar({ locked, heldOn, bidder, bidders, errors, addHref, onD
             </div>
           </div>
           <BidderSearch selected={bidder} initial={bidders} onSelect={onBidderSelect} error={errors.bidder} addHref={addHref} />
-        </>
+        </div>
       )}
     </section>
   );

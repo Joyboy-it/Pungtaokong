@@ -241,28 +241,27 @@ describe("ProductBoard", () => {
     expect(screen.queryByRole("button", { name: "ขายบ่อย" })).toBeNull();
   });
 
-  it("keeps a photo slot on every tile that is hidden from screen readers and does not change the button name", () => {
+  it("renders a compact text-only tile without a photo slot when the product has no photo", () => {
     render(<ProductBoard products={PRODUCTS} onAdd={vi.fn()} />);
     const tile = within(tiles()).getByRole("button", { name: /สิงโต/ });
-    const slot = tile.querySelector("[data-photo-slot]");
-    expect(slot).not.toBeNull();
-    expect(slot?.getAttribute("aria-hidden")).toBe("true");
+    expect(tile.querySelector("[data-photo-slot]")).toBeNull();
     expect(tile.textContent).not.toContain("รูป");
   });
 
-  it("shows the product photo in the slot when it has one and keeps the icon for the rest", () => {
+  it("shows the product photo slot (hidden from screen readers) only for products that have a photo", () => {
     const withPhoto = [
       product({ id: "p1", code: "P001", name: "พระบูชา", photoUrl: "/app/auction/products/p1/photo?v=abc" }),
       product({ id: "p2", code: "P002", name: "แจกัน" }),
     ];
     render(<ProductBoard products={withPhoto} onAdd={vi.fn()} />);
-    const photo = within(tiles()).getByRole("button", { name: /พระบูชา/ }).querySelector("[data-photo-slot] img");
+    const slot = within(tiles()).getByRole("button", { name: /พระบูชา/ }).querySelector("[data-photo-slot]");
+    expect(slot?.getAttribute("aria-hidden")).toBe("true");
+    const photo = slot?.querySelector("img");
     expect(photo?.getAttribute("src")).toBe("/app/auction/products/p1/photo?v=abc");
     expect(photo?.getAttribute("alt")).toBe("");
     expect(photo?.getAttribute("loading")).toBe("lazy");
     const plain = within(tiles()).getByRole("button", { name: /แจกัน/ });
-    expect(plain.querySelector("[data-photo-slot] img")).toBeNull();
-    expect(plain.querySelector("[data-photo-slot] svg")).not.toBeNull();
+    expect(plain.querySelector("[data-photo-slot]")).toBeNull();
     expect(within(tiles()).getByRole("button", { name: /พระบูชา/ }).textContent).not.toContain("รูป");
   });
 });

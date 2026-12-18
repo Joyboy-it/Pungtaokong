@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   createPaymentAction: vi.fn(),
   savePaymentAction: vi.fn(),
-  actPaymentAction: vi.fn(),
+  postPaymentDirectAction: vi.fn(),
   removePaymentProofAction: vi.fn(),
   fetch: vi.fn(),
 }));
@@ -34,7 +34,7 @@ vi.mock("@/modules/identity/server", () => ({ requireActor: mocks.requireActor }
 vi.mock("@/app/(app)/app/(guarded)/auction/actions", () => ({
   createPaymentAction: mocks.createPaymentAction,
   savePaymentAction: mocks.savePaymentAction,
-  actPaymentAction: mocks.actPaymentAction,
+  postPaymentDirectAction: mocks.postPaymentDirectAction,
   removePaymentProofAction: mocks.removePaymentProofAction,
 }));
 
@@ -79,7 +79,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", mocks.fetch);
   mocks.createPaymentAction.mockResolvedValue({ ok: true, id: PAYMENT_ID });
   mocks.savePaymentAction.mockResolvedValue({ ok: true });
-  mocks.actPaymentAction.mockResolvedValue({ ok: true, status: "pending_review" });
+  mocks.postPaymentDirectAction.mockResolvedValue({ ok: true, status: "posted", docNumber: "RCT-2026-0001" });
   mocks.removePaymentProofAction.mockResolvedValue({ ok: true });
   mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ ok: true, documentId: "d0000000-0000-4000-8000-000000000001" }) });
 });
@@ -89,7 +89,7 @@ afterEach(() => {
 });
 
 const form = () => render(<PaymentForm sale={SALE} accounts={ACCOUNTS} />);
-const submit = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: "ส่งตรวจสอบ" }));
+const submit = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: "บันทึกและพิมพ์ใบรับเงิน" }));
 const pdfFile = (name = "สลิป.pdf") => new File(["%PDF-1.4"], name, { type: "application/pdf" });
 
 describe("PaymentForm", () => {
@@ -171,17 +171,17 @@ describe("PaymentForm", () => {
     expect(dialog.textContent).toContain("คุณสมชาย ใจดี");
     expect(mocks.createPaymentAction).not.toHaveBeenCalled();
 
-    await user.click(within(dialog).getByRole("button", { name: "ยืนยันส่งตรวจสอบ" }));
-    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(`/app/auction/payments/${PAYMENT_ID}`));
+    await user.click(within(dialog).getByRole("button", { name: "ยืนยันและพิมพ์ใบรับเงิน" }));
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(`/app/auction/receipts/${PAYMENT_ID}`));
     expect(mocks.createPaymentAction).toHaveBeenCalledWith({ saleId: SALE.id });
     expect(mocks.savePaymentAction).toHaveBeenCalledWith(
       expect.objectContaining({ id: PAYMENT_ID, amount: "3000.00", method: "cash", financialAccountId: ACCOUNTS[0].id, note: "" }),
     );
-    expect(mocks.actPaymentAction).toHaveBeenCalledWith({ id: PAYMENT_ID, action: "submit" });
+    expect(mocks.postPaymentDirectAction).toHaveBeenCalledWith({ id: PAYMENT_ID });
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
 
-  it("uploads the slip to the new draft before submitting a transfer", async () => {
+  it("uploads the slip to the new draft before posting a transfer directly", async () => {
     const user = userEvent.setup();
     form();
     await user.click(screen.getByRole("radio", { name: /^โอนเงิน/ }));
@@ -189,32 +189,32 @@ describe("PaymentForm", () => {
     await user.upload(screen.getByLabelText("เลือกไฟล์"), pdfFile());
     expect(screen.getByText("สลิป.pdf")).toBeTruthy();
     await submit(user);
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "ยืนยันส่งตรวจสอบ" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "ยืนยันและพิมพ์ใบรับเงิน" }));
 
-    await waitFor(() => expect(mocks.push).toHaveBeenCalled());
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(`/app/auction/receipts/${PAYMENT_ID}`));
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
     expect(mocks.fetch.mock.calls[0][0]).toBe(`/app/auction/payments/${PAYMENT_ID}/proof`);
     expect(mocks.fetch.mock.invocationCallOrder[0]).toBeGreaterThan(mocks.savePaymentAction.mock.invocationCallOrder[0]);
-    expect(mocks.fetch.mock.invocationCallOrder[0]).toBeLessThan(mocks.actPaymentAction.mock.invocationCallOrder[0]);
+    expect(mocks.fetch.mock.invocationCallOrder[0]).toBeLessThan(mocks.postPaymentDirectAction.mock.invocationCallOrder[0]);
   });
 
-  it("keeps the draft when submitting fails and does not create a second one on retry", async () => {
-    mocks.actPaymentAction.mockResolvedValueOnce({ ok: false, message: "ส่งตรวจสอบไม่สำเร็จ ลองใหม่อีกครั้ง" });
+  it("keeps the draft when posting fails and does not create a second one on retry", async () => {
+    mocks.postPaymentDirectAction.mockResolvedValueOnce({ ok: false, message: "บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง" });
     const user = userEvent.setup();
     form();
     await user.click(screen.getByRole("radio", { name: /^เงินสด/ }));
     await user.click(screen.getByRole("radio", { name: "บัญชีหน้างาน" }));
 
     await submit(user);
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "ยืนยันส่งตรวจสอบ" }));
-    expect(await screen.findByText("ส่งตรวจสอบไม่สำเร็จ ลองใหม่อีกครั้ง")).toBeTruthy();
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "ยืนยันและพิมพ์ใบรับเงิน" }));
+    expect(await screen.findByText("บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง")).toBeTruthy();
     expect(mocks.push).not.toHaveBeenCalled();
 
     await submit(user);
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "ยืนยันส่งตรวจสอบ" }));
-    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(`/app/auction/payments/${PAYMENT_ID}`));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "ยืนยันและพิมพ์ใบรับเงิน" }));
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(`/app/auction/receipts/${PAYMENT_ID}`));
     expect(mocks.createPaymentAction).toHaveBeenCalledTimes(1);
-    expect(mocks.actPaymentAction).toHaveBeenCalledTimes(2);
+    expect(mocks.postPaymentDirectAction).toHaveBeenCalledTimes(2);
   });
 
   it("opens a sent-back draft with its values and existing slip, and asks for a reason to remove the slip", async () => {

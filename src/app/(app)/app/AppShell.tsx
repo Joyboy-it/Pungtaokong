@@ -54,9 +54,13 @@ export function AppShell({ name, image = null, items, initialTextSize, initialLa
   const entry = ENTRY.test(pathname);
   const home = pathname === "/app";
   const wide =
+    pathname === "/app/auction" ||
+    pathname === "/app/auction/receivables" ||
     pathname === "/app/auction/donations" ||
     pathname === "/app/members" ||
+    pathname === "/app/members/numbers" ||
     pathname === "/app/auction/products" ||
+    pathname === "/app/parties" ||
     pathname === "/app/settings/users" ||
     pathname.startsWith("/app/site/about") ||
     entry;

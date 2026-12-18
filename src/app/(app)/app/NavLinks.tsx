@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleUser, HandCoins, House, Landmark, ListChecks, Receipt, Settings, Users } from "lucide-react";
+import { CircleUser, House, Landmark, ListChecks, Receipt, Settings, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -16,7 +16,6 @@ export const ICONS: Record<NavIcon, LucideIcon> = {
   account: CircleUser,
   treasury: Landmark,
   expenses: Receipt,
-  income: HandCoins,
   queue: ListChecks,
 };
 

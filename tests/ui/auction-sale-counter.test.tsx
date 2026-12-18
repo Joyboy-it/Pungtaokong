@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   createSaleDraftAction: vi.fn(),
   saveSaleAction: vi.fn(),
-  actSaleAction: vi.fn(),
+  postSaleDirectAction: vi.fn(),
   searchBiddersAction: vi.fn(),
 }));
 
@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/app/(app)/app/(guarded)/auction/actions", () => ({
   createSaleDraftAction: mocks.createSaleDraftAction,
   saveSaleAction: mocks.saveSaleAction,
-  actSaleAction: mocks.actSaleAction,
+  postSaleDirectAction: mocks.postSaleDirectAction,
   searchBiddersAction: mocks.searchBiddersAction,
 }));
 
@@ -34,7 +34,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.createSaleDraftAction.mockResolvedValue({ ok: true, id: SALE_ID });
   mocks.saveSaleAction.mockResolvedValue({ ok: true });
-  mocks.actSaleAction.mockResolvedValue({ ok: true });
+  mocks.postSaleDirectAction.mockResolvedValue({ ok: true, status: "posted", docNumber: "SAL-2026-0001" });
 });
 afterEach(cleanup);
 
@@ -133,20 +133,20 @@ describe("SaleCounter", () => {
     await user.click(tile());
     await new Promise((resolve) => setTimeout(resolve, 1200));
     expect(mocks.createSaleDraftAction).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "ส่งตรวจสอบ" }));
+    await user.click(screen.getByRole("button", { name: "บันทึกและพิมพ์บิล" }));
     expect(screen.getAllByText("วันที่ประมูลต้องไม่เป็นวันในอนาคต").length).toBeGreaterThanOrEqual(1);
-    expect(mocks.actSaleAction).not.toHaveBeenCalled();
+    expect(mocks.postSaleDirectAction).not.toHaveBeenCalled();
   });
 
   it("lists what is missing instead of sending an empty bill, and creates nothing", async () => {
     const user = userEvent.setup();
     renderNew();
-    await user.click(screen.getByRole("button", { name: "ส่งตรวจสอบ" }));
+    await user.click(screen.getByRole("button", { name: "บันทึกและพิมพ์บิล" }));
     expect(screen.getByText("ยังกรอกไม่ครบ")).toBeTruthy();
     expect(screen.getAllByText("กรุณาเลือกผู้ประมูล").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("กรุณาเพิ่มอย่างน้อยหนึ่งรายการ").length).toBeGreaterThanOrEqual(1);
     expect(mocks.createSaleDraftAction).not.toHaveBeenCalled();
-    expect(mocks.actSaleAction).not.toHaveBeenCalled();
+    expect(mocks.postSaleDirectAction).not.toHaveBeenCalled();
   });
 
   it("flags a missing price beside the line and does not send", async () => {
@@ -154,9 +154,9 @@ describe("SaleCounter", () => {
     renderNew();
     await chooseParties(user);
     await user.click(tile());
-    await user.click(screen.getByRole("button", { name: "ส่งตรวจสอบ" }));
+    await user.click(screen.getByRole("button", { name: "บันทึกและพิมพ์บิล" }));
     expect(screen.getAllByText("กรุณากรอกราคา").length).toBeGreaterThanOrEqual(1);
-    expect(mocks.actSaleAction).not.toHaveBeenCalled();
+    expect(mocks.postSaleDirectAction).not.toHaveBeenCalled();
   });
 
   it("asks for a cash account when the sale is paid in cash", async () => {
@@ -166,27 +166,27 @@ describe("SaleCounter", () => {
     await user.click(tile());
     await typePrice(user);
     await user.click(screen.getByRole("radio", { name: /เงินสดเต็มจำนวน/ }));
-    await user.click(screen.getByRole("button", { name: "ส่งตรวจสอบ" }));
+    await user.click(screen.getByRole("button", { name: "บันทึกและพิมพ์บิล" }));
     expect(screen.getAllByText("กรุณาเลือกบัญชีเงินสด").length).toBeGreaterThanOrEqual(1);
-    expect(mocks.actSaleAction).not.toHaveBeenCalled();
+    expect(mocks.postSaleDirectAction).not.toHaveBeenCalled();
   });
 
   it("asks for an auction date when the field is cleared", async () => {
     const user = userEvent.setup();
     renderNew();
     await user.clear(screen.getByLabelText("วันที่ประมูล"));
-    await user.click(screen.getByRole("button", { name: "ส่งตรวจสอบ" }));
+    await user.click(screen.getByRole("button", { name: "บันทึกและพิมพ์บิล" }));
     expect(screen.getAllByText("กรุณาเลือกวันที่ประมูล").length).toBeGreaterThanOrEqual(1);
     expect(mocks.createSaleDraftAction).not.toHaveBeenCalled();
   });
 
-  it("saves everything, then submits only after the confirm dialog, and opens the sale page", async () => {
+  it("saves everything, then posts directly after the confirm dialog, and opens the printable bill page", async () => {
     const user = userEvent.setup();
     renderNew();
     await chooseParties(user);
     await user.click(tile());
     await typePrice(user);
-    await user.click(screen.getByRole("button", { name: "ส่งตรวจสอบ" }));
+    await user.click(screen.getByRole("button", { name: "บันทึกและพิมพ์บิล" }));
 
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog.textContent).toContain("คุณสมชาย ใจดี");
@@ -198,11 +198,11 @@ describe("SaleCounter", () => {
       dueOn: "2026-11-15",
       note: "",
     });
-    expect(mocks.actSaleAction).not.toHaveBeenCalled();
+    expect(mocks.postSaleDirectAction).not.toHaveBeenCalled();
 
-    await user.click(within(dialog).getByRole("button", { name: "ยืนยันส่งตรวจสอบ" }));
-    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(`/app/auction/sales/${SALE_ID}`));
-    expect(mocks.actSaleAction).toHaveBeenCalledWith({ id: SALE_ID, action: "submit" });
+    await user.click(within(dialog).getByRole("button", { name: "ยืนยันและพิมพ์บิล" }));
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(`/app/auction/sales/${SALE_ID}/bill`));
+    expect(mocks.postSaleDirectAction).toHaveBeenCalledWith({ id: SALE_ID });
   });
 
   it("shows the server message and does not open the confirm dialog when saving fails", async () => {
@@ -212,10 +212,10 @@ describe("SaleCounter", () => {
     await chooseParties(user);
     await user.click(tile());
     await typePrice(user);
-    await user.click(screen.getByRole("button", { name: "ส่งตรวจสอบ" }));
+    await user.click(screen.getByRole("button", { name: "บันทึกและพิมพ์บิล" }));
     expect(await screen.findByText("บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง")).toBeTruthy();
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(mocks.actSaleAction).not.toHaveBeenCalled();
+    expect(mocks.postSaleDirectAction).not.toHaveBeenCalled();
     expect(mocks.push).not.toHaveBeenCalled();
   });
 
@@ -316,7 +316,7 @@ describe("SaleCounter", () => {
     const qty = screen.getByLabelText("จำนวน") as HTMLInputElement;
     await user.clear(qty);
     await user.type(qty, "0");
-    await user.click(screen.getByRole("button", { name: "ส่งตรวจสอบ" }));
+    await user.click(screen.getByRole("button", { name: "บันทึกและพิมพ์บิล" }));
     expect(screen.getAllByText("กรุณากรอกจำนวนอย่างน้อย 1").length).toBeGreaterThanOrEqual(1);
     await user.click(screen.getByRole("button", { name: "เพิ่มจำนวนบรรทัดที่ 1" }));
     expect(qty.value).toBe("1");
@@ -406,6 +406,7 @@ describe("SaleCounter", () => {
     const box = screen.getByRole("region", { name: "การรับเงิน" });
     expect(within(box).getByRole("radio", { name: /ผ่อนชำระ/ })).toBeTruthy();
     expect(within(box).queryByLabelText("วันครบกำหนดชำระ")).toBeNull();
+    expect(within(box).queryByRole("button", { name: "+14 วัน" })).toBeNull();
     expect(within(box).getByLabelText("หมายเหตุ")).toBeTruthy();
     expect(within(box).queryByLabelText("บัญชีเงินสด")).toBeNull();
     await user.click(within(box).getByRole("radio", { name: /เงินสดเต็มจำนวน/ }));
@@ -512,14 +513,30 @@ describe("SaleCounter", () => {
     expect(screen.getByRole("button", { name: "เพิ่มจำนวนบรรทัดที่ 1" }).textContent).toBe("");
   });
 
-  it("keeps the total, บันทึกร่าง and ส่งตรวจสอบ under the payment card", async () => {
+  it("keeps the total, บันทึกร่าง and บันทึกและพิมพ์บิล under the payment section inside the unified receipt", async () => {
     renderNew();
     const ticket = screen.getByRole("complementary", { name: "ใบรายการ" });
     const payment = within(ticket).getByRole("region", { name: "การรับเงิน" });
     const save = within(ticket).getByRole("button", { name: "บันทึกร่าง" });
-    expect(within(ticket).getByRole("button", { name: "ส่งตรวจสอบ" })).toBeTruthy();
+    expect(within(ticket).getByRole("button", { name: "บันทึกและพิมพ์บิล" })).toBeTruthy();
     expect(total()).toBe("รวมทั้งสิ้น 0.00 บาท");
     expect(ticket.contains(document.getElementById("sale-total"))).toBe(true);
     expect(payment.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("moves focus to the next empty price field on Enter, then back to product search when all prices are filled", async () => {
+    const user = userEvent.setup();
+    renderNew();
+    await user.click(tile());
+    await user.click(tile());
+    const prices = screen.getAllByLabelText("ราคา (บาท)");
+    expect(prices).toHaveLength(2);
+
+    await user.click(prices[0] as HTMLElement);
+    await user.type(prices[0] as HTMLElement, "5000{Enter}");
+    expect(document.activeElement).toBe(prices[1]);
+
+    await user.type(prices[1] as HTMLElement, "7500{Enter}");
+    expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "ค้นหาสินค้า" }));
   });
 });

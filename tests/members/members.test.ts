@@ -84,17 +84,17 @@ describe("members registry", () => {
 });
 
 describe("member codes", () => {
-  it("keeps leading zeros, allows gaps, and refuses a duplicate or a malformed code", () =>
+  it("drops leading zeros, allows gaps, and refuses a duplicate or a malformed code", () =>
     withRollback(async (tx) => {
       const by = maker();
-      await members.codes.create(tx, by, { code: "99" });
       await members.codes.create(tx, by, { code: "0099" });
       await members.codes.create(tx, by, { code: "8888" });
       await fails(members.codes.create(tx, by, { code: "99" }), "CODE_TAKEN");
+      await fails(members.codes.create(tx, by, { code: "0" }), "CODE_INVALID");
       await fails(members.codes.create(tx, by, { code: "12ก" }), "CODE_INVALID");
       await fails(members.codes.create(tx, by, { code: "123456789" }), "CODE_INVALID");
       const listed = await members.codes.list(tx, by, { q: "99" });
-      expect(listed.rows.map((r) => r.code).sort()).toEqual(["0099", "99"]);
+      expect(listed.rows.map((r) => r.code)).toEqual(["99"]);
       expect(listed.rows.every((r) => r.status === "available")).toBe(true);
     }));
 
@@ -216,7 +216,8 @@ describe("selling a member code", () => {
       const { id: other } = await members.create(tx, by, { name: "คุณสมศรี" });
       await postedSale(tx, by, { memberId: other, code: "6" });
       await postedSale(tx, by, { memberId, code: "66" });
-      expect((await members.codes.list(tx, by, { status: "sold" })).rows.map((r) => r.code).sort()).toEqual(["6", "66"]);
+      const sold = (await members.codes.list(tx, by, { status: "sold" })).rows.map((r) => r.code);
+      expect(sold.filter((code) => code === "6" || code === "66").sort()).toEqual(["6", "66"]);
     }));
 
   it("only reverses a posted sale", () =>
@@ -272,12 +273,12 @@ describe("one form for the member and the code sale", () => {
         memberName: "คุณสมศรี ใจดี",
         memberPhone: null,
         memberNote: "มาจากงานบุญ",
-        codeText: "0888",
+        codeText: "888",
       });
 
       await members.sales.act(tx, by, id, "submit");
       await members.sales.act(tx, checker(), id, "review");
-      expect(await members.get(tx, by, first.memberId as string)).toMatchObject({ name: "คุณสมศรี ใจดี", code: "0888" });
+      expect(await members.get(tx, by, first.memberId as string)).toMatchObject({ name: "คุณสมศรี ใจดี", code: "888" });
     }));
 
   it("refuses a blank name and leaves no member behind", () =>
@@ -333,6 +334,74 @@ describe("one form for the member and the code sale", () => {
     }));
 });
 
+describe("number table", () => {
+  const BASE = 5_000_000;
+  const pageOf = (n: number) => Math.floor((n - 1) / 100) + 1;
+
+  it("shows every number up to the highest used one, marking sold, pending, locked and free", () =>
+    withRollback(async (tx) => {
+      const { by, memberId } = await ready(tx);
+      await postedSale(tx, by, { memberId, code: String(BASE + 3) });
+      const { id: other } = await members.create(tx, by, { name: "คุณรอตรวจ" });
+      await draftSale(tx, by, { memberId: other, code: String(BASE + 5) });
+      await members.codes.lockNumbers(tx, FINANCE, { from: BASE + 7, to: BASE + 8, note: "ใช้ในการประมูล" });
+
+      const table = await members.codes.numbers(tx, by, { page: pageOf(BASE + 1) });
+      expect(table.max).toBeGreaterThanOrEqual(BASE + 8);
+      const at = (n: number) => table.cells.find((c) => c.number === n);
+      expect(at(BASE + 1)).toMatchObject({ status: "available", code: String(BASE + 1) });
+      expect(at(BASE + 3)).toMatchObject({ status: "sold", memberName: "คุณสมหญิง รักดี" });
+      expect(at(BASE + 5)).toMatchObject({ status: "pending", memberName: "คุณรอตรวจ" });
+      expect(at(BASE + 7)).toMatchObject({ status: "locked", lockNote: "ใช้ในการประมูล" });
+      expect(at(BASE + 8)).toMatchObject({ status: "locked" });
+      expect(table.cells.length).toBeGreaterThanOrEqual(8);
+
+      const soldOnly = await members.codes.numbers(tx, by, { status: ["sold"] });
+      expect(soldOnly.cells.every((cell) => cell.status === "sold")).toBe(true);
+      expect(soldOnly.cells.some((cell) => cell.number === BASE + 3)).toBe(true);
+      const soldAndLocked = await members.codes.numbers(tx, by, { status: ["sold", "locked"] });
+      expect(soldAndLocked.cells.every((cell) => cell.status === "sold" || cell.status === "locked")).toBe(true);
+      expect(soldAndLocked.cells.some((cell) => cell.number === BASE + 7)).toBe(true);
+      expect(soldAndLocked.cells.some((cell) => cell.status === "available")).toBe(false);
+    }));
+
+  it("counts a sale only until it is reversed, and a reversed number is free again", () =>
+    withRollback(async (tx) => {
+      const { by, memberId } = await ready(tx);
+      const id = await postedSale(tx, by, { memberId, code: String(BASE + 20) });
+      const sold = (await members.codes.numbers(tx, by, { page: pageOf(BASE + 20) })).counts.sold;
+      await reverse(tx, by, id);
+      const after = await members.codes.numbers(tx, by, { page: pageOf(BASE + 20) });
+      expect(after.counts.sold).toBe(sold - 1);
+      expect(after.cells.find((c) => c.number === BASE + 20)?.status ?? "available").toBe("available");
+    }));
+
+  it("stores a code typed with leading zeros as the plain number and shows it in the grid", () =>
+    withRollback(async (tx) => {
+      const { by, memberId } = await ready(tx);
+      await postedSale(tx, by, { memberId, code: "0099" });
+      const table = await members.codes.numbers(tx, by, { page: 1 });
+      expect(table.cells.find((c) => c.number === 99)).toMatchObject({ code: "99", status: "sold", memberName: "คุณสมหญิง รักดี" });
+      expect(table.specials.some((c) => c.code === "0099")).toBe(false);
+    }));
+
+  it("lets only a finance administrator lock numbers, skips sold ones, and refuses a bad or huge range", () =>
+    withRollback(async (tx) => {
+      const { by, memberId } = await ready(tx);
+      await postedSale(tx, by, { memberId, code: String(BASE + 32) });
+      await expect(members.codes.lockNumbers(tx, by, { from: BASE + 30, to: BASE + 31 })).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(await members.codes.lockNumbers(tx, FINANCE, { from: BASE + 30, to: BASE + 33, note: "ประมูล" })).toEqual({ locked: 3, skipped: 1 });
+      expect(await members.codes.lockNumbers(tx, FINANCE, { from: BASE + 30, to: BASE + 33 })).toEqual({ locked: 0, skipped: 4 });
+      expect(await members.codes.lockNumbers(tx, FINANCE, { from: BASE + 40 })).toEqual({ locked: 1, skipped: 0 });
+      await fails(members.codes.lockNumbers(tx, FINANCE, { from: 0 }), "CODE_INVALID");
+      await fails(members.codes.lockNumbers(tx, FINANCE, { from: 100_000_000 }), "CODE_INVALID");
+      await fails(members.codes.lockNumbers(tx, FINANCE, { from: 10, to: 5 }), "INVALID");
+      await fails(members.codes.lockNumbers(tx, FINANCE, { from: 1, to: 501 }), "INVALID");
+      const locked = (await members.codes.numbers(tx, by, { page: pageOf(BASE + 30) })).cells.find((c) => c.number === BASE + 30);
+      expect(locked).toMatchObject({ status: "locked", lockNote: "ประมูล" });
+    }));
+});
+
 describe("member tables", () => {
   const fail = (work: (tx: Tx) => Promise<unknown>, pattern: RegExp) => expect(
       withRollback(async (tx) => {
@@ -373,4 +442,97 @@ describe("member tables", () => {
       await tx.$executeRaw`DELETE FROM member_codes WHERE code = '41'`;
     }, /cannot be deleted/);
   });
+});
+
+describe("number meanings a person writes", () => {
+  it("lets a finance administrator replace the generated text for one number and then restore it", () =>
+    withRollback(async (tx) => {
+      const by = maker();
+      await expect(members.codes.saveMeaning(tx, by, { code: "4", shortText: "เลขมงคล", longText: "ใช้ได้" })).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+      await members.codes.saveMeaning(tx, FINANCE, { code: "04", shortText: "  เลขที่แก้ได้  ", longText: "คำอธิบายที่เขียนเอง" });
+      const of = (rows: { code: string; shortText: string; longText: string }[]) => rows.filter((row) => row.code === "4");
+      expect(of(await members.codes.listMeanings(tx, by))).toEqual([{ code: "4", shortText: "เลขที่แก้ได้", longText: "คำอธิบายที่เขียนเอง" }]);
+      await members.codes.saveMeaning(tx, FINANCE, { code: "4", shortText: "แก้รอบสอง", longText: "คำยาวรอบสอง" });
+      expect(of(await members.codes.listMeanings(tx, FINANCE))).toEqual([{ code: "4", shortText: "แก้รอบสอง", longText: "คำยาวรอบสอง" }]);
+      await members.codes.clearMeaning(tx, FINANCE, "4");
+      expect(of(await members.codes.listMeanings(tx, FINANCE))).toEqual([]);
+      await fails(members.codes.clearMeaning(tx, FINANCE, "4"), "NOT_FOUND");
+      await fails(members.codes.saveMeaning(tx, FINANCE, { code: "4", shortText: " ", longText: "มีคำยาว" }), "MEANING_INVALID");
+      await fails(members.codes.saveMeaning(tx, FINANCE, { code: "0", shortText: "ก", longText: "ข" }), "CODE_INVALID");
+    }));
+});
+
+describe("public member numbers", () => {
+  const BASE = 6_000_000;
+  const pageOf = (n: number) => Math.floor((n - 1) / 100) + 1;
+
+  it("folds pending sales into sold, preserves VIP auction flag on registered auction codes, filters 3 statuses, applies custom meanings, and omits personal data", () =>
+    withRollback(async (tx) => {
+      const { by, memberId } = await ready(tx);
+      const { id: other } = await members.create(tx, by, { name: "คุณรอตรวจลับ" });
+      const { id: vipMember } = await members.create(tx, by, { name: "คุณผู้ชนะประมูล" });
+      const freeNo = BASE + 50;
+      const soldNo = BASE + 51;
+      const pendingNo = BASE + 52;
+      const vipSoldNo = BASE + 53;
+      const lockedNo = BASE + 54;
+      await postedSale(tx, by, { memberId, code: String(soldNo) });
+      await draftSale(tx, by, { memberId: other, code: String(pendingNo) });
+      const { id: vipSaleId } = await members.sales.createDraft(tx, by);
+      await members.sales.saveDraft(tx, by, vipSaleId, {
+        memberId: vipMember,
+        code: String(vipSoldNo),
+        amount: "50000.00",
+        method: "cash",
+        fromAuction: true,
+      });
+      await members.sales.act(tx, by, vipSaleId, "submit");
+      await members.sales.act(tx, checker(), vipSaleId, "review");
+      await members.codes.lockNumbers(tx, FINANCE, { from: lockedNo, note: "หมายเหตุลับภายใน" });
+      await members.codes.saveMeaning(tx, FINANCE, {
+        code: String(soldNo),
+        shortText: "เลขมงคลพิเศษ",
+        longText: "คำอธิบายสาธารณะที่ผู้ดูแลกำหนด",
+      });
+
+      const board = await members.codes.publicNumbers(tx, { page: pageOf(soldNo) });
+      const at = (n: number) => board.cells.find((c) => c.number === n);
+      expect(at(soldNo)).toEqual({
+        number: soldNo,
+        code: String(soldNo),
+        status: "sold",
+        auction: false,
+        shortMeaning: "เลขมงคลพิเศษ",
+        longMeaning: "คำอธิบายสาธารณะที่ผู้ดูแลกำหนด",
+      });
+      expect(at(pendingNo)).toMatchObject({ status: "sold", auction: false });
+      expect(at(vipSoldNo)).toMatchObject({ status: "sold", auction: true });
+      expect(at(lockedNo)).toMatchObject({ status: "locked", auction: true });
+      expect(at(freeNo)).toMatchObject({ status: "available", auction: false });
+      for (const cell of [at(soldNo), at(pendingNo), at(vipSoldNo), at(lockedNo), at(freeNo)]) {
+        expect(Object.keys(cell ?? {}).sort()).toEqual(["auction", "code", "longMeaning", "number", "shortMeaning", "status"]);
+        expect(JSON.stringify(cell)).not.toContain("คุณสมหญิง");
+        expect(JSON.stringify(cell)).not.toContain("คุณรอตรวจลับ");
+        expect(JSON.stringify(cell)).not.toContain("คุณผู้ชนะประมูล");
+        expect(JSON.stringify(cell)).not.toContain("หมายเหตุลับภายใน");
+      }
+      expect(board.counts.sold + board.counts.locked + board.counts.free).toBe(board.max);
+
+      const onlySold = await members.codes.publicNumbers(tx, { status: ["sold"] });
+      expect(onlySold.cells.every((c) => c.status === "sold")).toBe(true);
+      const soldLast = await members.codes.publicNumbers(tx, { status: ["sold"], page: onlySold.pages });
+      expect(soldLast.cells.some((c) => c.number === soldNo && !c.auction)).toBe(true);
+      expect(soldLast.cells.some((c) => c.number === pendingNo && !c.auction)).toBe(true);
+      expect(soldLast.cells.some((c) => c.number === vipSoldNo && c.auction)).toBe(true);
+
+      const onlyLocked = await members.codes.publicNumbers(tx, { status: ["locked"] });
+      expect(onlyLocked.cells.every((c) => c.status === "locked" && c.auction)).toBe(true);
+      const lockedLast = await members.codes.publicNumbers(tx, { status: ["locked"], page: onlyLocked.pages });
+      expect(lockedLast.cells.some((c) => c.number === lockedNo)).toBe(true);
+
+      const onlyFree = await members.codes.publicNumbers(tx, { status: ["available"] });
+      expect(onlyFree.cells.every((c) => c.status === "available" && !c.auction)).toBe(true);
+    }));
 });

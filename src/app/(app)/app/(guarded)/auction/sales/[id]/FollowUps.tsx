@@ -9,7 +9,7 @@ import { Button } from "@/ui/Button";
 import { TextField } from "@/ui/TextField";
 import { addFollowUpAction } from "../../actions";
 import { DAY } from "../../labels";
-import styles from "../../auction.module.css";
+import styles from "./sale-detail.module.css";
 
 /** เพิ่มบันทึกการติดตามยอดค้าง บันทึกแล้วแก้หรือลบไม่ได้ (ต่อท้ายเท่านั้น) */
 export function FollowUps({ saleId }: { saleId: string }) {
@@ -59,7 +59,7 @@ export function FollowUps({ saleId }: { saleId: string }) {
   }
 
   return (
-    <form onSubmit={submit} className={styles.form} noValidate>
+    <form onSubmit={submit} className={styles.followForm} noValidate>
       {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
       <TextField
         label="บันทึกการติดตาม"
@@ -72,21 +72,31 @@ export function FollowUps({ saleId }: { saleId: string }) {
         autoComplete="off"
         error={errors.note}
       />
-      <TextField
-        type="date"
-        label="วันที่นัดชำระ"
-        helper="ไม่บังคับ ต้องเป็นวันนี้หรือวันข้างหน้า"
-        value={promisedOn}
-        onChange={(e) => {
-          setPromisedOn(e.target.value);
-          setErrors((current) => ({ ...current, promisedOn: undefined }));
-        }}
-        error={errors.promisedOn}
-      />
-      <TextField label="ผู้ติดตาม" helper="ไม่บังคับ ชื่อคนที่รับผิดชอบติดตามต่อ" value={assignee} onChange={(e) => setAssignee(e.target.value)} autoComplete="off" />
-      <Button type="submit" icon={NotebookPen} pending={pending}>
-        เพิ่มบันทึกการติดตาม
-      </Button>
+      <div className={styles.followFormGrid}>
+        <TextField
+          type="date"
+          label="วันที่นัดชำระ"
+          helper="ไม่บังคับ ต้องเป็นวันนี้หรือวันข้างหน้า"
+          value={promisedOn}
+          onChange={(e) => {
+            setPromisedOn(e.target.value);
+            setErrors((current) => ({ ...current, promisedOn: undefined }));
+          }}
+          error={errors.promisedOn}
+        />
+        <TextField
+          label="ผู้ติดตาม"
+          helper="ไม่บังคับ ชื่อผู้รับผิดชอบ"
+          value={assignee}
+          onChange={(e) => setAssignee(e.target.value)}
+          autoComplete="off"
+        />
+      </div>
+      <div>
+        <Button type="submit" icon={NotebookPen} pending={pending}>
+          เพิ่มบันทึกการติดตาม
+        </Button>
+      </div>
     </form>
   );
 }

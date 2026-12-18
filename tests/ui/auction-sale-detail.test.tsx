@@ -87,7 +87,7 @@ const link = (name: string) => screen.queryByRole("link", { name });
 describe("sale detail page", () => {
   it("lets the owner continue a draft but shows no review buttons", async () => {
     await openAs((w) => w.maker, (w, tx) => draftSale(tx, w));
-    expect(link("แก้ไขร่างและส่งตรวจสอบ")).toBeTruthy();
+    expect(link("แก้ไขร่างและบันทึก")).toBeTruthy();
     expect(link("รับชำระ")).toBeNull();
     expect(button("ตรวจสอบแล้ว")).toBeNull();
     expect(screen.getByRole("link", { name: "ย้อนกลับ" })).toBeTruthy();

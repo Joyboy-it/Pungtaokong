@@ -18,6 +18,17 @@ vi.mock("next/navigation", () => ({
   },
   useRouter: () => ({ refresh: vi.fn() }),
 }));
+vi.mock("@/lib/db", () => ({
+  withTransaction: async (fn: (tx: unknown) => unknown) => fn({}),
+}));
+vi.mock("@/modules/members", () => ({
+  NUMBERS_PER_PAGE: 100,
+  members: {
+    codes: {
+      publicNumbers: async () => ({ max: 0, page: 1, pages: 1, cells: [], counts: { sold: 0, locked: 0, free: 0 } }),
+    },
+  },
+}));
 vi.mock("@/app/(public)/(site)/site-data", async () => (await import("../helpers/site-fixtures")).siteDataMock());
 // ตัวควบคุม motion ไม่มี DOM ของตัวเอง ใช้ตัวแทนเพื่อตรวจว่าหน้าไหนติดตั้งไว้ (พฤติกรรมจริงทดสอบใน home-test-motion.test.tsx)
 vi.mock("@/app/(public)/(site)/home-test/_components/MotionController", () => ({
@@ -36,6 +47,7 @@ import BooksPage from "@/app/(public)/(site)/books/page";
 import BookDetailPage from "@/app/(public)/(site)/books/[slug]/page";
 import ContactPage from "@/app/(public)/(site)/contact/page";
 import DonatePage from "@/app/(public)/(site)/donate/page";
+import PublicMembersPage from "@/app/(public)/(site)/members/page";
 import NewsPage from "@/app/(public)/(site)/news/page";
 import NewsDetailPage from "@/app/(public)/(site)/news/[slug]/page";
 import PrivacyPage from "@/app/(public)/(site)/privacy/page";
@@ -318,6 +330,7 @@ describe("page motion", () => {
     ["projects", () => ProjectsPage()],
     ["news", () => NewsPage()],
     ["books", () => BooksPage()],
+    ["members", () => PublicMembersPage()],
     ["contact", () => ContactPage()],
   ])("%s uses the same 1280px frame as the homepage, including the header and footer", async (_name, makePage) => {
     const { container } = render(await makePage());

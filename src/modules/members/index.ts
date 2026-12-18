@@ -1,4 +1,5 @@
 import * as codes from "./internal/codes";
+import * as meanings from "./internal/meanings";
 import * as members_ from "./internal/members";
 import * as sales from "./internal/sales";
 
@@ -17,6 +18,12 @@ export const members = {
     setLocked: codes.setLocked,
     available: codes.available,
     list: codes.list,
+    lockNumbers: codes.lockNumbers,
+    numbers: codes.numbers,
+    publicNumbers: codes.publicNumbers,
+    listMeanings: meanings.listMeanings,
+    saveMeaning: meanings.saveMeaning,
+    clearMeaning: meanings.clearMeaning,
   },
   sales: {
     createDraft: sales.createDraft,
@@ -31,18 +38,26 @@ export const members = {
 };
 
 export { parseMemberCode } from "./internal/code";
+export { numberMeaning, numberMeaningLong } from "./internal/meaning";
 export { canSeeMembers } from "./internal/access";
 export { MemberError } from "./internal/errors";
 export type { MemberErrorCode } from "./internal/errors";
-export { MAX_FILES, MEMBER_CODE_SALE, PAGE_SIZE } from "./internal/types";
+export { MAX_FILES, MAX_LOCK_RANGE, MEMBER_CODE_SALE, NUMBERS_PER_PAGE, PAGE_SIZE } from "./internal/types";
 export type {
   CodeRow,
   CodeStatus,
   MemberInput,
   MemberRow,
+  NumberCell,
+  NumberStatus,
+  NumberTable,
+  PublicNumberCell,
+  PublicNumberStatus,
+  PublicNumberTable,
   SaleAction,
   SaleDetail,
   SaleDraftPatch,
   SaleMethod,
   SaleRow,
 } from "./internal/types";
+export type { NumberMeaning } from "./internal/meanings";

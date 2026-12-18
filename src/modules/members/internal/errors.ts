@@ -14,7 +14,8 @@ export type MemberErrorCode =
   | "MEMBER_HAS_CODE"
   | "CODE_INVALID"
   | "CODE_TAKEN"
-  | "CODE_LOCKED";
+  | "CODE_LOCKED"
+  | "MEANING_INVALID";
 
 export class MemberError extends Error {
   constructor(

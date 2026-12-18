@@ -18,12 +18,35 @@ type Created = { ok: true; id: string } | { ok: false; message: string };
 type SavedSale = { ok: true; memberId: string | null } | { ok: false; message: string };
 type Acted = { ok: true; status: Status } | { ok: false; message: string };
 
-export async function createCodeAction(input: { code: string }): Promise<ActionResult> {
+type Locked = { ok: true; locked: number; skipped: number } | { ok: false; message: string };
+
+export async function lockNumbersAction(input: { from: number; to?: number; note?: string }): Promise<Locked> {
+  const parsed = z
+    .object({ from: z.number().int(), to: z.number().int().optional(), note: text(500).optional() })
+    .safeParse(input);
+  if (!parsed.success) return INVALID_INPUT;
+  return runAction<{ locked: number; skipped: number }>(
+    (actor) => can(actor, "treasury.manage"),
+    (tx, actor) => members.codes.lockNumbers(tx, actor, parsed.data),
+  );
+}
+
+export async function saveMeaningAction(input: { code: string; shortText: string; longText: string }): Promise<ActionResult> {
+  const parsed = z.object({ code: text(20), shortText: text(80), longText: text(1000) }).safeParse(input);
+  if (!parsed.success) return INVALID_INPUT;
+  return runAction(
+    (actor) => can(actor, "treasury.manage"),
+    (tx, actor) => members.codes.saveMeaning(tx, actor, parsed.data),
+  );
+}
+
+export async function clearMeaningAction(input: { code: string }): Promise<ActionResult> {
   const parsed = z.object({ code: text(20) }).safeParse(input);
   if (!parsed.success) return INVALID_INPUT;
-  return runAction(isMaker, async (tx, actor) => {
-    await members.codes.create(tx, actor, parsed.data);
-  });
+  return runAction(
+    (actor) => can(actor, "treasury.manage"),
+    (tx, actor) => members.codes.clearMeaning(tx, actor, parsed.data.code),
+  );
 }
 
 export async function setCodeLockedAction(input: { id: string; locked: boolean; note?: string }): Promise<ActionResult> {
@@ -45,6 +68,7 @@ export async function saveSaleAction(input: {
   amount?: string;
   method?: "cash" | "transfer";
   financialAccountId?: string | null;
+  fromAuction?: boolean;
   note?: string;
 }): Promise<SavedSale> {
   const parsed = z
@@ -56,6 +80,7 @@ export async function saveSaleAction(input: {
       amount: text(40).optional(),
       method: z.enum(["cash", "transfer"]).optional(),
       financialAccountId: id.nullable().optional(),
+      fromAuction: z.boolean().optional(),
       note: text(1000).optional(),
     })
     .safeParse(input);

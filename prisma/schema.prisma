@@ -637,6 +637,18 @@ model MemberCode {
   @@map("member_codes")
 }
 
+/// คำอธิบายเลขที่ผู้ดูแลการเงินเขียนเอง ทับคำที่ระบบแต่งจากหลักเลข ลบแถวแล้วกลับไปใช้คำอัตโนมัติ
+model MemberNumberMeaning {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  shortText String   @map("short_text")
+  longText  String   @map("long_text")
+  updatedBy String   @map("updated_by") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("member_number_meanings")
+}
+
 /// จำหน่ายรหัสสมาชิก (เลขที่ MEM) สถานะอยู่ที่ approval_cases (record_type = 'member_code_sale')
 /// แถวที่ Post แล้วแก้ไม่ได้ ทุกแถวลบไม่ได้ (trigger)
 model MemberCodeSale {
@@ -653,6 +665,7 @@ model MemberCodeSale {
   method             String?
   financialAccountId String?           @map("financial_account_id") @db.Uuid
   financialAccount   FinancialAccount? @relation(fields: [financialAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  fromAuction        Boolean           @default(false) @map("from_auction")
   note               String?
   makerId            String            @map("maker_id") @db.Uuid
   docNumber          String?           @unique @map("doc_number")

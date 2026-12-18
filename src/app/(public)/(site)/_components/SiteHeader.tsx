@@ -30,7 +30,7 @@ export function SiteHeader({ identity }: { identity: Identity }) {
 
         <div className={styles.headerActions}>
           <Link href={LOGIN_HREF} className={styles.loginLink}>
-            <LogIn size={24} strokeWidth={2} aria-hidden="true" />
+            <LogIn size={18} strokeWidth={2} aria-hidden="true" />
             <span>เข้าสู่ระบบ</span>
           </Link>
         </div>

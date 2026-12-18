@@ -1,7 +1,7 @@
 "use client";
 
 import Decimal from "decimal.js";
-import { Camera, FileUp, Send, Trash2 } from "lucide-react";
+import { Camera, FileUp, Printer, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
@@ -17,7 +17,7 @@ import { MoneyField } from "@/ui/MoneyField";
 import { parseMoneyInput } from "@/ui/money-input";
 import { RadioCards } from "@/ui/RadioCards";
 import { TextField } from "@/ui/TextField";
-import { actPaymentAction, createPaymentAction, removePaymentProofAction, savePaymentAction } from "../../../actions";
+import { createPaymentAction, postPaymentDirectAction, removePaymentProofAction, savePaymentAction } from "../../../actions";
 import { ErrorSummary } from "../../../ErrorSummary";
 import type { FieldProblem } from "../../../ErrorSummary";
 import { PAYMENT_METHODS } from "../../../labels";
@@ -178,9 +178,9 @@ export function PaymentForm({ sale, accounts, draft }: Props) {
         setFiles((current) => current.filter((file) => !uploaded.current.has(file)));
       }
 
-      const sent = await actPaymentAction({ id, action: "submit" });
-      if (!sent.ok) return setFailure(sent.message);
-      router.push(`/app/auction/payments/${id}`);
+      const posted = await postPaymentDirectAction({ id });
+      if (!posted.ok) return setFailure(posted.message);
+      router.push(`/app/auction/receipts/${id}`);
     } catch {
       setFailure(FAILED);
     } finally {
@@ -284,7 +284,7 @@ export function PaymentForm({ sale, accounts, draft }: Props) {
         {showsFiles ? (
           <section aria-labelledby="payment-proof-title">
             <h2 id="payment-proof-title">สลิปหรือหลักฐานการโอน</h2>
-            <p>ต้องแนบก่อนจึงส่งตรวจสอบได้</p>
+            <p>ต้องแนบก่อนจึงบันทึกการรับชำระได้</p>
             <div className={styles.uploadRow}>
               <label className={styles.fileLabel}>
                 <Camera size={28} strokeWidth={2} aria-hidden="true" />
@@ -313,7 +313,7 @@ export function PaymentForm({ sale, accounts, draft }: Props) {
                     <li key={`${file.name}-${index}`} className={styles.rowItem}>
                       <span className={styles.rowMain}>
                         {file.name}
-                        <span className={styles.rowSub}>ยังไม่ได้ส่ง จะอัปโหลดตอนกดส่งตรวจสอบ</span>
+                        <span className={styles.rowSub}>ยังไม่ได้ส่ง จะอัปโหลดตอนกดบันทึก</span>
                       </span>
                       <Button
                         variant="secondary"
@@ -331,24 +331,23 @@ export function PaymentForm({ sale, accounts, draft }: Props) {
           </section>
         ) : null}
 
-        <Button type="submit" icon={Send} pending={pending}>
-          ส่งตรวจสอบ
+        <Button type="submit" icon={Printer} pending={pending}>
+          บันทึกและพิมพ์ใบรับเงิน
         </Button>
-        <p className={styles.statusNote}>เมื่อผู้ตรวจสอบยืนยัน ระบบจะบันทึกบัญชีและออกใบรับเงินให้ทันที</p>
+        <p className={styles.statusNote}>เมื่อยืนยัน ระบบจะบันทึกบัญชีและออกใบรับเงินให้ทันที</p>
       </form>
 
       <ConfirmDialog
         open={confirming}
-        title={`ส่งตรวจสอบการรับชำระ ${confirmAmount} บาท จาก ${sale.bidderName}`}
-        confirmLabel="ยืนยันส่งตรวจสอบ"
+        title={`บันทึกการรับชำระ ${confirmAmount} บาท จาก ${sale.bidderName}`}
+        confirmLabel="ยืนยันและพิมพ์ใบรับเงิน"
         pending={pending}
         onCancel={() => setConfirming(false)}
         onConfirm={send}
       >
         <p>
           รับด้วย{methodLabel}
-          {needsAccount ? ` เข้า ${accounts.find((a) => a.id === accountId)?.name ?? ""}` : ""} เมื่อส่งแล้วแก้ไขไม่ได้
-          ผู้ตรวจสอบจะเป็นผู้ยืนยันและบันทึกบัญชี
+          {needsAccount ? ` เข้า ${accounts.find((a) => a.id === accountId)?.name ?? ""}` : ""} เมื่อยืนยันแล้วระบบจะบันทึกบัญชีและออกใบรับเงินทันที แก้ไขไม่ได้
         </p>
       </ConfirmDialog>
       <ConfirmDialog

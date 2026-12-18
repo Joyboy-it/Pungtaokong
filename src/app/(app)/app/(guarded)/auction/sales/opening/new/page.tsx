@@ -4,10 +4,12 @@ import { AuctionError, auction } from "@/modules/auction";
 import { can } from "@/modules/identity";
 import { Banner } from "@/ui/Banner";
 import { requirePageActor } from "../../../../../guard";
-import { BackLink } from "../../../../BackLink";
+import { PageHead } from "../../../../PageHead";
 import { OpeningSaleForm } from "./OpeningSaleForm";
+import styles from "./opening-sale.module.css";
 
 const uuid = z.string().uuid();
+const DESCRIPTION = "บันทึกยอดค้างของผู้ประมูลที่มีอยู่ก่อนเริ่มใช้ระบบ";
 
 export default async function NewOpeningSalePage({ searchParams }: { searchParams: Promise<{ bidder?: string | string[] }> }) {
   const actor = await requirePageActor();
@@ -16,11 +18,10 @@ export default async function NewOpeningSalePage({ searchParams }: { searchParam
 
   if (!can(actor, "record.create")) {
     return (
-      <>
-        <BackLink href="/app/auction" />
-        <h1>เพิ่มยอดขายยกมา</h1>
+      <div className={styles.page}>
+        <PageHead backHref="/app/auction" title="เพิ่มยอดขายยกมา" description={DESCRIPTION} />
         <Banner tone="error">คุณไม่มีสิทธิ์บันทึกยอดขายยกมา หน้านี้สำหรับผู้บันทึกรายการ หากต้องการใช้งาน กรุณาติดต่อผู้ดูแลระบบ</Banner>
-      </>
+      </div>
     );
   }
 
@@ -39,9 +40,9 @@ export default async function NewOpeningSalePage({ searchParams }: { searchParam
   const choice = ({ id, code, name, phone }: { id: string; code: string; name: string; phone: string | null }) => ({ id, code, name, phone });
 
   return (
-    <>
-      <BackLink href="/app/auction" />
+    <div className={styles.page}>
+      <PageHead backHref="/app/auction" title="เพิ่มยอดขายยกมา" description={DESCRIPTION} />
       <OpeningSaleForm bidders={data.recent.map(choice)} initialBidder={data.picked ? choice(data.picked) : undefined} />
-    </>
+    </div>
   );
 }

@@ -3,6 +3,17 @@ export const PAGE_SIZE = 10;
 export const ANONYMIZED_NAME = "ผู้ประมูลที่ลบข้อมูลแล้ว";
 
 export type PartyKind = "person" | "company";
+export type PartyRoleFilter = "bidder" | "donor" | "both" | "none";
+export type PartySort = "newest" | "name" | "code";
+
+export type PartyCounts = {
+  all: number;
+  person: number;
+  company: number;
+  bidder: number;
+  donor: number;
+  unused: number;
+};
 
 export type PartyInput = {
   kind: PartyKind;
@@ -25,6 +36,8 @@ export type PartyRow = {
   bidder: boolean;
   /** มีอย่างน้อยหนึ่งรายการบริจาค */
   donor: boolean;
+  salesCount: number;
+  donationsCount: number;
   createdAt: Date;
 };
 

@@ -1,4 +1,4 @@
-import { Building2, Car, Contact, FolderTree, Gavel, Gift, Globe, Landmark, ListChecks, Paperclip, Receipt, Settings2, SquarePen, Users } from "lucide-react";
+import { Building2, Car, Contact, FolderTree, Gavel, Gift, Globe, IdCard, Landmark, ListChecks, Paperclip, Receipt, Settings2, SquarePen, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { withTransaction } from "@/lib/db";
@@ -6,6 +6,7 @@ import { can, getLanguage } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
 import { translate, type MessageKey } from "@/i18n";
 import { requirePageActor } from "../guard";
+import { canSeeIncome } from "./auction/access";
 import styles from "./home.module.css";
 
 const EXPENSE_VIEW = ["record.create", "record.review", "record.approve", "record.post", "report.view", "audit.view"] as const;
@@ -29,6 +30,7 @@ const INCOME: Card[] = [
   { title: "home.card.rental", text: "home.card.rentalText", icon: Building2, tone: "green", show: seeMoney },
   { href: "/app/parties", title: "home.card.party", text: "home.card.partyText", icon: Contact, tone: "violet", show: seeMoney },
   { href: "/app/auction", title: "home.card.auction", text: "home.card.auctionText", icon: Gavel, tone: "amber", show: seeMoney },
+  { href: "/app/members", title: "home.card.member", text: "home.card.memberText", icon: IdCard, tone: "green", show: canSeeIncome },
   { href: "/app/files", title: "home.card.files", text: "home.card.filesText", icon: Paperclip, tone: "green", show: seeMoney },
 ];
 

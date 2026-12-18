@@ -1,49 +1,681 @@
-.screenOnly {
-  margin-bottom: var(--space-md);
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-bottom: var(--space-lg);
 }
+
+/* ───────── แถบควบคุมบนจอ (ซ่อนเมื่อพิมพ์) ───────── */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
+}
+
+.paperSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.85);
+}
+
+.switchTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 15px;
+  border-radius: 999px;
+  color: #334155;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.switchTab:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.switchTabActive {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.switchTabActive:hover {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.switchTab:focus-visible {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.printWrap {
+  display: flex;
+  align-items: center;
+}
+
+@media (max-width: 720px) {
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .paperSwitch {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .switchTab {
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 48px;
+  }
+
+  .printWrap button {
+    width: 100%;
+  }
+}
+
+/* ───────── แผ่นเอกสาร (A4) ───────── */
 
 .sheet {
-  max-width: 720px;
-  margin: 0 auto var(--space-lg);
-  padding: var(--space-lg);
-  border: 2px solid #1f2937;
-  border-radius: var(--radius-card);
-  background: #fff;
-  color: #111827;
+  width: 100%;
+  max-width: 794px;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 18px 44px rgb(15 23 42 / 0.1), 0 2px 6px rgb(15 23 42 / 0.05);
 }
 
-.slip {
-  max-width: 80mm;
-  padding: var(--space-sm);
-  font-size: 0.95rem;
+.accentBar {
+  height: 7px;
+  background: linear-gradient(90deg, #92400e 0%, #d97706 50%, #92400e 100%);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 
+.sheetInner {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 28px 34px 26px;
+}
+
+@media (max-width: 640px) {
+  .sheetInner {
+    padding: 20px 18px;
+  }
+}
+
+/* หัวเอกสาร */
 .head {
-  display: grid;
-  gap: var(--space-xs);
-  margin-bottom: var(--space-md);
-  padding-bottom: var(--space-md);
-  border-bottom: 2px solid #1f2937;
-  text-align: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding-bottom: 18px;
+  border-bottom: 2px solid #1e293b;
 }
 
-.head h1,
-.org,
-.number,
-.note {
-  margin: 0;
-}
-
-.org {
-  font-weight: 700;
+.orgBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
 }
 
 .logo {
   display: block;
-  max-height: 64px;
-  max-width: 240px;
+  max-height: 58px;
+  max-width: 220px;
   width: auto;
   object-fit: contain;
+}
+
+.org {
+  margin: 0;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.35;
+}
+
+.docBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  text-align: right;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #92400e;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.docNo {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.9375rem;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+.docNo strong {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.statusPaid {
+  border: 1px solid #86efac;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.statusDue {
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+@media (max-width: 600px) {
+  .docBlock {
+    align-items: flex-start;
+    text-align: left;
+  }
+}
+
+/* ข้อมูลผู้ประมูลและเอกสาร */
+.metaGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 640px) {
+  .metaGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.metaCard {
+  padding: 14px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.metaEyebrow {
+  margin: 0 0 6px;
+  font-size: 0.78125rem;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.02em;
+}
+
+.bidderName {
+  margin: 0 0 8px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.35;
+}
+
+.bidderSub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.codePill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.settlementText {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.metaList {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+}
+
+.metaRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.90625rem;
+}
+
+.metaRow dt {
+  color: #475569;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.metaRow dd {
+  margin: 0;
+  color: #0f172a;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ตารางรายการสินค้า */
+.itemsSection {
+  min-width: 0;
+}
+
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+}
+
+.items {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.items thead th {
+  padding: 10px 12px;
+  border-bottom: 2px solid #1e293b;
+  background: #f1f5f9;
+  color: #1e293b;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.items tbody td {
+  padding: 11px 12px;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: top;
+  font-size: 0.96875rem;
+  line-height: 1.5;
+}
+
+.items tbody tr:nth-child(even) td {
+  background: #fafbfc;
+}
+
+.items tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.colIndex {
+  width: 2.5rem;
+  color: #64748b;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center !important;
+}
+
+.itemName {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.itemLoc {
+  margin-top: 2px;
+  font-size: 0.84375rem;
+  color: #475569;
+}
+
+.itemNote {
+  margin-top: 3px;
+  font-size: 0.84375rem;
+  color: #64748b;
+}
+
+.num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lineTotal {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+/* สรุปยอดและการรับชำระ */
+.summarySplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 680px) {
+  .summarySplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.sideInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.noteBox,
+.paymentsBox {
+  padding: 13px 15px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.sideHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sideTitle {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #334155;
+}
+
+.countChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.noteText {
+  margin: 5px 0 0;
+  font-size: 0.90625rem;
+  color: #334155;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.paymentList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paymentItem {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.paymentItem:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.paymentMeta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.paymentDate {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.paymentMethod {
+  font-size: 0.8125rem;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+.paymentAmount {
+  font-size: 0.90625rem;
+  font-weight: 700;
+  color: #166534;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.noPayments {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #64748b;
+}
+
+/* กล่องสรุปยอดเงิน */
+.totalsBox {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.totalsList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 12px 16px;
+  gap: 8px;
+}
+
+.totalRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9375rem;
+}
+
+.totalRow dt {
+  color: #475569;
+  font-weight: 500;
+}
+
+.totalRow dd {
+  margin: 0;
+  color: #0f172a;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.totalRowPaid dd {
+  color: #166534;
+}
+
+.grandRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border-top: 1.5px solid #cbd5e1;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.grandPaid {
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.grandDue {
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.grandLabel {
+  font-size: 0.96875rem;
+  font-weight: 700;
+}
+
+.grandAmount {
+  font-size: 1.3125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ส่วนลงลายมือชื่อ (A4) */
+.signGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 36px;
+  margin-top: 14px;
+  padding-top: 22px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+@media (max-width: 560px) {
+  .signGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+.signBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.signLine {
+  width: 100%;
+  max-width: 220px;
+  height: 32px;
+  margin-bottom: 6px;
+  border-bottom: 1px dotted #475569;
+}
+
+.signName {
+  margin: 0;
+  font-size: 0.90625rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.signRole {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+  color: #64748b;
+}
+
+/* ───────── โหมดกระดาษแถบ 80 มม. (Thermal Slip) ───────── */
+
+.slip {
+  max-width: 80mm;
+  border-radius: 10px;
+  border-color: #94a3b8;
+  box-sizing: border-box;
+}
+
+.slip * {
+  box-sizing: border-box;
+}
+
+.slip .accentBar {
+  height: 4px;
+}
+
+.slip .sheetInner {
+  gap: 11px;
+  padding: 12px 10px;
+}
+
+.slip .head {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1.5px dashed #334155;
+  text-align: center;
+}
+
+.slip .orgBlock,
+.slip .docBlock {
+  align-items: center;
+  text-align: center;
 }
 
 .slip .logo {
@@ -51,37 +683,175 @@
   max-width: 160px;
 }
 
-.number {
-  font-variant-numeric: tabular-nums;
+.slip .org {
+  font-size: 0.96875rem;
 }
 
-.items,
-.totals {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 0 0 var(--space-md);
+.slip .title {
+  font-size: 1.0625rem;
+  color: #0f172a;
 }
 
-.items th,
-.items td,
-.totals td {
-  padding: 0.35rem 0;
-  text-align: left;
-  vertical-align: top;
-  border-bottom: 1px solid #d1d5db;
+.slip .docNo,
+.slip .docNo strong {
+  font-size: 0.875rem;
 }
 
-.num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.slip .statusBadge {
+  padding: 2px 9px;
+  font-size: 0.75rem;
 }
 
-.disclaimer {
-  margin: var(--space-md) 0 0;
+.slip .metaGrid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
+
+.slip .metaCard {
+  padding: 0 0 8px;
+  border: 0;
+  border-bottom: 1px dashed #94a3b8;
+  border-radius: 0;
+  background: transparent;
+}
+
+.slip .metaEyebrow {
+  margin-bottom: 3px;
+  font-size: 0.71875rem;
+}
+
+.slip .bidderName {
+  margin-bottom: 4px;
+  font-size: 0.9375rem;
+}
+
+.slip .metaRow {
+  gap: 8px;
+  font-size: 0.78125rem;
+}
+
+.slip .metaRow dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.slip .tableWrap {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+}
+
+.slip .colIndex,
+.slip .colPrice {
+  display: none;
+}
+
+.slip .items thead th {
+  padding: 4px 3px;
+  border-bottom: 1px dashed #334155;
+  background: transparent;
+  font-size: 0.75rem;
+}
+
+.slip .items tbody td {
+  padding: 5px 3px;
+  border-bottom: 1px dotted #cbd5e1;
+  background: transparent !important;
+  font-size: 0.78125rem;
+}
+
+.slip .items th:nth-child(2),
+.slip .items td:nth-child(2) {
+  padding-left: 0;
+  overflow-wrap: anywhere;
+}
+
+.slip .items th:last-child,
+.slip .items td:last-child {
+  padding-right: 0;
+}
+
+.slip .itemLoc,
+.slip .itemNote {
+  font-size: 0.71875rem;
+}
+
+.slip .summarySplit {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.slip .totalsBox {
+  order: -1;
+  border: 0;
+  border-top: 1.5px dashed #334155;
+  border-bottom: 1.5px dashed #334155;
+  border-radius: 0;
+}
+
+.slip .totalsList {
+  padding: 8px 0;
+  gap: 4px;
+}
+
+.slip .totalRow {
+  gap: 8px;
+  font-size: 0.8125rem;
+}
+
+.slip .grandRow {
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px dashed #64748b;
+  background: transparent;
+  color: #0f172a;
+}
+
+.slip .grandLabel {
+  font-size: 0.875rem;
+}
+
+.slip .grandAmount {
+  font-size: 1rem;
+}
+
+.slip .noteBox,
+.slip .paymentsBox {
+  padding: 6px 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.slip .paymentItem {
+  gap: 8px;
+}
+
+.slip .sideTitle,
+.slip .noteText,
+.slip .paymentDate,
+.slip .paymentAmount,
+.slip .noPayments {
+  font-size: 0.78125rem;
+}
+
+.slip .paymentMethod {
+  font-size: 0.71875rem;
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .toolbar {
+    background: #ffffff;
+  }
+}
+
+/* ───────── สไตล์สำหรับพิมพ์ ───────── */
 
 @media print {
+  .page {
+    gap: 0;
+    padding: 0;
+  }
+
   .screenOnly {
     display: none !important;
   }
@@ -89,11 +859,31 @@
   .sheet {
     max-width: none;
     margin: 0;
+    overflow: visible;
     border: 0;
     border-radius: 0;
+    box-shadow: none;
+  }
+
+  .sheetInner {
+    padding: 16px 20px;
   }
 
   .slip {
-    max-width: 80mm;
+    width: 100%;
+    max-width: 70mm;
+    margin: 0 auto;
+    overflow: visible;
+  }
+
+  .slip .sheetInner {
+    gap: 9px;
+    padding: 4px 2px;
+  }
+
+  .items tr,
+  .summarySplit,
+  .signGrid {
+    break-inside: avoid;
   }
 }

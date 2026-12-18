@@ -14,19 +14,22 @@ type Props = {
   backHref?: string;
   /** กว้างได้ถึง 1600px สำหรับเนื้อหาที่ต้องการพื้นที่มาก เช่น หน้าอ่านหนังสือ */
   wide?: boolean;
+  /** ใช้กรอบ 1280px เท่าหน้าแรก รวมแถบเมนูและท้ายหน้า */
+  frame?: "wide";
   /** เปิดเอฟเฟกต์เปิดหน้าและเลื่อนถึงแล้วเล่นแบบหน้าแรก (หน้าที่ใช้ต้องใส่ reveal() ให้เนื้อหาเอง) */
   animated?: boolean;
   children: ReactNode;
 };
 
 /** โครงหน้าภายในของเว็บสาธารณะ: ย้อนกลับ (ถ้ามี) หัวข้อ คำอธิบายสั้นหนึ่งบรรทัด แล้วเนื้อหา บนพื้นครีมเดียวกับหน้าเกี่ยวกับเรา */
-export function InnerPage({ title, lead, backHref, wide, animated, children }: Props) {
+export function InnerPage({ title, lead, backHref, wide, frame, animated, children }: Props) {
+  const wideFrame = animated || frame === "wide";
   return (
     <main
       id="main"
       className={animated ? `${styles.innerPage} ${motion.motion}` : styles.innerPage}
       data-motion={animated ? "js" : undefined}
-      data-frame={animated ? "wide" : undefined}
+      data-frame={wideFrame ? "wide" : undefined}
     >
       {animated ? <MotionController /> : null}
       <LotusCorners />

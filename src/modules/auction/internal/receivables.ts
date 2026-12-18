@@ -5,10 +5,11 @@ import { bangkokDate } from "@/lib/time";
 import { approval, canView } from "@/modules/approval";
 import type { Actor } from "@/modules/identity";
 import { nameOnRecord } from "@/modules/parties";
+import { clean } from "./access";
 import { figuresOf } from "./balance";
 import { dayDiff, parseDay, toDay } from "./days";
 import { AGING_BUCKETS, SALE } from "./types";
-import type { AgingBucket, ReceivableRow, SaleKind } from "./types";
+import type { AgingBucket, FollowUpFilter, ReceivableRow, SaleKind } from "./types";
 
 /** เกินกำหนดกี่วันอยู่กลุ่มไหน: ยังไม่เกิน/ครบกำหนดวันนี้ = ยังไม่ถึงกำหนด */
 export function bucketOf(daysOverdue: number): AgingBucket {
@@ -21,6 +22,7 @@ export function bucketOf(daysOverdue: number): AgingBucket {
 }
 
 type Totals = Record<AgingBucket, string>;
+type Counts = Record<AgingBucket, number>;
 
 /**
  * ลูกหนี้ค้าง = ยอดขายที่ Post แล้ว ไม่ถูกกลับรายการ และยอดค้างมากกว่าศูนย์ (รวมยอดขายยกมา)
@@ -30,7 +32,7 @@ async function collect(tx: Tx, actor: Actor, f: { bidderId?: string; today?: str
   const today = f.today === undefined ? bangkokDate(new Date()) : parseDay(f.today);
   const sales = await tx.auctionSale.findMany({
     where: { postedAt: { not: null }, ...(f.bidderId ? { partyId: f.bidderId } : {}) },
-    include: { party: { select: { name: true } } },
+    include: { party: { select: { code: true, name: true } } },
   });
   const ids = sales.map((s) => s.id);
   const [states, figures, followUps] = await Promise.all([
@@ -57,6 +59,7 @@ async function collect(tx: Tx, actor: Actor, f: { bidderId?: string; today?: str
         kind: sale.kind as SaleKind,
         docNumber: sale.docNumber,
         bidderId: sale.partyId,
+        bidderCode: sale.party.code,
         bidderName: nameOnRecord(sale.postedAt, sale.partyName, sale.party.name),
         heldOn: toDay(sale.heldOn),
         dueOn,
@@ -80,13 +83,47 @@ const sumOf = (rows: ReceivableRow[]) => toDb(sumMoney(rows.map((r) => new Decim
 export async function list(
   tx: Tx,
   actor: Actor,
-  f: { bidderId?: string; bucket?: AgingBucket; today?: string } = {},
-): Promise<{ rows: ReceivableRow[]; totals: Totals; total: string }> {
+  f: { bidderId?: string; bucket?: AgingBucket; q?: string; followUp?: FollowUpFilter; today?: string } = {},
+): Promise<{
+  rows: ReceivableRow[];
+  totals: Totals;
+  total: string;
+  counts: Counts;
+  totalCount: number;
+  followedCount: number;
+  bidderCount: number;
+}> {
   const all = await collect(tx, actor, f);
   const totals = Object.fromEntries(
     AGING_BUCKETS.map((bucket) => [bucket, sumOf(all.filter((r) => r.bucket === bucket))]),
   ) as Totals;
-  return { rows: f.bucket ? all.filter((r) => r.bucket === f.bucket) : all, totals, total: sumOf(all) };
+  const counts = Object.fromEntries(
+    AGING_BUCKETS.map((bucket) => [bucket, all.filter((r) => r.bucket === bucket).length]),
+  ) as Counts;
+  const needle = clean(f.q)?.toLowerCase() ?? null;
+  const rows = all.filter((row) => {
+    if (f.bucket && row.bucket !== f.bucket) return false;
+    if (f.followUp === "followed" && !row.lastFollowUp) return false;
+    if (f.followUp === "none" && row.lastFollowUp) return false;
+    if (needle) {
+      const hit =
+        row.bidderName.toLowerCase().includes(needle) ||
+        row.bidderCode.toLowerCase().includes(needle) ||
+        (row.docNumber ?? "").toLowerCase().includes(needle) ||
+        (row.lastFollowUp?.assignee ?? "").toLowerCase().includes(needle);
+      if (!hit) return false;
+    }
+    return true;
+  });
+  return {
+    rows,
+    totals,
+    total: sumOf(all),
+    counts,
+    totalCount: all.length,
+    followedCount: all.filter((r) => r.lastFollowUp !== null).length,
+    bidderCount: new Set(all.map((r) => r.bidderId)).size,
+  };
 }
 
 /** ลูกหนี้คงเหลือรายบุคคล */

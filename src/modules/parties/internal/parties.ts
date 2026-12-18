@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import type { Tx } from "@/lib/db";
 import { record } from "@/modules/audit";
 import { can } from "@/modules/identity";
@@ -6,7 +7,7 @@ import { numbering } from "@/modules/numbering";
 import { assertCanSee, assertMaker, canSeeParties, clean, pageOf } from "./access";
 import { PartyError } from "./errors";
 import { ANONYMIZED_NAME, PAGE_SIZE } from "./types";
-import type { PartyInput, PartyKind, PartyRow } from "./types";
+import type { PartyCounts, PartyInput, PartyKind, PartyRoleFilter, PartyRow, PartySort } from "./types";
 
 const KINDS: readonly PartyKind[] = ["person", "company"];
 
@@ -37,6 +38,8 @@ function toRow(row: DbParty): PartyRow {
     anonymized: row.anonymizedAt !== null,
     bidder: row._count.sales > 0,
     donor: row._count.donations > 0,
+    salesCount: row._count.sales,
+    donationsCount: row._count.donations,
     createdAt: row.createdAt,
   };
 }
@@ -109,33 +112,64 @@ export async function get(tx: Tx, actor: Actor, id: string): Promise<PartyRow> {
   return toRow(row);
 }
 
+function orderOf(sort: PartySort | undefined): Prisma.PartyOrderByWithRelationInput[] {
+  if (sort === "name") return [{ name: "asc" }, { code: "asc" }];
+  if (sort === "code") return [{ code: "asc" }];
+  return [{ createdAt: "desc" }, { code: "desc" }];
+}
+
 export async function list(
   tx: Tx,
   actor: Actor,
-  f: { q?: string; page?: number } = {},
+  f: { q?: string; page?: number; pageSize?: number; kind?: PartyKind; role?: PartyRoleFilter; sort?: PartySort } = {},
 ): Promise<{ rows: PartyRow[]; total: number }> {
   if (!canSeeParties(actor)) throw new PartyError("FORBIDDEN", "You may not view parties");
   const q = clean(f.q);
-  const where = q
-    ? {
-        OR: [
-          { name: { contains: q, mode: "insensitive" as const } },
-          { code: { contains: q, mode: "insensitive" as const } },
-          { phone: { contains: q } },
-        ],
-      }
-    : {};
+  const filters: Prisma.PartyWhereInput[] = [];
+  if (q) {
+    filters.push({
+      OR: [
+        { name: { contains: q, mode: "insensitive" } },
+        { code: { contains: q, mode: "insensitive" } },
+        { phone: { contains: q } },
+        { address: { contains: q, mode: "insensitive" } },
+      ],
+    });
+  }
+  if (f.kind && KINDS.includes(f.kind)) {
+    filters.push({ kind: f.kind });
+  }
+  if (f.role === "bidder") filters.push({ sales: { some: {} } });
+  else if (f.role === "donor") filters.push({ donations: { some: {} } });
+  else if (f.role === "both") filters.push({ sales: { some: {} }, donations: { some: {} } });
+  else if (f.role === "none") filters.push({ sales: { none: {} }, donations: { none: {} } });
+
+  const where: Prisma.PartyWhereInput = filters.length > 0 ? { AND: filters } : {};
+  const size = f.pageSize ? Math.min(100, Math.max(1, Math.floor(f.pageSize))) : PAGE_SIZE;
   const [rows, total] = await Promise.all([
     tx.party.findMany({
       where,
       include: counted,
-      orderBy: [{ createdAt: "desc" }, { code: "desc" }],
-      skip: (pageOf(f.page) - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
+      orderBy: orderOf(f.sort),
+      skip: (pageOf(f.page) - 1) * size,
+      take: size,
     }),
     tx.party.count({ where }),
   ]);
   return { rows: rows.map(toRow), total };
+}
+
+export async function summary(tx: Tx, actor: Actor): Promise<PartyCounts> {
+  if (!canSeeParties(actor)) throw new PartyError("FORBIDDEN", "You may not view parties");
+  const [all, person, company, bidder, donor, unused] = await Promise.all([
+    tx.party.count(),
+    tx.party.count({ where: { kind: "person" } }),
+    tx.party.count({ where: { kind: "company" } }),
+    tx.party.count({ where: { sales: { some: {} } } }),
+    tx.party.count({ where: { donations: { some: {} } } }),
+    tx.party.count({ where: { sales: { none: {} }, donations: { none: {} } } }),
+  ]);
+  return { all, person, company, bidder, donor, unused };
 }
 
 export async function remove(tx: Tx, by: Actor, id: string): Promise<void> {

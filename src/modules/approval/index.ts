@@ -1,8 +1,8 @@
-import { act, historyOf, listByStatus, open, statusOf, statusOfMany } from "./internal/store";
+import { act, historyOf, listByStatus, open, postDirect, statusOf, statusOfMany } from "./internal/store";
 
 export { decide } from "./internal/decide";
 export { canView } from "./internal/visibility";
-export const approval = { open, act, statusOf, statusOfMany, historyOf, listByStatus };
+export const approval = { open, act, postDirect, statusOf, statusOfMany, historyOf, listByStatus };
 
 export { ApprovalError } from "./internal/errors";
 export type { ApprovalStoreErrorCode } from "./internal/errors";

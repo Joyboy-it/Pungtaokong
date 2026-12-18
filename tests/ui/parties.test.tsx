@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   createPartyAction: vi.fn(),
   updatePartyAction: vi.fn(),
+  removePartyAction: vi.fn(),
   anonymizePartyAction: vi.fn(),
 }));
 
@@ -32,6 +33,7 @@ vi.mock("@/modules/identity/server", () => ({ requireActor: mocks.requireActor }
 vi.mock("@/app/(app)/app/(guarded)/parties/actions", () => ({
   createPartyAction: mocks.createPartyAction,
   updatePartyAction: mocks.updatePartyAction,
+  removePartyAction: mocks.removePartyAction,
   anonymizePartyAction: mocks.anonymizePartyAction,
 }));
 
@@ -70,6 +72,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.createPartyAction.mockResolvedValue({ ok: true, id: "11111111-1111-4111-8111-111111111111" });
   mocks.updatePartyAction.mockResolvedValue({ ok: true });
+  mocks.removePartyAction.mockResolvedValue({ ok: true });
   mocks.anonymizePartyAction.mockResolvedValue({ ok: true });
 });
 afterEach(cleanup);

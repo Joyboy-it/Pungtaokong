@@ -15,7 +15,8 @@
     "admin:create": "tsx scripts/create-admin.ts",
     "site:seed-sample": "tsx scripts/seed-site-sample/seed.ts",
     "site:cleanup-book-uploads": "tsx scripts/cleanup-book-uploads.ts",
-    "auction:seed-products": "tsx scripts/seed-auction-products/seed.ts"
+    "auction:seed-products": "tsx scripts/seed-auction-products/seed.ts",
+    "auction:seed-receivables": "tsx scripts/seed-auction-receivables/seed.ts"
   },
   "dependencies": {
     "@fontsource/noto-sans-tc": "^5.2.8",

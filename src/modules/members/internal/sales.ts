@@ -138,6 +138,9 @@ export async function saveDraft(tx: Tx, by: Actor, id: string, p: SaleDraftPatch
   if ((p.method ?? row.method) === "cash" && row.financialAccountId !== null) {
     set("financialAccountId", row.financialAccountId, null);
   }
+  if (p.fromAuction !== undefined && p.fromAuction !== row.fromAuction) {
+    set("fromAuction", row.fromAuction, p.fromAuction);
+  }
   if (p.note !== undefined) set("note", row.note, clean(p.note));
   if (Object.keys(data).length === 0) return { memberId };
   await tx.memberCodeSale.update({ where: { id }, data });
@@ -275,6 +278,7 @@ function toRow(row: DbSale, state: CaseSummary, names: Map<string, string>): Sal
     amount: row.amount?.toFixed(2) ?? null,
     receivedOn: toDay(row.receivedOn),
     method: row.method as SaleMethod | null,
+    fromAuction: row.fromAuction,
     status: state.status,
     round: state.round,
     docNumber: row.docNumber,

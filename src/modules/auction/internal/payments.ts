@@ -277,6 +277,31 @@ export async function act(
   }
 }
 
+/** บันทึกและลงบัญชีการรับชำระเงินประมูลทันทีจากร่าง (ไม่ผ่านขั้นส่งตรวจ) เพื่อออกใบรับเงินได้เลย */
+export async function postDirect(
+  tx: Tx,
+  actor: Actor,
+  id: string,
+): Promise<{ status: "posted"; docNumber: string }> {
+  await tx.$executeRaw`SAVEPOINT auction_payment_post_direct`;
+  try {
+    const { row, state } = await access(tx, actor, id);
+    if (row.makerId !== actor.id) throw new AuctionError("FORBIDDEN", "Only the owner may post this payment");
+    if (state.status !== "draft") throw new AuctionError("NOT_DRAFT", "Only a draft can be posted directly");
+    await checkForSubmit(tx, row);
+
+    const amount = row.amount ? toDb(money(row.amount.toFixed(2))) : "0.00";
+    await approval.postDirect(tx, { caseId: state.caseId, actor, amount });
+    const docNumber = await postPayment(tx, actor, row, state.caseId);
+
+    await tx.$executeRaw`RELEASE SAVEPOINT auction_payment_post_direct`;
+    return { status: "posted", docNumber };
+  } catch (error) {
+    await tx.$executeRaw`ROLLBACK TO SAVEPOINT auction_payment_post_direct`;
+    throw error;
+  }
+}
+
 function toRow(row: DbPayment, state: CaseSummary, names: Map<string, string>): PaymentRow {
   return {
     id: row.id,

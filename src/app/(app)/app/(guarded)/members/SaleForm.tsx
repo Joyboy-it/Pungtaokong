@@ -1,7 +1,8 @@
 "use client";
 
 import Decimal from "decimal.js";
-import { Save, Send, Trash2 } from "lucide-react";
+import { Save, Send } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -17,11 +18,19 @@ import { ErrorSummary } from "../auction/ErrorSummary";
 import type { FieldProblem } from "../auction/ErrorSummary";
 import styles from "../auction/auction.module.css";
 import { actSaleAction, createSaleAction, saveSaleAction } from "./actions";
+import { PhotoDrop } from "./PhotoDrop";
 import { memberPhotoEndpoint, memberPhotoUrl } from "./photo-url";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const TYPES = ["image/jpeg", "image/png"];
 const NETWORK = "เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง";
+
+/** ตัด 0 นำหน้า ให้ตรงกับรหัสที่บันทึก คืน null ถ้าไม่ใช่เลข 1-8 หลัก */
+function memberCode(value: string): string | null {
+  const trimmed = value.trim();
+  const code = /^[0-9]{1,8}$/.test(trimmed) ? trimmed.replace(/^0+/, "") : "";
+  return /^[1-9][0-9]{0,7}$/.test(code) ? code : null;
+}
 
 type Method = "cash" | "transfer";
 type Reply = { ok?: boolean; message?: string } | null;
@@ -33,6 +42,7 @@ type Draft = {
   amount: string | null;
   method: string | null;
   financialAccountId: string | null;
+  fromAuction?: boolean;
 } & { memberName: string | null; memberPhone: string | null; memberNote: string | null; memberPhotoVersion: string | null };
 
 type Errors = { name?: string; photo?: string; code?: string; amount?: string; account?: string; slip?: string };
@@ -40,18 +50,27 @@ type Errors = { name?: string; photo?: string; code?: string; amount?: string; a
 export function SaleForm({
   draft,
   presetMember,
-  codeChoices,
+  presetCode,
   accounts,
   saveOnly = false,
+  embedded = false,
+  onSubmitted,
+  onPendingChange,
 }: {
   draft?: Draft;
   /** ขายรหัสใหม่ให้สมาชิกเดิมที่รหัสถูกยกเลิก ข้อมูลสมาชิกถูกเติมให้และแก้ได้ */
   presetMember?: Details & { id: string };
-  /** รหัสที่ว่างรอจำหน่าย (พิมพ์รหัสอื่นเองได้ ถ้ายังไม่มีในทะเบียนจะสร้างให้) */
-  codeChoices: string[];
+  /** เลขที่เลือกมาจากตารางเลข เติมให้ในช่องรหัสและแก้ได้ */
+  presetCode?: string;
   accounts: { id: string; name: string; type: "cash" | "bank" }[];
   /** ผู้ดูแลการเงินแก้ร่างของคนอื่น แก้ได้เฉพาะรหัสกับยอดเงิน บันทึกอย่างเดียว ไม่ส่งตรวจ */
   saveOnly?: boolean;
+  /** ฝังใน popup: ไม่ครอบ Card ซ้ำและซ่อนลิงก์กลับตารางเลข */
+  embedded?: boolean;
+  /** เรียกเมื่อบันทึก/ส่งตรวจสำเร็จ แทนการเปลี่ยนหน้าไปที่หน้ารายละเอียด */
+  onSubmitted?: (saleId: string) => void;
+  /** แจ้งสถานะกำลังส่งให้หน้าต่าง popup ล็อกปุ่มปิดชั่วคราว */
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const router = useRouter();
   const initial: (Details & { id: string | null }) | null = draft
@@ -61,9 +80,9 @@ export function SaleForm({
   const [phone, setPhone] = useState(initial?.phone ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
   const [photo, setPhoto] = useState<File | null>(null);
-  const [photoKey, setPhotoKey] = useState(0);
   const [removePhoto, setRemovePhoto] = useState(false);
-  const [code, setCode] = useState(draft?.codeText ?? "");
+  const [code, setCode] = useState(draft?.codeText ?? presetCode ?? "");
+  const [fromAuction, setFromAuction] = useState(draft?.fromAuction ?? false);
   const [amount, setAmount] = useState(draft?.amount ? formatThb(new Decimal(draft.amount)) : "");
   const [method, setMethod] = useState<Method>(draft?.method === "transfer" ? "transfer" : "cash");
   const [accountId, setAccountId] = useState(draft?.financialAccountId ?? "");
@@ -74,7 +93,6 @@ export function SaleForm({
   const busy = useRef(false);
   const summary = useRef<HTMLDivElement>(null);
   const saleId = useRef(draft?.id ?? null);
-  const listId = "member-code-choices";
   const photoUrl = initial?.id ? memberPhotoUrl(initial.id, initial.photoVersion) : null;
 
   const problems: FieldProblem[] = [
@@ -101,18 +119,21 @@ export function SaleForm({
     if (!saveOnly && name.trim().length === 0) next.name = "กรุณากรอกชื่อสมาชิก";
     if (photo && !TYPES.includes(photo.type)) next.photo = "รับเฉพาะรูป JPEG หรือ PNG";
     else if (photo && photo.size > MAX_BYTES) next.photo = "รูปใหญ่เกิน 10 MB กรุณาเลือกรูปที่เล็กกว่านี้";
-    if (!/^[0-9]{1,8}$/.test(code.trim())) next.code = "รหัสต้องเป็นตัวเลข 0-9 ความยาว 1-8 หลัก";
+    const normalizedCode = memberCode(code);
+    if (!normalizedCode) next.code = "รหัสต้องเป็นตัวเลข 1-8 หลัก และไม่มีเลข 0 นำหน้า";
     if (value === null || value.lte(0)) next.amount = "กรอกยอดเงินที่รับเป็นตัวเลขมากกว่า 0";
     if (method === "transfer" && accountId === "") next.account = "กรุณาเลือกบัญชีธนาคาร";
     if (method === "transfer" && !slip && !draft) next.slip = "การโอนต้องเลือกสลิปก่อนส่งตรวจสอบ";
     setErrors(next);
-    if (Object.keys(next).length > 0 || value === null) {
+    if (Object.keys(next).length > 0 || value === null || !normalizedCode) {
       setTimeout(() => summary.current?.focus(), 0);
       return;
     }
+    if (normalizedCode !== code) setCode(normalizedCode);
 
     busy.current = true;
     setPending(true);
+    onPendingChange?.(true);
     try {
       if (saleId.current === null) {
         const created = await createSaleAction();
@@ -125,7 +146,8 @@ export function SaleForm({
         ...(saveOnly
           ? {}
           : { member: { name: name.trim(), ...(phone.trim() ? { phone: phone.trim() } : {}), ...(note.trim() ? { note: note.trim() } : {}) } }),
-        code: code.trim(),
+        code: normalizedCode,
+        fromAuction,
         amount: toDb(value),
         method,
         financialAccountId: method === "transfer" ? accountId : null,
@@ -138,7 +160,6 @@ export function SaleForm({
           const problem = await photoCall(saved.memberId, { method: "POST", body });
           if (problem) return setFailure(`บันทึกข้อมูลแล้ว แต่ ${problem}`);
           setPhoto(null);
-          setPhotoKey((key) => key + 1);
         } else if (removePhoto) {
           const problem = await photoCall(saved.memberId, { method: "DELETE" });
           if (problem) return setFailure(`บันทึกข้อมูลแล้ว แต่ ${problem}`);
@@ -156,19 +177,23 @@ export function SaleForm({
         const sent = await actSaleAction({ id: saleId.current, action: "submit" });
         if (!sent.ok) return setFailure(sent.message);
       }
-      router.push(`/app/members/${saleId.current}`);
+      if (onSubmitted) {
+        onSubmitted(saleId.current);
+      } else {
+        router.push(`/app/members/${saleId.current}`);
+      }
       router.refresh();
     } catch {
       setFailure(NETWORK);
     } finally {
       busy.current = false;
       setPending(false);
+      onPendingChange?.(false);
     }
   }
 
-  return (
-    <Card>
-      <form onSubmit={submit} className={styles.form} noValidate>
+  const form = (
+    <form onSubmit={submit} className={styles.form} noValidate>
         <ErrorSummary problems={problems} summaryRef={summary} />
         {failure ? <Banner tone="error">{failure}</Banner> : null}
         {saveOnly ? null : (
@@ -187,57 +212,33 @@ export function SaleForm({
             />
             <TextField
               label="เบอร์โทรศัพท์"
-              helper="ไม่บังคับ"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               inputMode="tel"
               autoComplete="off"
               maxLength={50}
             />
-            <TextField label="หมายเหตุ" helper="ไม่บังคับ" value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" maxLength={1000} />
-            {photoUrl && !removePhoto ? (
-              <div>
-                {/* eslint-disable-next-line @next/next/no-img-element -- รูปมาจากเส้นทางที่ตรวจสิทธิ์เอง ไม่ผ่านตัวปรับขนาดภาพของ Next */}
-                <img src={photoUrl} alt="รูปถ่ายสมาชิกตอนนี้" width={96} height={96} />
-                <Button variant="secondary" icon={Trash2} onClick={() => setRemovePhoto(true)}>
-                  ลบรูปเมื่อบันทึก
-                </Button>
-              </div>
-            ) : null}
-            <TextField
-              key={photoKey}
-              id="sale-photo"
-              label="รูปถ่ายสมาชิก"
-              helper="ไม่บังคับ รับเฉพาะ JPEG หรือ PNG ไม่เกิน 10 MB"
-              type="file"
-              accept="image/jpeg,image/png"
+            <TextField label="หมายเหตุ" value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" maxLength={1000} />
+            <PhotoDrop
+              file={photo}
+              existingUrl={photoUrl && !removePhoto ? photoUrl : null}
               error={errors.photo}
-              onChange={(e) => {
-                setPhoto(e.target.files?.[0] ?? null);
+              onPick={(next) => {
+                setPhoto(next);
+                setRemovePhoto(false);
                 setErrors((prev) => ({ ...prev, photo: undefined }));
-                if (e.target.files?.[0]) setRemovePhoto(false);
+              }}
+              onClear={() => {
+                if (photo) setPhoto(null);
+                else setRemovePhoto(true);
               }}
             />
-            {photo ? (
-              <Button
-                variant="secondary"
-                icon={Trash2}
-                onClick={() => {
-                  setPhoto(null);
-                  setPhotoKey((key) => key + 1);
-                }}
-              >
-                ไม่ใช้รูปที่เลือก
-              </Button>
-            ) : null}
           </>
         )}
         <TextField
           id="sale-code"
           label="รหัสสมาชิก"
-          helper="เลือกจากรหัสที่ว่าง หรือพิมพ์ตัวเลขใหม่ 1-8 หลัก (เลข 0 นำหน้าถือเป็นคนละรหัสกับเลขที่ไม่มี 0)"
           value={code}
-          list={listId}
           inputMode="numeric"
           maxLength={8}
           autoComplete="off"
@@ -247,11 +248,24 @@ export function SaleForm({
           }}
           error={errors.code}
         />
-        <datalist id={listId}>
-          {codeChoices.map((choice) => (
-            <option key={choice} value={choice} />
-          ))}
-        </datalist>
+        {embedded ? null : (
+          <p>
+            <Link href="/app/members">ดูตารางเลขว่าง</Link>
+          </p>
+        )}
+        <label
+          htmlFor="sale-from-auction"
+          style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44, cursor: "pointer", fontWeight: 600 }}
+        >
+          <input
+            id="sale-from-auction"
+            type="checkbox"
+            checked={fromAuction}
+            onChange={(e) => setFromAuction(e.target.checked)}
+            style={{ width: 20, height: 20, accentColor: "var(--color-primary)" }}
+          />
+          <span>รหัสจากการประมูล (แสดงเป็นบัตรสีทอง VIP บนหน้าเว็บ)</span>
+        </label>
         <MoneyField id="sale-amount" label="ยอดเงินที่รับ (บาท)" value={amount} onChange={setAmount} error={errors.amount} />
         <SelectField
           id="sale-method"
@@ -299,6 +313,7 @@ export function SaleForm({
           {saveOnly ? "บันทึกการแก้ไข" : "ส่งตรวจสอบ"}
         </Button>
       </form>
-    </Card>
   );
+
+  return embedded ? form : <Card>{form}</Card>;
 }

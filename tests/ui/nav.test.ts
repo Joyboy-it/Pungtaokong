@@ -46,12 +46,10 @@ describe("navItemsFor", () => {
     }
   });
 
-  it("shows รายรับ to every role except system_admin alone", () => {
+  it("has no รายรับ hub, because those tasks are cards on the overview", () => {
     for (const role of ALL_ROLES) {
       const items = navItemsFor({ id: "u", roles: [role], approverTier: 1 });
-      expect(items.some((i) => i.href === "/app/income" && i.labelKey === "nav.income" && i.icon === "income")).toBe(
-        role !== "system_admin",
-      );
+      expect(items.some((i) => i.href === "/app/income")).toBe(false);
     }
   });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import Decimal from "decimal.js";
-import { Banknote, Calculator, LayoutGrid, Receipt, Save, Send, ShoppingBag } from "lucide-react";
+import { Banknote, CheckCircle2, LayoutGrid, Printer, Receipt, Save, ShoppingBag } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
@@ -11,16 +11,14 @@ import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { NoticeDialog } from "@/ui/NoticeDialog";
-import { RadioCards } from "@/ui/RadioCards";
 import { SelectField } from "@/ui/SelectField";
 import { TextField } from "@/ui/TextField";
-import { PageHead } from "../../PageHead";
-import { actSaleAction, createSaleDraftAction, saveSaleAction } from "../actions";
+import { BackLink } from "../../BackLink";
+import { createSaleDraftAction, postSaleDirectAction, saveSaleAction } from "../actions";
 import type { BidderChoice, ProductChoice } from "../actions";
 import { addDays } from "../dates";
 import { DAY } from "../labels";
 import { BillLine } from "./BillLine";
-import { PanelBar } from "./PanelBar";
 import { PartyBar } from "./PartyBar";
 import { ProductBoard } from "./ProductBoard";
 import { DEFAULT_DUE_DAYS, autosavePatch, billTotal, blankForm, canCreate, fullPatch, rowAmount, validateSale } from "./sale-draft";
@@ -46,7 +44,7 @@ type Props = {
   initialBidder?: BidderChoice;
   draft?: Draft;
   backHref: string;
-  /** รหัสสินค้าที่ขายบ่อย (มากไปน้อย) ใช้เป็นแถวลัดในแผงเลือกสินค้า */
+  /** รหัสสินค้าที่ขายบ่อย (มากไปน้อย) ใช้กับปุ่มกรองขายบ่อยในแผงเลือกสินค้า */
   frequentIds?: string[];
 };
 
@@ -156,7 +154,6 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
     setProblemsOpen(true);
   }
 
-  /** ปิดกล่องแจ้งเตือนแล้วพาไปที่ช่องที่ต้องแก้ (ปิดก่อนจึงโฟกัสช่องได้หลังกล่องคืนโฟกัสเดิม) */
   function goToField(clicked: MouseEvent<HTMLAnchorElement>, fieldId: string) {
     clicked.preventDefault();
     setProblemsOpen(false);
@@ -167,12 +164,10 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
     }, 0);
   }
 
-  /** มือถือ: เลื่อนระหว่างส่วนเลือกสินค้ากับส่วนบิล (ไม่เคลื่อนไหวแบบนุ่ม เคารพผู้ที่ลดการเคลื่อนไหว) */
   function jumpTo(sectionId: string) {
     document.getElementById(sectionId)?.scrollIntoView?.({ block: "start" });
   }
 
-  /** ทำงานที่คุยกับเซิร์ฟเวอร์ครั้งละหนึ่งงาน ผิดพลาดแสดงเป็นข้อความถาวร */
   async function guarded(work: () => Promise<boolean>): Promise<boolean> {
     if (busy.current) return false;
     busy.current = true;
@@ -206,6 +201,7 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
       setError(result.message);
       return false;
     }
+    dirty.current = false;
     setSaved(true);
     return true;
   }
@@ -230,6 +226,17 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
     update({ rows: form.rows.map((row) => (row.key === key ? { ...row, ...patch } : row)) });
   }
 
+  function focusNextPrice(currentIndex: number) {
+    const after = form.rows.slice(currentIndex + 1).find((row) => row.price.trim() === "");
+    const before = form.rows.slice(0, currentIndex).find((row) => row.price.trim() === "");
+    const next = after ?? before;
+    if (next) {
+      document.getElementById(`line-price-${next.key}`)?.focus();
+    } else {
+      document.getElementById("product-search")?.focus();
+    }
+  }
+
   function changeDate(heldOn: string) {
     update({ heldOn, ...(DAY.test(heldOn) ? { dueOn: addDays(heldOn, DEFAULT_DUE_DAYS) } : {}) });
   }
@@ -242,17 +249,17 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
     await guarded(() => persist(patch));
   }
 
-  async function requestSubmit() {
-    const next = validateSale(form, { today, locked });
-    if (Object.keys(next).length > 0) return invalid(next);
+  async function requestPost() {
+    const all = validateSale(form, { today, locked });
+    if (Object.keys(all).length > 0) return invalid(all);
     const ok = await guarded(() => persist(fullPatch(form)));
     if (ok) setConfirming(true);
   }
 
-  async function submit() {
+  async function confirmPost() {
     const saleId = idRef.current as string;
     const ok = await guarded(async () => {
-      const result = await actSaleAction({ id: saleId, action: "submit" });
+      const result = await postSaleDirectAction({ id: saleId });
       if (!result.ok) {
         setError(result.message);
         return false;
@@ -260,7 +267,7 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
       return true;
     });
     setConfirming(false);
-    if (ok) router.push(`/app/auction/sales/${saleId}`);
+    if (ok) router.push(`/app/auction/sales/${saleId}/bill`);
   }
 
   const totalValue = billTotal(form.rows);
@@ -274,80 +281,128 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
 
   return (
     <div className={styles.counter}>
-      <div className={styles.top}>
-        <PageHead
-          backHref={backHref}
-          title="ขายประมูล"
-          action={
-            statusText ? (
-              <p className={saved && !pending ? styles.savedNote : styles.statusNote} role="status">
-                {statusText}
-              </p>
-            ) : undefined
-          }
+      <header className={styles.topShell}>
+        <div className={styles.topHead}>
+          <div className={styles.topBrand}>
+            <BackLink href={backHref} />
+            <h1 className={styles.pageTitle}>ขายประมูล</h1>
+          </div>
+          {statusText ? (
+            <p className={saved && !pending ? styles.savedNote : styles.statusNote} role="status">
+              {saved && !pending ? <CheckCircle2 size={15} strokeWidth={2.4} aria-hidden="true" /> : null}
+              <span>{statusText}</span>
+            </p>
+          ) : null}
+        </div>
+
+        <PartyBar
+          locked={locked}
+          heldOn={form.heldOn}
+          bidder={bidder}
+          bidders={bidders}
+          errors={errors}
+          addHref={addHref}
+          onDateChange={changeDate}
+          onBidderSelect={(value) => {
+            setBidder(value);
+            update({ bidderId: value.id });
+          }}
         />
+
         {error ? <Banner tone="error">{error}</Banner> : null}
-      </div>
+      </header>
 
-      <PartyBar
-        locked={locked}
-        heldOn={form.heldOn}
-        bidder={bidder}
-        bidders={bidders}
-        errors={errors}
-        addHref={addHref}
-        onDateChange={changeDate}
-        onBidderSelect={(value) => {
-          setBidder(value);
-          update({ bidderId: value.id });
-        }}
-      />
-
-      <section id="section-pick" className={`${styles.panel} ${styles.pickPanel}`} aria-labelledby="panel-pick">
-        <PanelBar id="panel-pick" icon={ShoppingBag} title="เลือกสินค้า" />
-        <div className={styles.panelBody}>
+      <section id="section-pick" className={styles.pickPane} aria-labelledby="panel-pick">
+        <div className={styles.paneHead}>
+          <div className={styles.paneTitleGroup}>
+            <ShoppingBag size={18} strokeWidth={2.2} aria-hidden="true" />
+            <h2 id="panel-pick" className={styles.paneTitle}>
+              เลือกสินค้า
+            </h2>
+          </div>
+          <span className={styles.paneCount}>{`${products.length} รายการ`}</span>
+        </div>
+        <div className={styles.paneBody}>
           <ProductBoard products={products} counts={counts} onAdd={addProduct} {...(frequentIds ? { frequentIds } : {})} />
         </div>
       </section>
 
       <aside className={styles.ticket} aria-label="ใบรายการ">
-        <section id="section-lines" className={styles.panel} aria-labelledby="panel-bill">
-          <PanelBar id="panel-bill" icon={Receipt} title="บิลยอดขาย" aside={`${form.rows.length} รายการ`} />
-          <div className={styles.panelBody}>
+        <section id="section-lines" className={styles.billSection} aria-labelledby="panel-bill">
+          <div className={styles.billHead}>
+            <div className={styles.paneTitleGroup}>
+              <Receipt size={18} strokeWidth={2.2} aria-hidden="true" />
+              <h2 id="panel-bill" className={styles.paneTitle}>
+                บิลยอดขาย
+              </h2>
+            </div>
+            <span className={styles.billCount}>{`${form.rows.length} รายการ`}</span>
+          </div>
+
+          <div className={styles.billBody}>
             <Button variant="secondary" icon={LayoutGrid} className={styles.toPick} onClick={() => jumpTo("section-pick")}>
               กลับไปเลือกสินค้า
             </Button>
             {errors.items ? <p className={styles.fieldError}>{errors.items}</p> : null}
-            {form.rows.length === 0 ? <p className={styles.empty}>ยังไม่มีรายการ</p> : null}
-            <div className={styles.lineList}>
-              {form.rows.map((row, index) => (
-                <BillLine
-                  key={row.key}
-                  index={index}
-                  row={row}
-                  problem={rowErrors[row.key]}
-                  amount={rowAmount(row)}
-                  onChange={(patch) => changeRow(row.key, patch)}
-                  onRemove={() => update({ rows: form.rows.filter((item) => item.key !== row.key) })}
-                />
-              ))}
-            </div>
+            {form.rows.length === 0 ? (
+              <div className={styles.emptyBill}>
+                <p className={styles.empty}>ยังไม่มีรายการ</p>
+                <p className={styles.emptyHint}>แตะสินค้าด้านซ้ายเพื่อเพิ่มลงบิล</p>
+              </div>
+            ) : (
+              <div className={styles.lineList}>
+                {form.rows.map((row, index) => (
+                  <BillLine
+                    key={row.key}
+                    index={index}
+                    row={row}
+                    problem={rowErrors[row.key]}
+                    amount={rowAmount(row)}
+                    onChange={(patch) => changeRow(row.key, patch)}
+                    onRemove={() => update({ rows: form.rows.filter((item) => item.key !== row.key) })}
+                    onPriceEnter={() => focusNextPrice(index)}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         </section>
 
-        <section id="section-payment" className={`${styles.panel} ${styles.payCard}`} aria-labelledby="panel-payment">
-          <PanelBar id="panel-payment" icon={Banknote} tone="green" title="การรับเงิน" />
+        <section id="section-payment" className={styles.paySection} aria-labelledby="panel-payment">
+          <div className={styles.payHead}>
+            <Banknote size={16} strokeWidth={2.2} aria-hidden="true" />
+            <h2 id="panel-payment" className={styles.payTitle}>
+              การรับเงิน
+            </h2>
+          </div>
+
           <div className={styles.payBody}>
-            <RadioCards
-              name="settlement"
-              legend="วิธีรับเงินตอนขาย"
-              value={form.settlement}
-              options={[
-                { value: "cash", label: "เงินสดเต็มจำนวน" },
-                { value: "installment", label: "ผ่อนชำระ" },
-              ]}
-              onChange={(value) => update({ settlement: value })}
-            />
+            <fieldset className={styles.segmentFieldset}>
+              <legend className={styles.srOnly}>วิธีรับเงินตอนขาย</legend>
+              <div className={styles.segmentGroup}>
+                <label className={`${styles.segmentOption} ${form.settlement === "installment" ? styles.segmentActive : ""}`}>
+                  <input
+                    type="radio"
+                    name="settlement"
+                    value="installment"
+                    checked={form.settlement === "installment"}
+                    onChange={() => update({ settlement: "installment" })}
+                  />
+                  <span>ผ่อนชำระ</span>
+                </label>
+                <label className={`${styles.segmentOption} ${form.settlement === "cash" ? styles.segmentActive : ""}`}>
+                  <input
+                    type="radio"
+                    name="settlement"
+                    value="cash"
+                    checked={form.settlement === "cash"}
+                    onChange={() => update({ settlement: "cash" })}
+                  />
+                  <span>เงินสดเต็มจำนวน</span>
+                </label>
+              </div>
+            </fieldset>
+
             {form.settlement === "cash" ? (
               <SelectField
                 id="sale-cash-account"
@@ -358,17 +413,23 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
                 error={errors.account}
               />
             ) : null}
-            <TextField label="หมายเหตุ" value={form.note} onChange={(e) => update({ note: e.target.value })} autoComplete="off" />
+
+            <TextField
+              label="หมายเหตุ"
+              placeholder="หมายเหตุของทั้งบิล (ไม่บังคับ)"
+              compact
+              value={form.note}
+              onChange={(e) => update({ note: e.target.value })}
+              autoComplete="off"
+            />
           </div>
         </section>
 
-      <div className={styles.bar}>
-        <div className={styles.barMain}>
+        <div className={styles.bar}>
           <div className={styles.totalRow}>
             <p id="sale-total" className={styles.ticketTotal} aria-live="polite">
-              <Calculator size={30} strokeWidth={2} aria-hidden="true" className={styles.totalIcon} />
               <span className={styles.totalLabel}>รวมทั้งสิ้น</span>{" "}
-              <span className={styles.totalValue}>{total} บาท</span>
+              <span className={styles.totalValue}>{`${total} บาท`}</span>
             </p>
             {form.rows.length > 0 ? (
               <Button variant="secondary" icon={Receipt} className={styles.toBill} onClick={() => jumpTo("section-lines")}>
@@ -376,14 +437,15 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
               </Button>
             ) : null}
           </div>
-          <Button variant="secondary" icon={Save} pending={pending} onClick={saveDraft}>
-            บันทึกร่าง
-          </Button>
-          <Button icon={Send} pending={pending} onClick={requestSubmit}>
-            ส่งตรวจสอบ
-          </Button>
+          <div className={styles.barActions}>
+            <Button variant="secondary" icon={Save} pending={pending} onClick={saveDraft}>
+              บันทึกร่าง
+            </Button>
+            <Button icon={Printer} pending={pending} onClick={requestPost}>
+              บันทึกและพิมพ์บิล
+            </Button>
+          </div>
         </div>
-      </div>
       </aside>
 
       {problemsOpen && problems.length > 0 ? (
@@ -402,13 +464,13 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
 
       <ConfirmDialog
         open={confirming}
-        title={`ส่งตรวจสอบยอดขายของ ${bidder?.name ?? ""} รวม ${total} บาท`}
-        confirmLabel="ยืนยันส่งตรวจสอบ"
+        title={`บันทึกยอดขายของ ${bidder?.name ?? ""} รวม ${total} บาท`}
+        confirmLabel="ยืนยันและพิมพ์บิล"
         pending={pending}
         onCancel={() => setConfirming(false)}
-        onConfirm={submit}
+        onConfirm={confirmPost}
       >
-        <p>เมื่อส่งแล้ว คุณแก้ไขยอดขายนี้ไม่ได้อีก ผู้ตรวจสอบจะเป็นผู้ตรวจต่อ</p>
+        <p>เมื่อยืนยันแล้ว ระบบจะออกเลขที่เอกสารและลงบัญชีทันที แก้ไขไม่ได้ (หากผิดพลาดต้องยกเลิกรายการ)</p>
       </ConfirmDialog>
     </div>
   );

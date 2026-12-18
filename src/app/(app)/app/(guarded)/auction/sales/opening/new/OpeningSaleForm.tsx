@@ -1,6 +1,6 @@
 "use client";
 
-import { Send } from "lucide-react";
+import { History, Info, Send, WalletCards } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -8,21 +8,21 @@ import { formatThb, toDb } from "@/lib/money";
 import { bangkokDate } from "@/lib/time";
 import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { DateField } from "@/ui/DateField";
 import { MoneyField } from "@/ui/MoneyField";
 import { parseMoneyInput } from "@/ui/money-input";
 import { TextField } from "@/ui/TextField";
+import { thaiDay } from "../../../../format";
 import { actSaleAction, createOpeningSaleAction } from "../../../actions";
 import type { BidderChoice } from "../../../actions";
 import { ErrorSummary } from "../../../ErrorSummary";
 import type { FieldProblem } from "../../../ErrorSummary";
 import { DAY } from "../../../labels";
-import styles from "../../../auction.module.css";
-import { BidderPicker } from "../../[id]/edit/BidderPicker";
+import { BidderSearch } from "../../BidderSearch";
+import styles from "./opening-sale.module.css";
 
-type Errors = { bidder?: string; amount?: string; asOf?: string; dueOn?: string };
+type Errors = { bidder?: string; amount?: string; asOf?: string };
 
 type Props = { bidders: BidderChoice[]; initialBidder?: BidderChoice };
 
@@ -35,7 +35,6 @@ export function OpeningSaleForm({ bidders, initialBidder }: Props) {
   const [bidder, setBidder] = useState<BidderChoice | null>(initialBidder ?? null);
   const [amount, setAmount] = useState("");
   const [asOf, setAsOf] = useState("");
-  const [dueOn, setDueOn] = useState("");
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<string | null>(null);
@@ -47,11 +46,12 @@ export function OpeningSaleForm({ bidders, initialBidder }: Props) {
   const summary = useRef<HTMLDivElement>(null);
 
   const parsed = parseMoneyInput(amount);
+  const today = bangkokDate(new Date());
+
   const problems: FieldProblem[] = [
     ...(errors.bidder ? [{ id: "sale-bidder", message: errors.bidder }] : []),
     ...(errors.amount ? [{ id: "opening-amount", message: errors.amount }] : []),
     ...(errors.asOf ? [{ id: "opening-as-of", message: errors.asOf }] : []),
-    ...(errors.dueOn ? [{ id: "opening-due", message: errors.dueOn }] : []),
   ];
 
   function review(event: FormEvent) {
@@ -63,9 +63,7 @@ export function OpeningSaleForm({ bidders, initialBidder }: Props) {
     else if (parsed === null) next.amount = "ยอดไม่ถูกต้อง กรอกเป็นตัวเลข เช่น 12,500.00";
     else if (parsed.lte(0)) next.amount = "ยอดต้องมากกว่า 0";
     if (!DAY.test(asOf)) next.asOf = "กรุณาเลือกวันที่ยกมา";
-    else if (asOf > bangkokDate(new Date())) next.asOf = "วันที่ต้องไม่เป็นวันในอนาคต";
-    if (!DAY.test(dueOn)) next.dueOn = "กรุณาเลือกวันครบกำหนดชำระ";
-    else if (DAY.test(asOf) && dueOn < asOf) next.dueOn = "วันครบกำหนดต้องไม่ก่อนวันที่ยกมา";
+    else if (asOf > today) next.asOf = "วันที่ต้องไม่เป็นวันในอนาคต";
     setErrors(next);
     if (Object.keys(next).length > 0) {
       setTimeout(() => summary.current?.focus(), 0);
@@ -85,7 +83,6 @@ export function OpeningSaleForm({ bidders, initialBidder }: Props) {
           bidderId: bidder.id,
           amount: toDb(parsed),
           asOf,
-          dueOn,
           ...(note.trim() ? { note: note.trim() } : {}),
         });
         if (!created.ok) {
@@ -112,59 +109,105 @@ export function OpeningSaleForm({ bidders, initialBidder }: Props) {
   }
 
   return (
-    <Card>
-      <h1>เพิ่มยอดขายยกมา</h1>
-      <p>ใช้บันทึกยอดค้างของผู้ประมูลที่มีอยู่ก่อนเริ่มใช้ระบบ ยอดยกมาต้องผ่านผู้ตรวจและผู้อนุมัติ</p>
-      <form onSubmit={review} className={styles.form} noValidate>
-        <ErrorSummary problems={problems} summaryRef={summary} />
-        {failure ? <Banner tone="error">{failure}</Banner> : null}
-        <BidderPicker
-          selected={bidder}
-          initial={bidders}
-          onSelect={(value) => {
-            setBidder(value);
-            setErrors((current) => ({ ...current, bidder: undefined }));
-          }}
-          error={errors.bidder}
-          addHref={ADD_HREF}
-        />
-        <MoneyField
-          id="opening-amount"
-          label="ยอดค้างยกมา (บาท)"
-          value={amount}
-          onChange={(value) => {
-            setAmount(value);
-            setErrors((current) => ({ ...current, amount: undefined }));
-          }}
-          error={errors.amount}
-        />
-        <DateField
-          id="opening-as-of"
-          label="ยกมา ณ วันที่"
-          helper="วันที่ที่ยอดค้างนี้เป็นจริง ไม่เลือกวันในอนาคต"
-          value={asOf}
-          onChange={(value) => {
-            setAsOf(value);
-            setErrors((current) => ({ ...current, asOf: undefined }));
-          }}
-          error={errors.asOf}
-        />
-        <DateField
-          id="opening-due"
-          label="วันครบกำหนดชำระ"
-          helper="ใช้นับอายุหนี้ ไม่ก่อนวันที่ยกมา"
-          value={dueOn}
-          onChange={(value) => {
-            setDueOn(value);
-            setErrors((current) => ({ ...current, dueOn: undefined }));
-          }}
-          error={errors.dueOn}
-        />
-        <TextField label="หมายเหตุ" helper="ไม่บังคับ" value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" />
-        <Button type="submit" icon={Send} pending={pending}>
-          ส่งตรวจสอบ
-        </Button>
+    <>
+      <form onSubmit={review} className={styles.layout} noValidate>
+        <div className={styles.formCol}>
+          <ErrorSummary problems={problems} summaryRef={summary} />
+          {failure ? <Banner tone="error">{failure}</Banner> : null}
+
+          <BidderSearch
+            selected={bidder}
+            initial={bidders}
+            onSelect={(value) => {
+              setBidder(value);
+              setErrors((current) => ({ ...current, bidder: undefined }));
+            }}
+            error={errors.bidder}
+            addHref={ADD_HREF}
+          />
+
+          <section className={styles.card} aria-labelledby="opening-detail-heading">
+            <div className={styles.cardHead}>
+              <span className={`${styles.cardIcon} ${styles.iconAmber}`} aria-hidden="true">
+                <WalletCards size={17} strokeWidth={2.2} />
+              </span>
+              <h2 id="opening-detail-heading" className={styles.cardTitle}>
+                รายละเอียดยอดค้างยกมา
+              </h2>
+            </div>
+
+            <div className={styles.cardBody}>
+              <MoneyField
+                id="opening-amount"
+                label="ยอดค้างยกมา (บาท)"
+                value={amount}
+                onChange={(value) => {
+                  setAmount(value);
+                  setErrors((current) => ({ ...current, amount: undefined }));
+                }}
+                error={errors.amount}
+              />
+
+              <DateField
+                id="opening-as-of"
+                label="ยกมา ณ วันที่"
+                helper="วันที่ที่ยอดค้างนี้เป็นจริง ไม่เลือกวันในอนาคต"
+                value={asOf}
+                onChange={(value) => {
+                  setAsOf(value);
+                  setErrors((current) => ({ ...current, asOf: undefined }));
+                }}
+                error={errors.asOf}
+              />
+
+              <TextField
+                label="หมายเหตุ"
+                helper="เช่น อ้างอิงรอบประมูลเดิมหรือเลขที่เอกสารเก่า (ไม่บังคับ)"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                autoComplete="off"
+              />
+            </div>
+          </section>
+        </div>
+
+        <aside className={styles.ticket} aria-label="สรุปยอดขายยกมา">
+          <div className={styles.ticketHead}>
+            <History size={18} strokeWidth={2.2} aria-hidden="true" />
+            <h2 className={styles.ticketTitle}>สรุปยอดขายยกมา</h2>
+          </div>
+
+          <div className={styles.ticketBody}>
+            <div className={styles.amountPreview}>
+              <span className={styles.amountLabel}>ยอดค้างที่บันทึกยกมา</span>
+              <strong className={styles.amountValue}>{`${parsed && parsed.gt(0) ? formatThb(parsed) : "0.00"} บาท`}</strong>
+            </div>
+
+            <dl className={styles.summaryList}>
+              <div className={styles.summaryRow}>
+                <dt>ผู้ประมูล</dt>
+                <dd>{bidder ? `${bidder.name} (${bidder.code})` : <span className={styles.muted}>ยังไม่ได้เลือก</span>}</dd>
+              </div>
+              <div className={styles.summaryRow}>
+                <dt>ยกมา ณ วันที่</dt>
+                <dd>{DAY.test(asOf) ? thaiDay(asOf) : <span className={styles.muted}>ยังไม่ระบุ</span>}</dd>
+              </div>
+            </dl>
+
+            <div className={styles.noticeBox}>
+              <Info size={16} strokeWidth={2.2} className={styles.noticeIcon} aria-hidden="true" />
+              <span>ใช้บันทึกยอดค้างของผู้ประมูลที่มีอยู่ก่อนเริ่มใช้ระบบ ยอดยกมาต้องผ่านผู้ตรวจและผู้อนุมัติ</span>
+            </div>
+
+            <div className={styles.submitWrap}>
+              <Button type="submit" icon={Send} pending={pending}>
+                ส่งตรวจสอบ
+              </Button>
+            </div>
+          </div>
+        </aside>
       </form>
+
       <ConfirmDialog
         open={confirming}
         title={`ส่งตรวจสอบยอดขายยกมาของ ${bidder?.name ?? ""} ยอด ${parsed ? formatThb(parsed) : ""} บาท`}
@@ -175,6 +218,6 @@ export function OpeningSaleForm({ bidders, initialBidder }: Props) {
       >
         <p>เมื่อส่งแล้ว คุณแก้ไขรายการนี้ไม่ได้อีก ผู้ตรวจสอบและผู้อนุมัติจะดำเนินการต่อ</p>
       </ConfirmDialog>
-    </Card>
+    </>
   );
 }

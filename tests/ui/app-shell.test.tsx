@@ -177,14 +177,22 @@ describe("AppShell", () => {
     }
   });
 
-  it("widens the member list so the table fits", () => {
+  it("widens the member list and the number board so the tables fit", () => {
     mocks.pathname.mockReturnValue("/app/members");
-    const { container } = render(
+    const { container, rerender } = render(
       <AppShell name="สมชาย ใจดี" items={ITEMS} initialTextSize="normal">
         <p>เนื้อหา</p>
       </AppShell>,
     );
-    expect(container.firstElementChild?.className.split(" ")).toContain(shellStyles.wide);
+    for (const path of ["/app/members", "/app/members/numbers"]) {
+      mocks.pathname.mockReturnValue(path);
+      rerender(
+        <AppShell name="สมชาย ใจดี" items={ITEMS} initialTextSize="normal">
+          <p>เนื้อหา</p>
+        </AppShell>,
+      );
+      expect(container.firstElementChild?.className.split(" ")).toContain(shellStyles.wide);
+    }
   });
 
   it("does not show a back-to-menu link on inner pages", () => {

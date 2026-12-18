@@ -16,6 +16,19 @@ export const UNKNOWN_NAME = "ไม่ทราบชื่อ";
 
 export type SaleKind = "sale" | "opening";
 export type Settlement = "cash" | "installment";
+export type SaleTypeFilter = "cash" | "installment" | "opening";
+export type SaleStatusFilter = Status | "in_progress";
+export type SaleSort = "newest" | "held_desc" | "total_desc" | "due_asc";
+export type SaleSummary = {
+  all: number;
+  draft: number;
+  pending: number;
+  posted: number;
+  cash: number;
+  installment: number;
+  opening: number;
+  postedTotal: string;
+};
 export type SaleAction = "submit" | "review" | "approve" | "sendBack" | "reject" | "post";
 export type SaleItemInput = { productId: string; price: string; quantity: number; note?: string };
 export type SaleDraftPatch = {
@@ -25,7 +38,7 @@ export type SaleDraftPatch = {
   settlement?: Settlement;
   cashAccountId?: string | null;
 };
-export type OpeningSaleInput = { bidderId: string; amount: string; asOf: string; dueOn: string; note?: string };
+export type OpeningSaleInput = { bidderId: string; amount: string; asOf: string; dueOn?: string; note?: string };
 
 export type SaleRow = {
   id: string;
@@ -40,6 +53,7 @@ export type SaleRow = {
   bidderName: string;
   dueOn: string;
   total: string;
+  itemCount: number;
   settlement: Settlement | null;
   seasonKey: string | null;
   status: Status;
@@ -121,12 +135,14 @@ export type PaymentDetail = PaymentRow & {
 
 export type AgingBucket = "not_due" | "d1_7" | "d8_15" | "d16_30" | "d31_60" | "over_60";
 export const AGING_BUCKETS: readonly AgingBucket[] = ["not_due", "d1_7", "d8_15", "d16_30", "d31_60", "over_60"];
+export type FollowUpFilter = "followed" | "none";
 
 export type ReceivableRow = {
   saleId: string;
   kind: SaleKind;
   docNumber: string | null;
   bidderId: string;
+  bidderCode: string;
   bidderName: string;
   heldOn: string | null;
   dueOn: string;

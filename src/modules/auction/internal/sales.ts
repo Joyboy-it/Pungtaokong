@@ -25,6 +25,10 @@ import type {
   SaleItemInput,
   SaleKind,
   SaleRow,
+  SaleSort,
+  SaleStatusFilter,
+  SaleSummary,
+  SaleTypeFilter,
   Settlement,
 } from "./types";
 
@@ -198,7 +202,7 @@ export async function createOpening(tx: Tx, by: Actor, i: OpeningSaleInput): Pro
   assertMaker(by, "create an opening sale");
   const amount = toDb(money(i.amount, "amount"));
   const asOf = parsePastOrToday(i.asOf ?? "");
-  const dueOn = parseDay(i.dueOn ?? "");
+  const dueOn = i.dueOn ? parseDay(i.dueOn) : asOf;
   if (dueOn < asOf) throw new AuctionError("DATE_ORDER", "The due date cannot be before the opening date");
   await usableBidder(tx, i.bidderId);
 
@@ -422,6 +426,51 @@ export async function act(
   }
 }
 
+/** บันทึกและลงบัญชียอดขายประมูลปกติทันทีจากร่าง (ไม่ผ่านขั้นส่งตรวจ) เพื่อออกเลขเอกสารและพิมพ์บิลได้เลย */
+export async function postDirect(
+  tx: Tx,
+  actor: Actor,
+  id: string,
+): Promise<{ status: "posted"; docNumber: string }> {
+  await tx.$executeRaw`SAVEPOINT auction_sale_post_direct`;
+  try {
+    const { row, state } = await access(tx, actor, id);
+    if (row.makerId !== actor.id) throw new AuctionError("FORBIDDEN", "Only the owner may post this sale");
+    if (row.kind !== "sale") throw new AuctionError("INVALID", "Opening sales require the approval workflow");
+    if (state.status !== "draft") throw new AuctionError("NOT_DRAFT", "Only a draft can be posted directly");
+    if (row.items.length === 0) throw new AuctionError("INCOMPLETE", "Add at least one item before posting", ["items"]);
+
+    const heldOn = toDay(row.heldOn);
+    if (heldOn && (toDay(row.dueOn) as string) < heldOn) {
+      throw new AuctionError("DATE_ORDER", "The due date cannot be before the auction date", ["dueOn"]);
+    }
+
+    let current = row;
+    if (row.settlement === "cash") {
+      if (!row.cashAccountId) throw new AuctionError("INCOMPLETE", "Choose the cash account", ["financialAccountId"]);
+      current = await syncCash(tx, actor, row);
+      if (!current.cashPaymentId) throw new AuctionError("INCOMPLETE", "The cash payment could not be prepared", ["settlement"]);
+    }
+
+    const total = toDb(totalOf(current));
+    await approval.postDirect(tx, { caseId: state.caseId, actor, amount: total });
+    await snapshotItems(tx, current);
+    const fresh = (await loadSale(tx, id)) ?? current;
+    const docNumber = await postSale(tx, actor, fresh, state.caseId);
+
+    if (fresh.settlement === "cash" && fresh.cashPaymentId) {
+      const payments = await paymentsApi();
+      await payments.postDirect(tx, actor, fresh.cashPaymentId);
+    }
+
+    await tx.$executeRaw`RELEASE SAVEPOINT auction_sale_post_direct`;
+    return { status: "posted", docNumber };
+  } catch (error) {
+    await tx.$executeRaw`ROLLBACK TO SAVEPOINT auction_sale_post_direct`;
+    throw error;
+  }
+}
+
 function toRow(row: DbSale, state: CaseSummary, names: Map<string, string>): SaleRow {
   return {
     id: row.id,
@@ -435,6 +484,7 @@ function toRow(row: DbSale, state: CaseSummary, names: Map<string, string>): Sal
     bidderName: nameOnRecord(row.postedAt, row.partyName, row.party.name),
     dueOn: toDay(row.dueOn) as string,
     total: toDb(totalOf(row)),
+    itemCount: row.items.length,
     settlement: (row.settlement as Settlement | null) ?? null,
     seasonKey: seasonKeyOf(row),
     status: state.status,
@@ -500,17 +550,33 @@ export async function get(tx: Tx, actor: Actor, id: string): Promise<SaleDetail>
   };
 }
 
-export async function list(
-  tx: Tx,
-  actor: Actor,
-  f: { bidderId?: string; status?: Status; season?: string; page?: number } = {},
-): Promise<{ rows: SaleRow[]; total: number }> {
+const IN_PROGRESS: readonly Status[] = ["draft", "pending_review", "pending_approval", "approved"];
+
+function matchesStatus(status: Status, filter: SaleStatusFilter): boolean {
+  if (filter === "in_progress") return IN_PROGRESS.includes(status);
+  return status === filter;
+}
+
+function matchesType(row: DbSale, filter: SaleTypeFilter): boolean {
+  if (filter === "opening") return row.kind === "opening";
+  if (filter === "cash") return row.kind === "sale" && row.settlement === "cash";
+  return row.kind === "sale" && row.settlement !== "cash";
+}
+
+function matchesQuery(row: DbSale, needle: string): boolean {
+  const name = nameOnRecord(row.postedAt, row.partyName, row.party.name).toLowerCase();
+  const code = row.party.code.toLowerCase();
+  const doc = (row.docNumber ?? "").toLowerCase();
+  return name.includes(needle) || code.includes(needle) || doc.includes(needle);
+}
+
+async function loadVisible(tx: Tx, actor: Actor, bidderId?: string) {
   const seesAll =
     can(actor, "record.review") || can(actor, "record.approve") || can(actor, "report.view") || can(actor, "audit.view");
   const rows = await tx.auctionSale.findMany({
     where: {
       ...(seesAll ? {} : { makerId: actor.id }),
-      ...(f.bidderId ? { partyId: f.bidderId } : {}),
+      ...(bidderId ? { partyId: bidderId } : {}),
     },
     include,
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
@@ -520,20 +586,88 @@ export async function list(
     SALE,
     rows.map((r) => r.id),
   );
-  const visible = rows.flatMap((row) => {
+  return rows.flatMap((row) => {
     const state = states.get(row.id);
     if (!state || !viewCheck(actor, row, state)) return [];
-    if (f.status && state.status !== f.status) return [];
-    if (f.season && seasonKeyOf(row) !== f.season) return [];
     return [{ row, state }];
   });
+}
+
+export async function list(
+  tx: Tx,
+  actor: Actor,
+  f: {
+    bidderId?: string;
+    status?: SaleStatusFilter;
+    season?: string;
+    q?: string;
+    type?: SaleTypeFilter;
+    sort?: SaleSort;
+    page?: number;
+    pageSize?: number;
+  } = {},
+): Promise<{ rows: SaleRow[]; total: number }> {
+  const needle = clean(f.q)?.toLowerCase() ?? null;
+  const allVisible = await loadVisible(tx, actor, f.bidderId);
+  const visible = allVisible.filter(({ row, state }) => {
+    if (f.status && !matchesStatus(state.status, f.status)) return false;
+    if (f.season && seasonKeyOf(row) !== f.season) return false;
+    if (f.type && !matchesType(row, f.type)) return false;
+    if (needle && !matchesQuery(row, needle)) return false;
+    return true;
+  });
+
+  if (f.sort === "held_desc") {
+    visible.sort((a, b) => (occurredOnOf(b.row) ?? "").localeCompare(occurredOnOf(a.row) ?? "") || b.row.createdAt.getTime() - a.row.createdAt.getTime());
+  } else if (f.sort === "total_desc") {
+    visible.sort((a, b) => totalOf(b.row).comparedTo(totalOf(a.row)) || b.row.createdAt.getTime() - a.row.createdAt.getTime());
+  } else if (f.sort === "due_asc") {
+    visible.sort((a, b) => (toDay(a.row.dueOn) ?? "").localeCompare(toDay(b.row.dueOn) ?? "") || b.row.createdAt.getTime() - a.row.createdAt.getTime());
+  }
+
   const page = pageOf(f.page);
-  const pageItems = visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const size = f.pageSize ? Math.min(100, Math.max(1, Math.floor(f.pageSize))) : PAGE_SIZE;
+  const pageItems = visible.slice((page - 1) * size, page * size);
   const names = await displayNames(
     tx,
     pageItems.map((p) => p.row.makerId),
   );
   return { rows: pageItems.map((p) => toRow(p.row, p.state, names)), total: visible.length };
+}
+
+export async function summary(tx: Tx, actor: Actor): Promise<SaleSummary> {
+  const visible = await loadVisible(tx, actor);
+  let draft = 0;
+  let pending = 0;
+  let posted = 0;
+  let cash = 0;
+  let installment = 0;
+  let opening = 0;
+  const postedTotals: Decimal[] = [];
+
+  for (const { row, state } of visible) {
+    if (state.status === "draft") draft++;
+    else if (state.status === "pending_review" || state.status === "pending_approval" || state.status === "approved") pending++;
+    else if (state.status === "posted") {
+      posted++;
+      postedTotals.push(totalOf(row));
+    }
+
+    if (row.kind === "opening") opening++;
+    else if (row.settlement === "cash") cash++;
+    else installment++;
+  }
+
+  return {
+    all: visible.length,
+    draft,
+    pending,
+    posted,
+    cash,
+    installment,
+    opening,
+    postedTotal: toDb(sumMoney(postedTotals)),
+  };
 }
 
 /** ยอดค้าง = ยอดขาย − รับชำระใช้งานอยู่ − หนี้สูญใช้งานอยู่ */

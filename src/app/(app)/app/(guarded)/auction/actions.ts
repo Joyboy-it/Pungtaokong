@@ -186,14 +186,20 @@ export async function actSaleAction(input: {
   });
 }
 
+export async function postSaleDirectAction(input: { id: string }): Promise<{ ok: true; status: "posted"; docNumber: string } | { ok: false; message: string }> {
+  const parsed = z.object({ id }).safeParse(input);
+  if (!parsed.success) return INVALID_INPUT;
+  return runAction<{ status: "posted"; docNumber: string }>(isMaker, (tx, actor) => auction.sales.postDirect(tx, actor, parsed.data.id));
+}
+
 export async function createOpeningSaleAction(input: {
   bidderId: string;
   amount: string;
   asOf: string;
-  dueOn: string;
+  dueOn?: string;
   note?: string;
 }): Promise<Created> {
-  const parsed = z.object({ bidderId: id, amount, asOf: day, dueOn: day, note: text(1000).optional() }).safeParse(input);
+  const parsed = z.object({ bidderId: id, amount, asOf: day, dueOn: day.optional(), note: text(1000).optional() }).safeParse(input);
   if (!parsed.success) return INVALID_INPUT;
   return runAction<{ id: string }>(isMaker, (tx, actor) => auction.sales.createOpening(tx, actor, parsed.data));
 }
@@ -298,6 +304,12 @@ export async function actPaymentAction(input: {
     const result = await auction.payments.act(tx, actor, parsed.data.id, parsed.data.action, { reason: parsed.data.reason });
     return { status: result.status };
   });
+}
+
+export async function postPaymentDirectAction(input: { id: string }): Promise<{ ok: true; status: "posted"; docNumber: string } | { ok: false; message: string }> {
+  const parsed = z.object({ id }).safeParse(input);
+  if (!parsed.success) return INVALID_INPUT;
+  return runAction<{ status: "posted"; docNumber: string }>(isMaker, (tx, actor) => auction.payments.postDirect(tx, actor, parsed.data.id));
 }
 
 export async function removePaymentProofAction(input: { id: string; documentId: string; reason: string }): Promise<ActionResult> {

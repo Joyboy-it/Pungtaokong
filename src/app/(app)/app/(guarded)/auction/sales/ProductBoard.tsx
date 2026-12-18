@@ -34,7 +34,6 @@ function groupOf(product: ProductChoice, view: View): string {
   return view === "name" ? product.name : (product.location ?? GENERAL);
 }
 
-/** ค่าที่จำไว้ไม่เปลี่ยนจากภายนอกระหว่างใช้งาน จึงไม่ต้องสมัครรับการเปลี่ยนแปลง */
 const noSubscription = () => () => {};
 
 function savedView(): View {
@@ -45,9 +44,8 @@ function savedView(): View {
   }
 }
 
-/** แผงเลือกสินค้า: ค้นหา สวิตช์จัดกลุ่ม ปุ่มกรอง "ขายบ่อย" แถบกลุ่ม (คอมพิวเตอร์) หรือช่องเลือกกลุ่ม (มือถือ) และปุ่มสินค้า */
+/** แผงเลือกสินค้าแบบ POS: ค้นหา + สวิตช์จัดกลุ่ม + ขายบ่อย, แถบหมวดแนวนอน และกริดสินค้ากะทัดรัด */
 export function ProductBoard({ products, onAdd, counts = {}, frequentIds = [] }: Props) {
-  // ค่าที่จำไว้อ่านหลังโหลดหน้าเท่านั้น (ฝั่งเซิร์ฟเวอร์ใช้ "name") เพื่อไม่ให้ HTML ไม่ตรงกับฝั่งเบราว์เซอร์
   const stored = useSyncExternalStore(noSubscription, savedView, () => "name" as View);
   const [chosen, setChosen] = useState<View | null>(null);
   const view = chosen ?? stored;
@@ -89,7 +87,7 @@ export function ProductBoard({ products, onAdd, counts = {}, frequentIds = [] }:
     try {
       window.localStorage.setItem(VIEW_KEY, next);
     } catch {
-      // จำค่าไม่ได้ก็ใช้งานต่อได้ ไม่ใช่ข้อผิดพลาดของการขาย
+      // จำค่าไม่ได้ก็ใช้งานต่อได้
     }
   }
 
@@ -106,19 +104,23 @@ export function ProductBoard({ products, onAdd, counts = {}, frequentIds = [] }:
   return (
     <div className={styles.board}>
       <div className={styles.boardControls}>
-        <TextField
-          type="search"
-          label="ค้นหาสินค้า"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={searchKey}
-          autoComplete="off"
-        />
+        <div className={styles.searchWrap}>
+          <TextField
+            id="product-search"
+            type="search"
+            label="ค้นหาสินค้า"
+            placeholder="พิมพ์ชื่อ รหัส หรือสำหรับ…"
+            compact
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={searchKey}
+            autoComplete="off"
+          />
+        </div>
         {hasFor || frequent.length > 0 ? (
           <div className={styles.boardTools}>
             {hasFor ? (
               <div className={styles.viewSwitch} role="group" aria-label="จัดกลุ่มสินค้า">
-                <span className={styles.viewLabel}>จัดกลุ่ม</span>
                 <ViewButton icon={Package} label="ตามสินค้า" pressed={current === "name"} onClick={() => chooseView("name")} />
                 <ViewButton icon={Tag} label="ตามสำหรับ" pressed={current === "for"} onClick={() => chooseView("for")} />
               </div>
@@ -127,20 +129,14 @@ export function ProductBoard({ products, onAdd, counts = {}, frequentIds = [] }:
           </div>
         ) : null}
       </div>
-      <p className={styles.addedNote} aria-live="polite">
-        {message}
-      </p>
 
       {nested ? (
-        <div className={styles.groupSelect}>
-          <SelectField label="กลุ่ม" value={activeGroup} options={groupOptions} onChange={(e) => setGroup(e.target.value)} />
-        </div>
-      ) : null}
-
-      <div className={nested ? `${styles.boardBody} ${styles.boardNested}` : styles.boardBody}>
-        {nested ? (
+        <>
+          <div className={styles.groupSelect}>
+            <SelectField label="กลุ่ม" value={activeGroup} options={groupOptions} onChange={(e) => setGroup(e.target.value)} />
+          </div>
           <div className={styles.rail} role="group" aria-label="กลุ่มสินค้า">
-            <RailButton name="ทั้งหมด" count={matched.length} pressed={activeGroup === ALL} onClick={() => setGroup(ALL)} icon={current === "name" ? Package : Tag} />
+            <RailButton name="ทั้งหมด" count={matched.length} pressed={activeGroup === ALL} onClick={() => setGroup(ALL)} />
             {groupNames.map((name) => (
               <RailButton
                 key={name}
@@ -148,56 +144,60 @@ export function ProductBoard({ products, onAdd, counts = {}, frequentIds = [] }:
                 count={groupCounts.get(name) ?? 0}
                 pressed={activeGroup === name}
                 onClick={() => setGroup(name)}
-                icon={current === "name" ? Package : Tag}
               />
             ))}
           </div>
+        </>
+      ) : null}
+
+      <p className={message ? styles.addedNote : styles.addedEmpty} aria-live="polite">
+        {message}
+      </p>
+
+      <div className={styles.results}>
+        {filtering && shown.length > 0 ? (
+          <div className={styles.resultsBar}>
+            <p className={styles.resultsCount}>{`แสดง ${shown.length} จาก ${products.length} รายการ`}</p>
+            <Button
+              variant="secondary"
+              icon={RotateCcw}
+              onClick={() => {
+                setQuery("");
+                setGroup(ALL);
+                setOnlyFrequent(false);
+              }}
+            >
+              ล้างตัวกรอง
+            </Button>
+          </div>
         ) : null}
-        <div className={styles.results}>
-          {filtering && shown.length > 0 ? (
-            <div className={styles.resultsBar}>
-              <p className={styles.resultsCount}>{`แสดง ${shown.length} จาก ${products.length} รายการ`}</p>
-              <Button
-                variant="secondary"
-                icon={RotateCcw}
-                onClick={() => {
-                  setQuery("");
-                  setGroup(ALL);
-                  setOnlyFrequent(false);
-                }}
-              >
-                ล้างตัวกรอง
-              </Button>
+        <div className={styles.tiles} role="group" aria-label="สินค้า">
+          {products.length === 0 ? <p className={styles.lead}>ยังไม่มีสินค้าที่ใช้งาน เพิ่มสินค้าที่หน้าทะเบียนสินค้า</p> : null}
+          {products.length > 0 && shown.length === 0 ? (
+            <div className={styles.emptyBox}>
+              <p className={styles.lead}>{needle ? `ไม่พบสินค้าที่ตรงกับ “${query.trim()}”` : onlyFrequent ? "ไม่พบสินค้าขายบ่อยในกลุ่มนี้" : "ไม่พบสินค้าในกลุ่มนี้"}</p>
+              <div className={styles.emptyActions}>
+                {needle ? (
+                  <Button variant="secondary" icon={RotateCcw} onClick={() => setQuery("")}>
+                    ล้างคำค้น
+                  </Button>
+                ) : null}
+                {activeGroup !== ALL ? (
+                  <Button variant="secondary" icon={Package} onClick={() => setGroup(ALL)}>
+                    ดูทุกกลุ่ม
+                  </Button>
+                ) : null}
+                {onlyFrequent ? (
+                  <Button variant="secondary" icon={Star} onClick={() => setOnlyFrequent(false)}>
+                    ดูสินค้าทั้งหมด
+                  </Button>
+                ) : null}
+              </div>
             </div>
           ) : null}
-          <div className={styles.tiles} role="group" aria-label="สินค้า">
-            {products.length === 0 ? <p className={styles.lead}>ยังไม่มีสินค้าที่ใช้งาน เพิ่มสินค้าที่หน้าทะเบียนสินค้า</p> : null}
-            {products.length > 0 && shown.length === 0 ? (
-              <div className={styles.emptyBox}>
-                <p className={styles.lead}>{needle ? `ไม่พบสินค้าที่ตรงกับ “${query.trim()}”` : onlyFrequent ? "ไม่พบสินค้าขายบ่อยในกลุ่มนี้" : "ไม่พบสินค้าในกลุ่มนี้"}</p>
-                <div className={styles.emptyActions}>
-                  {needle ? (
-                    <Button variant="secondary" icon={RotateCcw} onClick={() => setQuery("")}>
-                      ล้างคำค้น
-                    </Button>
-                  ) : null}
-                  {activeGroup !== ALL ? (
-                    <Button variant="secondary" icon={Package} onClick={() => setGroup(ALL)}>
-                      ดูทุกกลุ่ม
-                    </Button>
-                  ) : null}
-                  {onlyFrequent ? (
-                    <Button variant="secondary" icon={Star} onClick={() => setOnlyFrequent(false)}>
-                      ดูสินค้าทั้งหมด
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            ) : null}
-            {shown.map((product) => (
-              <Tile key={product.id} product={product} inBill={counts[product.id] ?? 0} showFor={activeGroup === ALL || current === "name"} onAdd={() => add(product)} />
-            ))}
-          </div>
+          {shown.map((product) => (
+            <Tile key={product.id} product={product} inBill={counts[product.id] ?? 0} showFor={activeGroup === ALL || current === "name"} onAdd={() => add(product)} />
+          ))}
         </div>
       </div>
     </div>
@@ -205,32 +205,32 @@ export function ProductBoard({ products, onAdd, counts = {}, frequentIds = [] }:
 }
 
 function Tile({ product, inBill, showFor, onAdd }: { product: ProductChoice; inBill: number; showFor: boolean; onAdd: () => void }) {
+  const hasPhoto = Boolean(product.photoUrl);
   return (
-    <button type="button" className={styles.tile} onClick={onAdd}>
-      <span className={styles.tilePhoto} data-photo-slot aria-hidden="true">
-        {product.photoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- รูปมาจากเส้นทางที่ตรวจสิทธิ์เอง ไม่ผ่านตัวปรับขนาดภาพของ Next
-          <img className={styles.tileImage} src={product.photoUrl} alt="" loading="lazy" decoding="async" />
-        ) : (
-          <Package size={34} strokeWidth={1.75} aria-hidden="true" />
-        )}
-      </span>
+    <button type="button" className={`${styles.tile} ${hasPhoto ? styles.tileWithPhoto : styles.tileCompact} ${inBill > 0 ? styles.tileActive : ""}`} onClick={onAdd}>
+      {hasPhoto ? (
+        <span className={styles.tilePhoto} data-photo-slot aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element -- รูปมาจากเส้นทางที่ตรวจสิทธิ์เอง ไม่ผ่านตัวปรับขนาดภาพของ Next */}
+          <img className={styles.tileImage} src={product.photoUrl as string} alt="" loading="lazy" decoding="async" />
+        </span>
+      ) : null}
       {inBill > 0 ? (
         <span className={styles.inBill}>
-          <Check size={16} strokeWidth={3} aria-hidden="true" />
+          <Check size={13} strokeWidth={3} aria-hidden="true" />
           {`ในบิล ${inBill}`}
         </span>
       ) : null}
-      <span className={styles.tileName}>{product.name}</span>
-      {showFor && product.location ? <span className={styles.tileGroup}>{`สำหรับ ${product.location}`}</span> : null}
+      <span className={styles.tileBody}>
+        <span className={styles.tileName}>{product.name}</span>
+        {showFor && product.location ? <span className={styles.tileGroup}>{`สำหรับ ${product.location}`}</span> : null}
+      </span>
     </button>
   );
 }
 
-function RailButton({ name, count, pressed, onClick, icon: Icon }: { name: string; count: number; pressed: boolean; onClick: () => void; icon: typeof Package }) {
+function RailButton({ name, count, pressed, onClick }: { name: string; count: number; pressed: boolean; onClick: () => void }) {
   return (
     <button type="button" className={pressed ? styles.railOn : styles.railOff} aria-pressed={pressed} disabled={count === 0 && !pressed} onClick={onClick}>
-      <Icon size={22} strokeWidth={2} aria-hidden="true" />
       <span className={styles.railName}>{name}</span>{" "}
       <span className={styles.railCount}>{count}</span>
     </button>
@@ -240,7 +240,7 @@ function RailButton({ name, count, pressed, onClick, icon: Icon }: { name: strin
 function ViewButton({ label, pressed, onClick, icon: Icon, className }: { label: string; pressed: boolean; onClick: () => void; icon: typeof Package; className?: string }) {
   return (
     <button type="button" className={[pressed ? styles.viewOn : styles.viewOff, className].filter(Boolean).join(" ")} aria-pressed={pressed} onClick={onClick}>
-      <Icon size={22} strokeWidth={2} aria-hidden="true" />
+      <Icon size={16} strokeWidth={2.2} aria-hidden="true" />
       <span>{label}</span>
     </button>
   );

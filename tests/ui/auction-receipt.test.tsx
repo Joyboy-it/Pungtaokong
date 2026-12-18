@@ -163,10 +163,10 @@ describe("payment detail page", () => {
     await waitFor(() => expect(mocks.requestPaymentReversalAction).toHaveBeenCalledWith({ id, reason: "รับผิดผู้ประมูล" }));
   });
 
-  it("shows a draft's owner an edit link and a submit button but no receipt", async () => {
+  it("shows a draft's owner an edit link to complete and post directly, with no submit button or receipt", async () => {
     await openAs(PaymentDetailPage, (w) => w.maker, async (w, tx) => draftPayment(tx, w, await postedSale(tx, w)));
-    expect(screen.getByRole("link", { name: "แก้ไขร่าง" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "ส่งตรวจสอบ" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "แก้ไขร่างและบันทึก" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "ส่งตรวจสอบ" })).toBeNull();
     expect(screen.queryByRole("link", { name: "ดูใบรับเงิน" })).toBeNull();
   });
 

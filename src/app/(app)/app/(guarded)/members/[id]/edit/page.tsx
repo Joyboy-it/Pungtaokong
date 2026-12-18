@@ -16,11 +16,8 @@ export default async function EditMemberPage({ params }: { params: Promise<{ id:
   const data = await orNotFound(() =>
     withTransaction(async (tx) => {
       const row = await members.sales.get(tx, actor, id);
-      const [codes, accounts] = await Promise.all([
-        members.codes.available(tx, actor),
-        treasury.listFinancialAccounts(tx, actor, { activeOnly: true }),
-      ]);
-      return { row, codes, accounts };
+      const accounts = await treasury.listFinancialAccounts(tx, actor, { activeOnly: true });
+      return { row, accounts };
     }),
   );
   const draft = data.row.status === "draft" && !data.row.postedAt;
@@ -49,7 +46,6 @@ export default async function EditMemberPage({ params }: { params: Promise<{ id:
       <SaleForm
         draft={data.row}
         saveOnly={adminDraft}
-        codeChoices={data.codes}
         accounts={data.accounts.map(({ id: accountId, name, type }) => ({ id: accountId, name, type }))}
       />
     </>

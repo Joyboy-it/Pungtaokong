@@ -1,128 +1,10 @@
-/* หน้าขายประมูลแบบเคาน์เตอร์: แถวผู้ประมูล, แผงเลือกสินค้า, แผงบิล, การ์ดการรับเงิน
-   แล้วตามด้วยยอดรวมกับปุ่มบันทึก  จอ 1024px ขึ้นไป: งานซ้าย ใบบิลขวา */
+/* หน้าขายประมูลแบบเคาน์เตอร์ POS: แถบบนกระชับ, ซ้ายเลือกสินค้า (หมวดแนวนอน), ขวาใบบิลใบเดียว Sticky */
 
 .counter {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-md);
-}
-
-.done {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-md);
-}
-
-.top {
-  min-width: 0;
-}
-
-.top > :last-child {
-  margin-bottom: 0;
-}
-
-.panel {
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-card);
-  background: var(--color-card);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
-}
-
-.panelBody {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  min-width: 0;
-  padding: var(--space-md);
-}
-
-/* แถบหัวสีน้ำเงิน (เขียวสำหรับการรับเงิน) ของแต่ละแผง */
-.band {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-md);
-  color: #fff;
-}
-
-.bandBlue {
-  background: linear-gradient(135deg, var(--tile-blue-from), var(--tile-blue-to));
-}
-
-.bandGreen {
-  background: linear-gradient(135deg, var(--tile-green-from), var(--tile-green-to));
-}
-
-.bandIcon {
-  display: inline-flex;
-  flex: 0 0 auto;
-}
-
-.bandTitle {
-  margin: 0;
-  color: inherit;
-  font-size: var(--fs-h3);
-  line-height: 1.3;
-}
-
-.bandCount {
-  margin-left: auto;
-  padding: 2px var(--space-sm);
-  border: 1.5px solid #fff;
-  border-radius: 999px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.lead {
-  margin: 0 0 var(--space-md);
-  color: var(--color-muted-foreground);
-}
-
-.empty {
-  margin: 0 0 var(--space-sm);
-  color: var(--color-muted-foreground);
-}
-
-.fieldError {
-  margin: 0 0 var(--space-sm);
-  color: var(--color-destructive);
-  font-weight: 600;
-}
-
-.problemList {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  margin: 0;
-  padding-left: var(--space-lg);
-}
-
-.problemList a {
-  color: var(--color-destructive);
-  font-weight: 600;
-}
-
-.statusNote,
-.savedNote {
-  margin: 0;
-  font-weight: 600;
-}
-
-.savedNote {
-  color: var(--color-accent);
-}
-
-.statusNote {
-  color: var(--color-muted-foreground);
-}
-
-/* ล็อกวันที่และผู้ประมูลแล้ว: แสดงเป็นข้อความ */
-.locked {
-  margin: 0 0 var(--space-sm);
+  gap: 14px;
+  padding-bottom: 16px;
 }
 
 .srOnly {
@@ -137,46 +19,89 @@
   border: 0;
 }
 
-.summary {
-  margin: 0;
-}
+/* ───────── แถบส่วนหัว + ผู้ประมูล/วันที่ ───────── */
 
-.summaryRow {
+.topShell {
   display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid #e7dfd1;
+  border-radius: 20px;
+  background: rgb(255 253 249 / 0.96);
+  box-shadow: 0 8px 24px rgb(41 37 36 / 0.06);
+  min-width: 0;
+}
+
+.topHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-sm);
-  padding: 2px 0;
+  gap: 10px;
 }
 
-.summaryRow dt {
-  color: var(--color-muted-foreground);
+.topBrand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
-.summaryRow dd {
+.pageTitle {
   margin: 0;
-  font-weight: 600;
-  text-align: right;
-  overflow-wrap: anywhere;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #1c1917;
+  line-height: 1.2;
 }
 
-/* แถวผู้ประมูล: การ์ดวันที่ | การ์ดผู้ประมูล (ช่องค้นหาและผู้ที่เลือกในช่องเดียว)  จอเล็กเรียงลงมาตามลำดับในหน้า */
+.statusNote,
+.savedNote {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.84375rem;
+  font-weight: 600;
+}
+
+.savedNote {
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.statusNote {
+  border: 1px solid #e7e5e4;
+  background: #f5f5f4;
+  color: #57534e;
+}
+
+/* แถวผู้ประมูลและวันที่ */
 .partyRow {
+  min-width: 0;
+}
+
+.partyGrid,
+.lockedRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-sm);
+  gap: 10px;
   min-width: 0;
 }
 
 .partyCard {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-sm);
+  gap: 10px;
   min-width: 0;
-  padding: var(--space-md);
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-card);
-  background: var(--color-card);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
+  padding: 10px 12px;
+  border: 1px solid #e7dfd1;
+  border-radius: 14px;
+  background: #ffffff;
 }
 
 .partyIcon {
@@ -184,11 +109,12 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 999px;
-  background: #dbeafe;
-  color: var(--tile-blue-to);
+  width: 36px;
+  height: 36px;
+  margin-top: 2px;
+  border-radius: 10px;
+  background: #fef3c7;
+  color: #92400e;
 }
 
 .partyField,
@@ -203,24 +129,28 @@
 }
 
 .partyText dt {
-  color: var(--color-muted-foreground);
-  font-size: var(--fs-small);
+  color: #78716c;
+  font-size: 0.78125rem;
   font-weight: 600;
 }
 
 .partyText dd {
   margin: 0;
+  font-size: 0.96875rem;
   font-weight: 700;
+  color: #1c1917;
   overflow-wrap: anywhere;
 }
 
 .partyText dd.partySub {
-  font-weight: 400;
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
 
 .partySub {
-  margin: 0;
-  color: var(--color-muted-foreground);
+  margin: 4px 0 0;
+  color: #57534e;
+  font-size: 0.8125rem;
   overflow-wrap: anywhere;
 }
 
@@ -228,7 +158,20 @@
   grid-column: 1 / -1;
 }
 
-/* ช่องผู้ประมูล (combobox): รายการผลค้นลอยใต้ช่อง สูงจำกัดและเลื่อนในตัวเอง ไม่ดันเนื้อหาข้างล่าง */
+.lockNotice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #faf5eb;
+  color: #78716c;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* Combobox ค้นหาผู้ประมูล (ใช้ร่วมกับ OpeningSaleForm ด้วย) */
 .comboWrap {
   position: relative;
   min-width: 0;
@@ -239,17 +182,17 @@
   top: 100%;
   left: 0;
   right: 0;
-  z-index: 30;
-  margin-top: 2px;
-  padding: var(--space-xs);
-  border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-card);
-  background: var(--color-card);
-  box-shadow: 0 8px 24px rgb(15 23 42 / 0.18);
+  z-index: 40;
+  margin-top: 4px;
+  padding: 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 14px 32px rgb(15 23 42 / 0.16);
 }
 
 .comboList {
-  max-height: 14rem;
+  max-height: 15rem;
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -260,16 +203,16 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--space-sm);
-  min-height: var(--control-height);
-  padding: var(--space-xs) var(--space-sm);
-  border-radius: 8px;
+  gap: 2px 10px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 10px;
   cursor: pointer;
 }
 
 .comboOption:hover,
 .comboActive {
-  background: #dbeafe;
+  background: #fef3c7;
 }
 
 .comboOption[aria-selected="true"] {
@@ -279,166 +222,283 @@
 .comboName {
   flex: 1 1 auto;
   min-width: 0;
+  color: #1c1917;
   overflow-wrap: anywhere;
 }
 
 .comboDetail {
   flex: 0 1 auto;
-  color: var(--color-muted-foreground);
-  font-size: var(--fs-small);
+  color: #57534e;
+  font-size: 0.8125rem;
   font-weight: 400;
 }
 
 .comboCheck {
   flex: 0 0 auto;
-  color: var(--tile-blue-to);
+  color: #92400e;
 }
 
 .comboNote {
   margin: 0;
-  padding: var(--space-xs) var(--space-sm);
-  color: var(--color-muted-foreground);
+  padding: 8px 10px;
+  color: #57534e;
+  font-size: 0.875rem;
 }
 
 .addBidder {
-  margin-top: var(--space-xs);
-  padding-top: var(--space-xs);
-  border-top: 1px solid var(--color-divider);
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #e7e5e4;
 }
 
 .addBidder a {
   width: auto;
 }
-/* ปุ่มสินค้า */
-.board {
+
+/* ───────── ฝั่งซ้าย: แผงเลือกสินค้า ───────── */
+
+.pickPane {
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e7dfd1;
+  border-radius: 20px;
+  background: #fffdf9;
+  box-shadow: 0 10px 28px rgb(41 37 36 / 0.05);
+}
+
+.paneHead,
+.billHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #efe7da;
+  background: #faf6ef;
+}
+
+.paneTitleGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #292524;
+}
+
+.paneTitle {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1c1917;
+  line-height: 1.3;
+}
+
+.paneCount,
+.billCount {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.paneCount {
+  background: #efe7da;
+  color: #57534e;
+}
+
+.billCount {
+  background: #1c1917;
+  color: #fafaf9;
+}
+
+.paneBody {
+  padding: 14px 16px 16px;
   min-width: 0;
 }
 
-.boardBody {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-md);
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   min-width: 0;
 }
 
 .boardControls {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
   min-width: 0;
 }
 
-.boardControls > * {
+.searchWrap {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.searchWrap > * {
   margin-bottom: 0;
 }
 
-/* แถบเครื่องมือ: สวิตช์จัดกลุ่มอยู่ซ้าย ปุ่ม "ขายบ่อย" อยู่ขวา */
 .boardTools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-xs) var(--space-md);
+  gap: 6px;
 }
 
-.frequentButton {
-  margin-left: auto;
-}
-
-/* สวิตช์จัดกลุ่ม: ปุ่มสองตัวติดกัน มีไอคอนและคำ ตัวที่เลือกอยู่เป็นสีน้ำเงินเข้มพร้อมเครื่องหมาย aria-pressed */
 .viewSwitch {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xs);
-}
-
-.viewLabel {
-  margin-right: var(--space-xs);
-  font-weight: 600;
-}
-
-.viewOn,
-.viewOff,
-.railOn,
-.railOff {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-xs);
-  min-height: 48px;
-  padding: var(--space-xs) var(--space-sm);
-  border-radius: var(--radius-card);
-  font: inherit;
-  font-weight: 600;
-  text-align: start;
-  cursor: pointer;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid #d6d3d1;
+  border-radius: 12px;
+  background: #f5f5f4;
 }
 
 .viewOn,
 .viewOff {
-  flex: 1 1 8rem;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 0.84375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
-.viewOff,
-.railOff {
-  border: 1.5px solid var(--color-border-control);
-  background: var(--color-card);
-  color: var(--color-foreground);
+.viewOff {
+  background: transparent;
+  color: #44403c;
 }
 
-.viewOff:hover,
-.railOff:hover {
-  background: var(--color-muted);
+.viewOff:hover {
+  background: #e7e5e4;
+  color: #1c1917;
 }
 
-.viewOn,
-.railOn {
-  border: 1.5px solid var(--tile-blue-to);
-  background: var(--tile-blue-to);
-  color: #fff;
+.viewOn {
+  background: #1c1917;
+  color: #ffffff;
 }
 
-.railOff:disabled {
-  background: var(--color-muted);
-  color: var(--color-muted-foreground);
-  cursor: not-allowed;
+.frequentButton {
+  border: 1px solid #d6d3d1;
+  border-radius: 12px;
+  min-height: 42px;
+  padding: 0 12px;
+  background: #ffffff;
 }
 
-.railName {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
+.frequentButton.viewOn {
+  border-color: #92400e;
+  background: #92400e;
+  color: #ffffff;
 }
 
-.railCount {
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-}
-
-/* แถบกลุ่มสำหรับคอมพิวเตอร์ ส่วนมือถือใช้ช่องเลือก "กลุ่ม" */
-.rail {
-  display: none;
-}
-
+/* แถบหมวดแนวนอน (Desktop) & Select (Mobile) */
 .groupSelect {
   display: block;
 }
 
-.addedNote {
-  min-height: 1.7em;
-  margin: 0;
-  color: var(--color-accent);
+.groupSelect > * {
+  margin-bottom: 0;
+}
+
+.rail {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.railOn,
+.railOff {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.84375rem;
   font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.railOff {
+  border: 1px solid #d6d3d1;
+  background: #ffffff;
+  color: #44403c;
+}
+
+.railOff:hover:not(:disabled) {
+  border-color: #b45309;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.railOff:disabled {
+  border-color: #e7e5e4;
+  background: #f5f5f4;
+  color: #a8a29e;
+  cursor: not-allowed;
+}
+
+.railOn {
+  border: 1px solid #92400e;
+  background: #92400e;
+  color: #ffffff;
+}
+
+.railName {
+  min-width: 0;
+}
+
+.railCount {
+  font-size: 0.78125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.addedNote {
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+  background: #f0fdf4;
+  color: #166534;
+  font-size: 0.84375rem;
+  font-weight: 600;
+}
+
+.addedEmpty {
+  height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
 }
 
 .results {
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
+  gap: 10px;
   min-width: 0;
 }
 
@@ -447,85 +507,103 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-xs) var(--space-md);
+  gap: 8px;
 }
 
 .resultsCount {
   margin: 0;
+  font-size: 0.84375rem;
   font-weight: 600;
+  color: #57534e;
+}
+
+.lead {
+  margin: 0;
+  color: #57534e;
 }
 
 .emptyBox {
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
+  gap: 10px;
   grid-column: 1 / -1;
-}
-
-.emptyBox .lead {
-  margin: 0;
+  padding: 16px;
+  border: 1px dashed #d6d3d1;
+  border-radius: 14px;
+  background: #faf6ef;
 }
 
 .emptyActions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-sm);
+  gap: 8px;
 }
 
+/* กริดสินค้ากะทัดรัด */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
   align-content: start;
-  gap: var(--space-sm);
+  gap: 8px;
   min-width: 0;
 }
 
 .tiles > p {
   grid-column: 1 / -1;
-  margin: 0;
 }
 
 .tile {
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   justify-content: flex-start;
-  gap: 2px;
-  min-height: 8rem;
-  padding: var(--space-sm) var(--space-xs);
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-card);
-  background: var(--color-card);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
-  color: var(--color-foreground);
+  gap: 6px;
+  padding: 10px 11px;
+  border: 1.5px solid #e7dfd1;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #1c1917;
   font: inherit;
-  font-weight: 600;
-  line-height: 1.3;
-  text-align: center;
+  text-align: left;
   cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+}
+
+.tileCompact {
+  min-height: 4.5rem;
+  justify-content: center;
+}
+
+.tileWithPhoto {
+  min-height: 7.5rem;
+  padding: 8px;
 }
 
 .tile:hover {
-  border-color: var(--tile-blue-to);
-  background: var(--color-muted);
+  border-color: #d97706;
+  background: #fffbeb;
+  box-shadow: 0 6px 16px rgb(180 83 9 / 0.1);
+  transform: translateY(-1px);
 }
 
 .tile:active {
-  transform: scale(0.98);
+  transform: scale(0.985);
 }
 
-/* ช่องรูปสินค้า: ตอนนี้เป็นไอคอนแทนรูป */
+.tileActive {
+  border-color: #b45309;
+  background: #fffbeb;
+}
+
 .tilePhoto {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: 3.5rem;
-  margin-bottom: 2px;
-  border-radius: 8px;
-  background: var(--color-muted);
-  color: var(--color-muted-foreground);
+  height: 4rem;
+  border-radius: 9px;
+  background: #f5f0e6;
   overflow: hidden;
 }
 
@@ -535,29 +613,43 @@
   object-fit: cover;
 }
 
+.tileBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
 .tileName {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #1c1917;
   overflow-wrap: anywhere;
 }
 
 .tileGroup {
-  color: var(--color-muted-foreground);
-  font-size: var(--fs-small);
-  font-weight: 400;
+  font-size: 0.78125rem;
+  font-weight: 500;
+  color: #78716c;
+  line-height: 1.3;
 }
 
 .inBill {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: 6px;
+  right: 6px;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 10px;
+  gap: 3px;
+  padding: 2px 8px;
   border-radius: 999px;
-  background: var(--tile-blue-to);
-  color: #fff;
-  font-size: var(--fs-small);
+  background: #92400e;
+  color: #ffffff;
+  font-size: 0.75rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px rgb(146 64 14 / 0.25);
 }
 
 .viewOn:focus-visible,
@@ -565,232 +657,205 @@
 .railOn:focus-visible,
 .railOff:focus-visible,
 .stepBtn:focus-visible,
+.iconAction:focus-visible,
 .tile:focus-visible {
   outline: 3px solid var(--color-ring);
   outline-offset: 2px;
 }
 
-/* คอลัมน์ขวา: แผงบิลกับการ์ดการรับเงิน */
+/* ───────── ฝั่งขวา: ใบบิลใบเดียว (Unified Receipt Card) ───────── */
+
 .ticket {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
   min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e7dfd1;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 14px 36px rgb(41 37 36 / 0.08);
 }
 
-.payCard {
-  border-color: var(--tile-green-to);
-}
-
-.payBody {
+.billSection {
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
-  min-width: 0;
-  padding: var(--space-md);
-}
-
-.payBody > * {
-  min-width: 0;
-  margin-bottom: 0;
-}
-
-/* ตัวเลือกวิธีรับเงินเรียงข้างกัน */
-.payBody fieldset {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
-  grid-auto-rows: max-content;
-  align-content: start;
-  min-width: 0;
-  margin: 0;
-}
-
-.payBody fieldset > p,
-.payBody fieldset > legend {
-  grid-column: 1 / -1;
-}
-
-/* ยอดรวมและปุ่มบันทึก อยู่ต่อจากการ์ดการรับเงิน */
-.bar {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  padding: var(--space-md);
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-card);
-  background: var(--color-card);
-}
-
-.barMain {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xs) var(--space-sm);
-}
-
-.barMain > button {
-  width: auto;
-  flex: 1 1 8rem;
-  padding-inline: var(--space-xs);
-  white-space: nowrap;
-}
-
-/* มือถือ: ยอดรวมกับปุ่ม "ดูบิล" อยู่แถวเดียวกัน */
-.totalRow {
-  display: flex;
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-xs) var(--space-sm);
-}
-
-.ticketTotal {
-  display: flex;
+  min-height: 0;
   flex: 1 1 auto;
-  align-items: center;
-  gap: var(--space-xs);
-  margin: 0;
-  padding: var(--space-xs) var(--space-sm);
-  border-radius: 12px;
-  background: var(--tile-blue-to);
-  color: #fff;
-  font-size: var(--fs-body);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 
-.totalIcon {
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-}
-
-.totalLabel,
-.totalValue {
-  white-space: nowrap;
-}
-
-.totalValue {
-  margin-left: auto;
-  font-size: var(--fs-h2);
-  text-align: right;
-}
-
-.totalRow .toBill {
-  flex: 0 0 auto;
-  width: auto;
+.billBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  min-width: 0;
 }
 
 .toPick {
-  margin-bottom: var(--space-sm);
+  margin-bottom: 4px;
 }
 
-#section-pick,
-#section-lines {
-  scroll-margin-top: 5rem;
+.emptyBill {
+  padding: 24px 12px;
+  text-align: center;
 }
 
-/* หนึ่งสินค้าต่อหนึ่งบรรทัด ดูความกว้างของคอลัมน์บิล (container query) ไม่ดูความกว้างจอ
-   แคบ: การ์ดสี่แถว (สินค้า/ลบ, จำนวน, ราคา/ยอดรวม, หมายเหตุ)  26rem ขึ้นไป: สามแถว (สินค้า/ลบ, จำนวน|ราคา|ยอดรวม, หมายเหตุ)
-   48rem ขึ้นไป: แถวเดียว สินค้า | จำนวน | ราคา | ยอดรวม | ลบ */
-.lineList {
-  container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-.lineBox {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "prod del"
-    "qty qty"
-    "price total"
-    "note note";
-  gap: var(--space-xs) var(--space-sm);
-  align-items: start;
-  padding: var(--space-sm);
-  border: 1px solid var(--color-divider);
-  border-radius: 12px;
-  background: var(--color-muted);
-}
-
-.lineProduct {
-  grid-area: prod;
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-width: 0;
-}
-
-.lineThumb {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 8px;
-  background: var(--color-card);
-  color: var(--color-muted-foreground);
-}
-
-.lineName {
-  min-width: 0;
+.empty {
   margin: 0;
-  font-size: var(--fs-body);
-  overflow-wrap: break-word;
+  font-weight: 700;
+  color: #57534e;
 }
 
-.lineWhere {
-  display: block;
-  color: var(--color-muted-foreground);
-  font-size: var(--fs-small);
-  font-weight: 400;
+.emptyHint {
+  margin: 4px 0 0;
+  font-size: 0.84375rem;
+  color: #a8a29e;
 }
 
-.lineQty {
-  grid-area: qty;
-}
-
-.linePrice {
-  grid-area: price;
-}
-
-.lineNote {
-  grid-area: note;
-}
-
-.lineQty,
-.linePrice,
-.lineNote {
-  min-width: 0;
-}
-
-.lineBox .linePrice > *,
-.lineBox .lineNote > * {
-  margin-bottom: 0;
-}
-
-.lineBox .linePrice input {
-  min-width: 0;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.lineCaption {
-  display: block;
-  margin-bottom: var(--space-xs);
+.fieldError {
+  margin: 0;
+  color: var(--color-destructive);
+  font-size: 0.84375rem;
   font-weight: 600;
 }
 
-/* จำนวน: ปุ่ม − | ช่องตัวเลข | ปุ่ม + เป็นไอคอนล้วน สูงเท่าช่องกรอก (48px บนมือถือ) */
-.stepper {
+.problemList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.problemList a {
+  color: var(--color-destructive);
+  font-weight: 600;
+}
+
+/* รายการบรรทัดบิลแบบ 2 แถวกระชับ */
+.lineList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lineBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #efe7da;
+  border-radius: 14px;
+  background: #faf7f2;
+  min-width: 0;
+}
+
+.lineTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lineTitleWrap {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.lineIndex {
+  flex: none;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #a8a29e;
+  font-variant-numeric: tabular-nums;
+}
+
+.lineName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  margin: 0;
+  min-width: 0;
+  font-size: 0.96875rem;
+  font-weight: 700;
+  color: #1c1917;
+  line-height: 1.3;
+}
+
+.lineWhere {
+  font-size: 0.78125rem;
+  font-weight: 500;
+  color: #78716c;
+}
+
+.lineRight {
   display: flex;
   align-items: center;
-  gap: var(--space-xs);
+  gap: 4px;
+  flex: none;
+}
+
+.lineTotal {
+  margin: 0 4px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.lineAmount {
+  font-size: 0.96875rem;
+  font-weight: 700;
+  color: #1c1917;
+  white-space: nowrap;
+}
+
+.iconAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #78716c;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.iconAction:hover {
+  border-color: #e7e5e4;
+  background: #ffffff;
+  color: #1c1917;
+}
+
+.iconDelete:hover {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+/* แถวล่างของบรรทัด: จำนวน × ราคา */
+.lineControls {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lineQty {
+  flex: 0 0 auto;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .stepBtn {
@@ -798,38 +863,41 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: var(--control-height);
-  height: var(--control-height);
+  width: 36px;
+  height: 36px;
   padding: 0;
-  border: 1.5px solid var(--tile-blue-to);
-  border-radius: var(--radius-control);
-  background: var(--color-card);
-  color: var(--tile-blue-to);
+  border: 1.5px solid #d6d3d1;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #44403c;
   cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
 }
 
 .stepBtn:hover:not(:disabled) {
-  background: #dbeafe;
+  border-color: #b45309;
+  background: #fffbeb;
+  color: #92400e;
 }
 
 .stepBtn:disabled {
-  border-color: var(--color-border-control);
-  color: var(--color-muted-foreground);
+  border-color: #e7e5e4;
+  background: #f5f5f4;
+  color: #a8a29e;
   cursor: not-allowed;
 }
 
 .qtyInput {
-  flex: 1 1 3.25rem;
-  width: 3.25rem;
-  min-width: 0;
-  min-height: var(--control-height);
-  padding: 0 var(--space-xs);
-  border: 1.5px solid var(--color-border-control);
-  border-radius: var(--radius-control);
-  background: var(--color-card);
-  color: var(--color-foreground);
+  width: 3rem;
+  height: 36px;
+  padding: 0 4px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #1c1917;
   font: inherit;
-  font-size: var(--fs-body);
+  font-size: 0.9375rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -844,152 +912,240 @@
   border-width: 2px;
 }
 
-.lineQty .fieldError {
-  margin: var(--space-xs) 0 0;
+.multiply {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  color: #a8a29e;
+  font-weight: 700;
 }
 
-.lineTotal {
-  grid-area: total;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-xs);
-  margin: 0;
+.linePrice {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.linePrice > * {
+  margin-bottom: 0;
+}
+
+.linePrice label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.linePrice input {
+  min-height: 36px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  text-align: right;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.lineTotal .lineCaption {
+.lineNote > * {
   margin-bottom: 0;
 }
 
-.lineAmount {
+/* ───────── ส่วนการรับเงินแบบ Segmented Pill ───────── */
+
+.paySection {
+  padding: 12px 14px;
+  border-top: 1px solid #efe7da;
+  background: #faf6ef;
+}
+
+.payHead {
   display: flex;
   align-items: center;
-  min-height: var(--control-height);
-  font-size: var(--fs-body);
+  gap: 6px;
+  margin-bottom: 8px;
+  color: #166534;
+}
+
+.payTitle {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #166534;
+}
+
+.payBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.payBody > * {
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+.segmentFieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.segmentGroup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid #d6d3d1;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.segmentOption {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: 9px;
+  color: #44403c;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.segmentOption input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segmentOption:hover {
+  background: #f5f5f4;
+  color: #1c1917;
+}
+
+.segmentOption:has(input:focus-visible) {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.segmentActive,
+.segmentActive:hover {
+  background: #166534;
+  color: #ffffff;
+}
+
+/* ───────── แถบยอดรวมและปุ่มหลัก (Footer ของใบบิล) ───────── */
+
+.bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: #1c1917;
+  color: #fafaf9;
+}
+
+.totalRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ticketTotal {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.totalLabel {
+  color: #d6d3d1;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.totalValue {
+  color: #ffffff;
+  font-size: 1.5rem;
+  font-weight: 700;
+  white-space: nowrap;
   text-align: right;
 }
 
-.lineBox .lineDelete {
-  grid-area: del;
-  justify-self: end;
-  width: auto;
-  padding: 0 var(--space-sm);
-}
-
-.lineBox .noteToggle {
+.toBill {
+  flex: 0 0 auto;
   width: auto;
 }
 
-.lineBox > .fieldError {
-  grid-column: 1 / -1;
-  margin: 0;
+.barActions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+  gap: 8px;
 }
 
-@container (min-width: 26rem) {
-  .lineBox {
-    grid-template-columns: 11rem minmax(0, 1fr) auto;
-    grid-template-areas:
-      "prod prod del"
-      "qty price total"
-      "note note note";
-  }
+.barActions > button {
+  width: 100%;
+  padding-inline: 10px;
+  white-space: nowrap;
 }
 
-@container (min-width: 48rem) {
-  .lineBox {
-    grid-template-columns: minmax(5rem, 1fr) 11rem 7rem 7.5rem 4.5rem;
-    grid-template-areas:
-      "prod qty price total del"
-      "note note note note note";
-  }
-
-  .lineBox .lineDelete {
-    justify-self: stretch;
-    width: 100%;
-    padding: 0 var(--space-xs);
-  }
-
-  .lineBox .linePrice label,
-  .lineQty > .lineCaption,
-  .lineTotal > .lineCaption {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-    border: 0;
-  }
+#section-pick,
+#section-lines {
+  scroll-margin-top: 5rem;
 }
+
+/* ───────── Desktop >= 1024px ───────── */
 
 @media (min-width: 1024px) {
   .counter {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
     grid-template-areas:
       "top top"
-      "party party"
       "work side";
-    column-gap: var(--space-lg);
+    gap: 16px 18px;
     align-items: start;
   }
 
-  .top {
+  .topShell {
     grid-area: top;
+    padding: 12px 18px;
   }
 
-  .partyRow {
-    grid-area: party;
-    grid-template-columns: minmax(14rem, 0.8fr) minmax(0, 1.6fr);
+  .partyGrid,
+  .lockedRow {
+    grid-template-columns: minmax(14rem, 0.7fr) minmax(0, 1.6fr);
     align-items: stretch;
   }
 
-  .partyWide {
-    grid-row: 2;
-  }
-
-  .pickPanel {
+  .pickPane {
     grid-area: work;
   }
 
   .ticket {
     grid-area: side;
+    position: sticky;
+    top: 76px;
+    max-height: calc(100vh - 96px);
   }
 
-  /* แผงสินค้ากับบิลสูงจำกัดและเลื่อนในตัวเอง เพื่อให้เห็นแถบยอดรวมได้เสมอ */
-  .boardNested {
-    grid-template-columns: 11rem minmax(0, 1fr);
-    align-items: start;
-  }
-
-  .boardNested .rail {
+  .rail {
     display: flex;
-    flex-direction: column;
-    flex-wrap: nowrap;
-    gap: var(--space-xs);
-    max-height: max(26rem, calc(100vh - 24rem));
-    padding-right: 2px;
-    overflow-y: auto;
-  }
-
-  .boardNested .railOn,
-  .boardNested .railOff {
-    flex: 0 0 auto;
-    width: 100%;
-    min-height: var(--control-height);
-  }
-
-  .results {
-    max-height: max(26rem, calc(100vh - 24rem));
-    overflow-y: auto;
-  }
-
-  .lineList {
-    max-height: min(30rem, 55vh);
-    overflow-y: auto;
   }
 
   .groupSelect,
@@ -998,52 +1154,25 @@
     display: none;
   }
 
-  .viewOn,
-  .viewOff {
-    flex: 0 0 auto;
-    min-height: var(--control-height);
+  .results {
+    max-height: calc(100vh - 300px);
+    overflow-y: auto;
+    padding-right: 2px;
   }
 
-  /* คอมพิวเตอร์: ปุ่มกะทัดรัดขึ้นเพื่อเห็นสินค้ามากขึ้นในหนึ่งจอ */
-  .tiles {
-    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  }
-
-  .tile {
-    min-height: 7.5rem;
-  }
-
-  .bar {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .barMain {
+  .billBody {
+    overflow-y: auto;
     flex: 1 1 auto;
+    min-height: 10rem;
   }
 
-  .totalRow {
-    flex: 1 1 16rem;
+  .tiles {
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
   }
+}
 
-  .barMain > button {
-    flex: 0 0 auto;
-    min-width: 11rem;
-  }
-
-  .ticketTotal {
-    padding: var(--space-xs) var(--space-md);
-    font-size: var(--fs-h2);
-  }
-
-  .totalIcon {
-    width: 30px;
-    height: 30px;
-  }
-
-  .totalValue {
-    font-size: var(--fs-money);
+@media (max-width: 520px) {
+  .barActions {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

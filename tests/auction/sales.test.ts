@@ -82,9 +82,13 @@ describe("auction sales", () => {
       const { id } = await auction.sales.createDraft(tx, w.maker, { heldOn: w.eventDate, bidderId: w.bidderId });
       const productId = await catalogProduct(tx, w.maker, { salePrice: "10.00" });
       await fails(auction.sales.act(tx, w.maker, id, "submit"), "INCOMPLETE");
-      await fails(auction.sales.saveDraft(tx, w.maker, id, { items: [{ productId, price: "0", quantity: 1 }] }), "AMOUNT_INVALID");
+      await fails(auction.sales.saveDraft(tx, w.maker, id, { items: [{ productId, price: "-1", quantity: 1 }] }), "AMOUNT_INVALID");
       await fails(auction.sales.saveDraft(tx, w.maker, id, { items: [{ productId, price: "abc", quantity: 1 }] }), "AMOUNT_INVALID");
       await fails(auction.sales.saveDraft(tx, w.maker, id, { items: [{ productId, price: "10.00", quantity: 0 }] }), "AMOUNT_INVALID");
+      // อนุญาตราคา 0 ต่อบรรทัด (ของแถม) แต่ทั้งบิลต้องรวมมากกว่า 0 ก่อนส่งตรวจ/ลงบัญชี
+      await auction.sales.saveDraft(tx, w.maker, id, { items: [{ productId, price: "0", quantity: 1 }] });
+      await fails(auction.sales.act(tx, w.maker, id, "submit"), "AMOUNT_INVALID");
+      await fails(auction.sales.postDirect(tx, w.maker, id), "AMOUNT_INVALID");
       await auction.products.update(tx, w.maker, productId, { status: "inactive" });
       await fails(auction.sales.saveDraft(tx, w.maker, id, { items: [{ productId, price: "10.00", quantity: 1 }] }), "INVALID");
     }));

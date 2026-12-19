@@ -28,12 +28,20 @@ const form = (patch: Partial<SaleForm> = {}): SaleForm => ({
 const open = { today: TODAY, locked: false };
 
 describe("rowAmount and billTotal", () => {
-  it("multiplies price by quantity and adds the valid rows only", () => {
+  it("multiplies price by quantity, allows 0 for freebies, and adds the valid rows only", () => {
     expect(rowAmount(row({ price: "250.50", quantity: "3" }))?.toFixed(2)).toBe("751.50");
-    expect(rowAmount(row({ price: "0", quantity: "1" }))).toBeNull();
+    expect(rowAmount(row({ price: "0", quantity: "1" }))?.toFixed(2)).toBe("0.00");
+    expect(rowAmount(row({ price: "0.00", quantity: "2" }))?.toFixed(2)).toBe("0.00");
     expect(rowAmount(row({ price: "100", quantity: "0" }))).toBeNull();
     expect(rowAmount(row({ price: "abc" }))).toBeNull();
-    expect(billTotal([row({ price: "1000" }), row({ key: "r2", price: "250.50" }), row({ key: "r3", price: "" })]).toFixed(2)).toBe("1250.50");
+    expect(
+      billTotal([
+        row({ price: "1000" }),
+        row({ key: "r2", price: "250.50" }),
+        row({ key: "r3", price: "0" }),
+        row({ key: "r4", price: "" }),
+      ]).toFixed(2),
+    ).toBe("1250.50");
   });
 });
 
@@ -75,17 +83,24 @@ describe("validateSale", () => {
     expect(problems.bidder).toBeUndefined();
   });
 
-  it("flags a missing price, a zero price and a zero quantity beside their own row", () => {
+  it("allows a zero-priced freebie row alongside a paid row, and rejects a bill whose total is 0", () => {
+    expect(validateSale(form({ rows: [row({ key: "a", price: "1,000.00" }), row({ key: "b", price: "0" })] }), open)).toEqual({});
+    const zeroOnly = validateSale(form({ rows: [row({ key: "a", price: "0.00" })] }), open);
+    expect(zeroOnly.rows).toBeUndefined();
+    expect(zeroOnly.items).toBe("ยอดรวมทั้งบิลต้องมากกว่า 0 บาท (ของแถมราคา 0 บาทใช้ได้เมื่อมีรายการที่มีราคาในบิลเดียวกัน)");
+  });
+
+  it("flags a missing price, an invalid price and a zero quantity beside their own row", () => {
     const problems = validateSale(
       form({
-        rows: [row({ key: "a", price: "" }), row({ key: "b", price: "0.00" }), row({ key: "c", quantity: "0" }), row({ key: "d", price: "1,5" })],
+        rows: [row({ key: "a", price: "" }), row({ key: "b", price: "-1" }), row({ key: "c", quantity: "0" }), row({ key: "d", price: "1,5" })],
       }),
       open,
     );
     expect(problems.rows?.a?.price).toBe("กรุณากรอกราคา");
-    expect(problems.rows?.b?.price).toBe("ราคาต้องมากกว่า 0");
+    expect(problems.rows?.b?.price).toBe("ราคาไม่ถูกต้อง กรอกเป็นตัวเลข เช่น 12,500.00 หรือ 0");
     expect(problems.rows?.c?.quantity).toBe("กรุณากรอกจำนวนอย่างน้อย 1");
-    expect(problems.rows?.d?.price).toBe("ราคาไม่ถูกต้อง กรอกเป็นตัวเลข เช่น 12,500.00");
+    expect(problems.rows?.d?.price).toBe("ราคาไม่ถูกต้อง กรอกเป็นตัวเลข เช่น 12,500.00 หรือ 0");
   });
 
   it("requires a cash account for a cash sale", () => {

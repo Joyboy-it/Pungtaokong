@@ -22,14 +22,33 @@ type Acted = { ok: true; status: Status } | { ok: false; message: string };
 
 /* ───────── ผู้ประมูล ───────── */
 
-const bidderFields = { kind: z.enum(["person", "company"]), name: text(200), phone: text(50).optional() };
+const bidderFields = {
+  kind: z.enum(["person", "company"]),
+  name: text(200),
+  phone: text(50).optional(),
+  address: text(500).optional(),
+  note: text(1000).optional(),
+};
 
-export async function createBidderAction(input: { kind: "person" | "company"; name: string; phone?: string }): Promise<Created> {
+export type CreatedBidder = { ok: true; id: string; code: string; name: string; phone: string | null } | { ok: false; message: string };
+
+export async function createBidderAction(input: {
+  kind: "person" | "company";
+  name: string;
+  phone?: string;
+  address?: string;
+  note?: string;
+}): Promise<CreatedBidder> {
   const parsed = z.object(bidderFields).safeParse(input);
   if (!parsed.success) return INVALID_INPUT;
-  return runAction<{ id: string }>(isMaker, async (tx, actor) => {
+  return runAction<{ id: string; code: string; name: string; phone: string | null }>(isMaker, async (tx, actor) => {
     const created = await auction.bidders.create(tx, actor, parsed.data);
-    return { id: created.id };
+    return {
+      id: created.id,
+      code: created.code,
+      name: parsed.data.name.trim(),
+      phone: parsed.data.phone?.trim() || null,
+    };
   });
 }
 

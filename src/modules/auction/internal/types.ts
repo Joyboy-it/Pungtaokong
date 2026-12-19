@@ -219,7 +219,7 @@ export type ProductRow = {
 };
 
 export type BidderKind = "person" | "company";
-export type BidderInput = { kind: BidderKind; name: string; phone?: string };
+export type BidderInput = { kind: BidderKind; name: string; phone?: string; address?: string; note?: string };
 
 export type BidderRow = {
   id: string;

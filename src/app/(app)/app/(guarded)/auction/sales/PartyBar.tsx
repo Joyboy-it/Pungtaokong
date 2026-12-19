@@ -28,40 +28,41 @@ export function PartyBar({ locked, heldOn, bidder, bidders, errors, addHref, onD
       </h2>
       {locked ? (
         <div className={styles.lockedRow}>
-          <div className={styles.partyCard}>
-            <span className={styles.partyIcon}>
-              <CalendarDays size={20} strokeWidth={2} aria-hidden="true" />
+          <div className={styles.lockedChip}>
+            <span className={styles.partyIconCompact}>
+              <CalendarDays size={15} strokeWidth={2} aria-hidden="true" />
             </span>
-            <dl className={styles.partyText}>
+            <dl className={styles.lockedText}>
               <dt>วันที่ประมูล</dt>
               <dd>{thaiDay(heldOn)}</dd>
             </dl>
           </div>
-          <div className={styles.partyCard}>
-            <span className={styles.partyIcon}>
-              <UserRound size={20} strokeWidth={2} aria-hidden="true" />
+          <div className={styles.lockedChip}>
+            <span className={styles.partyIconCompact}>
+              <UserRound size={15} strokeWidth={2} aria-hidden="true" />
             </span>
-            <dl className={styles.partyText}>
+            <dl className={styles.lockedText}>
               <dt>ผู้ประมูล</dt>
               <dd>{bidder?.name}</dd>
-              {bidder ? <dd className={styles.partySub}>{[bidder.code, bidder.phone].filter(Boolean).join(" · ")}</dd> : null}
+              {bidder ? <dd className={styles.lockedSub}>{[bidder.code, bidder.phone].filter(Boolean).join(" · ")}</dd> : null}
             </dl>
           </div>
-          <p className={`${styles.lockNotice} ${styles.partyWide}`}>
-            <Lock size={14} strokeWidth={2.2} aria-hidden="true" />
+          <p className={styles.lockNotice}>
+            <Lock size={13} strokeWidth={2.2} aria-hidden="true" />
             <span>เปลี่ยนวันที่ประมูลหรือผู้ประมูลไม่ได้หลังบันทึกร่างแล้ว หากเลือกผิด ให้สร้างยอดขายใหม่</span>
           </p>
         </div>
       ) : (
         <div className={styles.partyGrid}>
-          <div className={`${styles.partyCard} ${styles.dateCard}`}>
-            <span className={styles.partyIcon}>
-              <CalendarDays size={20} strokeWidth={2} aria-hidden="true" />
+          <div className={`${styles.partyCardCompact} ${styles.dateCard}`}>
+            <span className={styles.partyIconCompact}>
+              <CalendarDays size={16} strokeWidth={2} aria-hidden="true" />
             </span>
             <div className={styles.partyField}>
               <DateField
                 id="sale-date"
                 label="วันที่ประมูล"
+                inline
                 shortcuts={false}
                 echo={false}
                 value={heldOn}
@@ -70,7 +71,7 @@ export function PartyBar({ locked, heldOn, bidder, bidders, errors, addHref, onD
               />
             </div>
           </div>
-          <BidderSearch selected={bidder} initial={bidders} onSelect={onBidderSelect} error={errors.bidder} addHref={addHref} />
+          <BidderSearch compact selected={bidder} initial={bidders} onSelect={onBidderSelect} error={errors.bidder} addHref={addHref} />
         </div>
       )}
     </section>

@@ -30,7 +30,7 @@ type Props = {
 const ENTRY = /^\/app\/(expenses\/([^/]+\/edit|new)|auction\/sales\/(new|[^/]+\/edit))$/;
 
 /** เมนูของตัวผู้ใช้ อยู่แถบบนข้างชื่อ ไม่อยู่ในเมนูหลัก */
-const USER_ICONS = ["settings", "account"];
+const USER_ICONS = ["account"];
 
 function BrandMark() {
   return (
@@ -61,6 +61,10 @@ export function AppShell({ name, image = null, items, initialTextSize, initialLa
     pathname === "/app/members/numbers" ||
     pathname === "/app/auction/products" ||
     pathname === "/app/parties" ||
+    /^\/app\/parties\/(?!new$)[^/]+$/.test(pathname) ||
+    pathname === "/app/treasury" ||
+    pathname === "/app/treasury/transfers/new" ||
+    /^\/app\/treasury\/transfers\/[^/]+\/edit$/.test(pathname) ||
     pathname === "/app/settings/users" ||
     pathname.startsWith("/app/site") ||
     entry;

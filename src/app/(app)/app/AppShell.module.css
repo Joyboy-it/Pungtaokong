@@ -175,8 +175,7 @@
   color: var(--tile-amber-to);
 }
 
-.navLink[data-icon="users"] svg,
-.navLink[data-icon="settings"] svg {
+.navLink[data-icon="users"] svg {
   color: var(--tile-violet-to);
 }
 

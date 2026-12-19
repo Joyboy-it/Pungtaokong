@@ -1,7 +1,8 @@
 "use client";
 
 import Decimal from "decimal.js";
-import { Banknote, CheckCircle2, LayoutGrid, Printer, Receipt, Save, ShoppingBag } from "lucide-react";
+import { ArrowLeft, Banknote, CheckCircle2, LayoutGrid, Printer, Receipt, Save, ShoppingBag } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
@@ -13,7 +14,6 @@ import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { NoticeDialog } from "@/ui/NoticeDialog";
 import { SelectField } from "@/ui/SelectField";
 import { TextField } from "@/ui/TextField";
-import { BackLink } from "../../BackLink";
 import { createSaleDraftAction, postSaleDirectAction, saveSaleAction } from "../actions";
 import type { BidderChoice, ProductChoice } from "../actions";
 import { addDays } from "../dates";
@@ -284,9 +284,30 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
       <header className={styles.topShell}>
         <div className={styles.topHead}>
           <div className={styles.topBrand}>
-            <BackLink href={backHref} />
+            <Link href={backHref} className={styles.backBtn}>
+              <ArrowLeft size={17} strokeWidth={2.2} className={styles.backIcon} aria-hidden="true" />
+              <span>ย้อนกลับ</span>
+            </Link>
+            <span className={styles.brandDivider} aria-hidden="true" />
             <h1 className={styles.pageTitle}>ขายประมูล</h1>
           </div>
+
+          <div className={styles.topParty}>
+            <PartyBar
+              locked={locked}
+              heldOn={form.heldOn}
+              bidder={bidder}
+              bidders={bidders}
+              errors={errors}
+              addHref={addHref}
+              onDateChange={changeDate}
+              onBidderSelect={(value) => {
+                setBidder(value);
+                update({ bidderId: value.id });
+              }}
+            />
+          </div>
+
           {statusText ? (
             <p className={saved && !pending ? styles.savedNote : styles.statusNote} role="status">
               {saved && !pending ? <CheckCircle2 size={15} strokeWidth={2.4} aria-hidden="true" /> : null}
@@ -294,20 +315,6 @@ export function SaleCounter({ bidders, products, cashAccounts, initialBidder, dr
             </p>
           ) : null}
         </div>
-
-        <PartyBar
-          locked={locked}
-          heldOn={form.heldOn}
-          bidder={bidder}
-          bidders={bidders}
-          errors={errors}
-          addHref={addHref}
-          onDateChange={changeDate}
-          onBidderSelect={(value) => {
-            setBidder(value);
-            update({ bidderId: value.id });
-          }}
-        />
 
         {error ? <Banner tone="error">{error}</Banner> : null}
       </header>

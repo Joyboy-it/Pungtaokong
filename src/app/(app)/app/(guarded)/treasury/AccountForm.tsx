@@ -1,17 +1,14 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { Banknote, Landmark, Loader2, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { Banner } from "@/ui/Banner";
-import { Button } from "@/ui/Button";
 import { focusFirstInvalidSoon } from "@/ui/focus";
-import { RadioCards } from "@/ui/RadioCards";
-import { TextField } from "@/ui/TextField";
 import { createFinancialAccountAction } from "./actions";
-import { ACCOUNT_TYPES } from "./labels";
-import styles from "./treasury.module.css";
+import styles from "./treasury-overview.module.css";
 
 type Notice = { tone: "success" | "error"; text: string };
 type Errors = { name?: string; bankName?: string };
@@ -30,10 +27,26 @@ export function AccountForm() {
   const formRef = useRef<HTMLFormElement>(null);
   const closeTimer = useRef<number | null>(null);
   const titleId = useId();
+  const nameId = useId();
+  const bankId = useId();
+  const numberId = useId();
 
   useEffect(() => () => {
     if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
   }, []);
+
+  function close() {
+    if (pending) return;
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+    setOpen(false);
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape" && !pending) close();
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -80,60 +93,183 @@ export function AccountForm() {
 
   return (
     <>
-      <Button type="button" icon={Plus} onClick={() => setOpen(true)}>
-        เพิ่มบัญชีเงิน
-      </Button>
-      {open ? (
-    <div className={styles.backdrop} onClick={() => setOpen(false)}>
-    <div role="dialog" aria-modal="true" aria-labelledby={titleId} className={styles.dialog} onClick={(event) => event.stopPropagation()}>
-      <form ref={formRef} onSubmit={submit} className={styles.dialogForm} noValidate>
-        <h2 id={titleId}>เพิ่มบัญชีเงิน</h2>
-        {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
-        <RadioCards name="accountType" legend="ประเภทบัญชี" value={type} options={[...ACCOUNT_TYPES]} onChange={setType} />
-        <TextField
-          label="ชื่อบัญชี"
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value);
-            setErrors((current) => ({ ...current, name: undefined }));
-          }}
-          autoComplete="off"
-          error={errors.name}
-        />
-        {type === "bank" ? (
-          <>
-            <TextField
-              label="ชื่อธนาคาร"
-              value={bankName}
-              onChange={(e) => {
-                setBankName(e.target.value);
-                setErrors((current) => ({ ...current, bankName: undefined }));
+      <button
+        type="button"
+        className={styles.addBtn}
+        onClick={() => {
+          setNotice(null);
+          setErrors({});
+          setOpen(true);
+        }}
+      >
+        <Plus size={18} strokeWidth={2.2} aria-hidden="true" />
+        <span>เพิ่มบัญชีเงิน</span>
+      </button>
+      {open
+        ? createPortal(
+            <div
+              className={styles.modalBackdrop}
+              onMouseDown={(e) => {
+                if (e.target === e.currentTarget) close();
               }}
-              autoComplete="off"
-              error={errors.bankName}
-            />
-            <TextField
-              label="เลขที่บัญชี"
-              helper="ไม่บังคับ ผู้ที่ไม่ใช่ผู้ดูแลการเงินจะเห็นเฉพาะ 4 ตัวท้าย"
-              value={accountNumber}
-              onChange={(e) => setAccountNumber(e.target.value)}
-              inputMode="numeric"
-              autoComplete="off"
-            />
-          </>
-        ) : null}
-        <div className={styles.actions}>
-          <Button type="submit" icon={Plus} pending={pending}>
-            บันทึกบัญชีเงิน
-          </Button>
-          <Button type="button" variant="secondary" icon={X} onClick={() => setOpen(false)}>
-            ปิด
-          </Button>
-        </div>
-      </form>
-    </div>
-    </div>
-      ) : null}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={titleId}
+                className={styles.modalDialog}
+                onKeyDown={onKeyDown}
+              >
+                <div className={styles.modalHead}>
+                  <div className={styles.modalTitleGroup}>
+                    <span className={styles.modalIconGreen} aria-hidden="true">
+                      <Plus size={20} strokeWidth={2.2} />
+                    </span>
+                    <div>
+                      <h2 id={titleId} className={styles.modalTitle}>
+                        เพิ่มบัญชีเงิน
+                      </h2>
+                      <p className={styles.modalSubtitle}>เพิ่มบัญชีเงินสดหรือบัญชีธนาคารใหม่เข้าสู่ระบบ</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className={styles.modalCloseIcon}
+                    onClick={close}
+                    disabled={pending}
+                    aria-label="ปิดหน้าต่าง"
+                  >
+                    <X size={18} strokeWidth={2.2} aria-hidden="true" />
+                  </button>
+                </div>
+
+                <form ref={formRef} onSubmit={submit} className={styles.modalBody} noValidate>
+                  {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
+
+                  <fieldset className={styles.modalFieldset}>
+                    <legend className={styles.modalLabel}>ประเภทบัญชี</legend>
+                    <div className={styles.typeToggle}>
+                      <label className={type === "cash" ? styles.typeOptionActive : styles.typeOption}>
+                        <input
+                          type="radio"
+                          name="accountType"
+                          value="cash"
+                          checked={type === "cash"}
+                          onChange={() => {
+                            setType("cash");
+                            setErrors((cur) => ({ ...cur, bankName: undefined }));
+                          }}
+                          disabled={pending}
+                        />
+                        <Banknote size={17} strokeWidth={2} aria-hidden="true" />
+                        <span>เงินสด</span>
+                      </label>
+                      <label className={type === "bank" ? styles.typeOptionActive : styles.typeOption}>
+                        <input
+                          type="radio"
+                          name="accountType"
+                          value="bank"
+                          checked={type === "bank"}
+                          onChange={() => setType("bank")}
+                          disabled={pending}
+                        />
+                        <Landmark size={17} strokeWidth={2} aria-hidden="true" />
+                        <span>ธนาคาร</span>
+                      </label>
+                    </div>
+                  </fieldset>
+
+                  <div className={styles.modalField}>
+                    <label htmlFor={nameId} className={styles.modalLabel}>
+                      ชื่อบัญชี <span className={styles.reqMark}>*</span>
+                    </label>
+                    <input
+                      id={nameId}
+                      type="text"
+                      className={errors.name ? styles.modalInputError : styles.modalInput}
+                      value={name}
+                      onChange={(e) => {
+                        setName(e.target.value);
+                        setErrors((current) => ({ ...current, name: undefined }));
+                      }}
+                      placeholder={type === "bank" ? "เช่น ออมทรัพย์กองทุนกลาง" : "เช่น เงินสดย่อยสำนักงาน"}
+                      autoComplete="off"
+                      disabled={pending}
+                      aria-invalid={Boolean(errors.name)}
+                    />
+                    {errors.name ? (
+                      <p className={styles.modalFieldError} role="alert">
+                        {errors.name}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  {type === "bank" ? (
+                    <>
+                      <div className={styles.modalField}>
+                        <label htmlFor={bankId} className={styles.modalLabel}>
+                          ชื่อธนาคาร <span className={styles.reqMark}>*</span>
+                        </label>
+                        <input
+                          id={bankId}
+                          type="text"
+                          className={errors.bankName ? styles.modalInputError : styles.modalInput}
+                          value={bankName}
+                          onChange={(e) => {
+                            setBankName(e.target.value);
+                            setErrors((current) => ({ ...current, bankName: undefined }));
+                          }}
+                          placeholder="เช่น ธนาคารกสิกรไทย"
+                          autoComplete="off"
+                          disabled={pending}
+                          aria-invalid={Boolean(errors.bankName)}
+                        />
+                        {errors.bankName ? (
+                          <p className={styles.modalFieldError} role="alert">
+                            {errors.bankName}
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div className={styles.modalField}>
+                        <label htmlFor={numberId} className={styles.modalLabel}>
+                          เลขที่บัญชี
+                        </label>
+                        <input
+                          id={numberId}
+                          type="text"
+                          inputMode="numeric"
+                          className={styles.modalInput}
+                          value={accountNumber}
+                          onChange={(e) => setAccountNumber(e.target.value)}
+                          placeholder="เช่น 123-4-56789-0"
+                          autoComplete="off"
+                          disabled={pending}
+                        />
+                        <p className={styles.modalHelper}>ไม่บังคับ ผู้ที่ไม่ใช่ผู้ดูแลการเงินจะเห็นเฉพาะ 4 ตัวท้าย</p>
+                      </div>
+                    </>
+                  ) : null}
+
+                  <div className={styles.modalFooter}>
+                    <button type="button" className={styles.modalCancelBtn} onClick={close} disabled={pending}>
+                      ปิด
+                    </button>
+                    <button type="submit" className={styles.modalSubmitBtn} disabled={pending}>
+                      {pending ? (
+                        <Loader2 size={16} strokeWidth={2.2} className={styles.spin} aria-hidden="true" />
+                      ) : (
+                        <Plus size={16} strokeWidth={2.2} aria-hidden="true" />
+                      )}
+                      <span>{pending ? "กำลังบันทึก..." : "บันทึกบัญชีเงิน"}</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }

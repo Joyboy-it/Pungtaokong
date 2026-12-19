@@ -838,6 +838,31 @@
   font-size: 0.71875rem;
 }
 
+.slip .signGrid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 6px;
+  padding: 12px 0 4px;
+  border-top: 1px dashed #334155;
+}
+
+.slip .signLine {
+  width: 88%;
+  max-width: none;
+  height: 28px;
+  margin-bottom: 4px;
+  border-bottom: 1px dotted #334155;
+}
+
+.slip .signName {
+  font-size: 0.78125rem;
+  overflow-wrap: anywhere;
+}
+
+.slip .signRole {
+  font-size: 0.71875rem;
+}
+
 @supports not (backdrop-filter: blur(1px)) {
   .toolbar {
     background: #ffffff;

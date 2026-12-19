@@ -124,7 +124,7 @@ describe("SaleBillPage", () => {
     expect(screen.getByText("ค้างชำระ")).toBeTruthy();
     expect(screen.getByText("คุณสมชาย ใจดี")).toBeTruthy();
     expect(screen.getByText("PTY-2026-0001")).toBeTruthy();
-    expect(screen.getByText("วันครบกำหนดชำระ")).toBeTruthy();
+    expect(screen.queryByText("วันครบกำหนดชำระ")).toBeNull();
     expect(screen.getByText("พระบูชาปึงเถ่ากง")).toBeTruthy();
     expect(screen.getByText("สำหรับ สาขาอยุธยา")).toBeTruthy();
     expect(screen.getByText("ส่งมอบของวันงานเรียบร้อย")).toBeTruthy();
@@ -141,14 +141,18 @@ describe("SaleBillPage", () => {
     expect(screen.getByRole("button", { name: "พิมพ์บิล A4" })).toBeTruthy();
   });
 
-  it("switches cleanly to 80mm thermal slip mode, configures 80mm @page print rules without hiding the bill header, and hides A4 signatures", async () => {
+  it("switches cleanly to 80mm thermal slip mode, configures 80mm @page print rules without hiding the bill header, and keeps signature blocks", async () => {
     mocks.salesGet.mockResolvedValue({ ...POSTED_SALE, paid: "25000.00", outstanding: "0.00" });
     const { container } = render(await SaleBillPage({ params: Promise.resolve({ id: SALE_ID }), searchParams: Promise.resolve({ paper: "slip" }) }));
 
     expect(screen.getByText("ชำระครบแล้ว")).toBeTruthy();
+    expect(screen.queryByText("วันครบกำหนดชำระ")).toBeNull();
     expect(screen.getByRole("link", { name: "กระดาษแถบ 80 มม." }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("button", { name: "พิมพ์บิลแถบ" })).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "ส่วนลงลายมือชื่อ" })).toBeNull();
+    const signRegion = screen.getByRole("region", { name: "ส่วนลงลายมือชื่อ" });
+    expect(within(signRegion).getByText("ผู้จัดทำ / ผู้รับเงิน")).toBeTruthy();
+    expect(within(signRegion).getByText("ผู้ประมูล / ผู้รับเอกสาร")).toBeTruthy();
+    expect(within(signRegion).getByText("(คุณสมชาย ใจดี)")).toBeTruthy();
 
     const styleText = container.querySelector("style")?.textContent ?? "";
     expect(styleText).toContain("@page { size: 80mm auto;");
@@ -173,9 +177,32 @@ describe("SaleBillPage", () => {
 
     render(await SaleBillPage({ params: Promise.resolve({ id: SALE_ID }), searchParams: Promise.resolve({}) }));
     expect(screen.getByRole("heading", { level: 1, name: "บิลยอดขายยกมา" })).toBeTruthy();
+    expect(screen.queryByText("วันครบกำหนดชำระ")).toBeNull();
     const table = screen.getByRole("table");
     expect(within(table).getByText("ยอดค้างชำระยกมา")).toBeTruthy();
     expect(screen.getByText("ยังไม่มีรายการรับชำระ")).toBeTruthy();
+  });
+
+  it("does not print the due date on A4 or 80mm slip bills, including cash sales", async () => {
+    mocks.salesGet.mockResolvedValue({
+      ...POSTED_SALE,
+      settlement: "cash",
+      cashAccountId: "66666666-6666-4666-8666-666666666666",
+      dueOn: "2026-09-14",
+      paid: "25000.00",
+      outstanding: "0.00",
+    });
+    mocks.paymentsList.mockResolvedValue({ rows: [], total: 0 });
+
+    render(await SaleBillPage({ params: Promise.resolve({ id: SALE_ID }), searchParams: Promise.resolve({}) }));
+    expect(screen.getByText("เงินสดเต็มจำนวน")).toBeTruthy();
+    expect(screen.queryByText("วันครบกำหนดชำระ")).toBeNull();
+    expect(screen.queryByText("14 ก.ย. 2569")).toBeNull();
+    cleanup();
+
+    render(await SaleBillPage({ params: Promise.resolve({ id: SALE_ID }), searchParams: Promise.resolve({ paper: "slip" }) }));
+    expect(screen.queryByText("วันครบกำหนดชำระ")).toBeNull();
+    expect(screen.queryByText("14 ก.ย. 2569")).toBeNull();
   });
 
   it("shows warning banner instead of bill when sale is not posted", async () => {

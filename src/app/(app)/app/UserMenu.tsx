@@ -14,7 +14,7 @@ import { TextSizeControl } from "./TextSizeControl";
 import type { NavItem } from "./nav";
 import styles from "./UserMenu.module.css";
 
-/** เมนูผู้ใช้ที่แถบบน: ชื่อ ขนาดตัวอักษร ตั้งค่า บัญชีของฉัน ออกจากระบบ (เปิด/ปิดแบบ disclosure ปิดด้วย Esc คลิกนอกเมนู หรือย้ายโฟกัสออก) */
+/** เมนูผู้ใช้ที่แถบบน: ชื่อ ขนาดตัวอักษร บัญชีของฉัน ออกจากระบบ (เปิด/ปิดแบบ disclosure ปิดด้วย Esc คลิกนอกเมนู หรือย้ายโฟกัสออก) */
 export function UserMenu({
   name,
   image = null,

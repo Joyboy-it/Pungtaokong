@@ -61,7 +61,6 @@ export default async function SaleBillPage({ params, searchParams }: { params: P
   const settlementLabel =
     sale.kind === "opening" ? "ยอดขายยกมา" : sale.settlement === "cash" ? "เงินสดเต็มจำนวน" : "ผ่อนชำระ";
   const docTitle = sale.kind === "opening" ? "บิลยอดขายยกมา" : "บิลยอดขายประมูล";
-  const showDueDate = sale.kind === "sale" && sale.settlement !== "cash";
 
   return (
     <div className={styles.page}>
@@ -139,12 +138,6 @@ export default async function SaleBillPage({ params, searchParams }: { params: P
                   <dt>{sale.kind === "opening" ? "ยกมา ณ วันที่" : "วันที่ประมูล"}</dt>
                   <dd>{sale.occurredOn ? thaiDay(sale.occurredOn) : "—"}</dd>
                 </div>
-                {showDueDate ? (
-                  <div className={styles.metaRow}>
-                    <dt>วันครบกำหนดชำระ</dt>
-                    <dd>{thaiDay(sale.dueOn)}</dd>
-                  </div>
-                ) : null}
                 {sale.seasonLabel ? (
                   <div className={styles.metaRow}>
                     <dt>ซีซัน</dt>
@@ -265,20 +258,18 @@ export default async function SaleBillPage({ params, searchParams }: { params: P
             </div>
           </section>
 
-          {!slip ? (
-            <section className={styles.signGrid} aria-label="ส่วนลงลายมือชื่อ">
-              <div className={styles.signBox}>
-                <div className={styles.signLine} />
-                <p className={styles.signName}>{`(${sale.makerName})`}</p>
-                <p className={styles.signRole}>ผู้จัดทำ / ผู้รับเงิน</p>
-              </div>
-              <div className={styles.signBox}>
-                <div className={styles.signLine} />
-                <p className={styles.signName}>{`(${sale.bidderName})`}</p>
-                <p className={styles.signRole}>ผู้ประมูล / ผู้รับเอกสาร</p>
-              </div>
-            </section>
-          ) : null}
+          <section className={styles.signGrid} aria-label="ส่วนลงลายมือชื่อ">
+            <div className={styles.signBox}>
+              <div className={styles.signLine} />
+              <p className={styles.signName}>{`(${sale.makerName})`}</p>
+              <p className={styles.signRole}>ผู้จัดทำ / ผู้รับเงิน</p>
+            </div>
+            <div className={styles.signBox}>
+              <div className={styles.signLine} />
+              <p className={styles.signName}>{`(${sale.bidderName})`}</p>
+              <p className={styles.signRole}>ผู้ประมูล / ผู้รับเอกสาร</p>
+            </div>
+          </section>
         </div>
       </article>
     </div>

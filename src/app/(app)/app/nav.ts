@@ -3,7 +3,7 @@ import { can } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
 
 /** ชื่อไอคอนเป็นข้อความ เพราะส่งจาก server ไป client ได้เฉพาะข้อมูลธรรมดา (NavLinks แปลงเป็นไอคอน) */
-export type NavIcon = "home" | "users" | "settings" | "account" | "treasury" | "expenses" | "queue";
+export type NavIcon = "home" | "users" | "account" | "treasury" | "expenses" | "queue";
 
 export type NavItem = { href: string; labelKey: MessageKey; icon: NavIcon };
 
@@ -18,9 +18,6 @@ export function navItemsFor(actor: Actor): NavItem[] {
   }
   if (can(actor, "record.review")) {
     items.push({ href: "/app/queue", labelKey: "nav.queue", icon: "queue" });
-  }
-  if (can(actor, "users.manage") || can(actor, "settings.manage") || can(actor, "chart.manage")) {
-    items.push({ href: "/app/settings", labelKey: "nav.settings", icon: "settings" });
   }
   items.push({ href: "/app/account/security", labelKey: "nav.account", icon: "account" });
   return items;

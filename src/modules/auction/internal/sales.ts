@@ -75,7 +75,7 @@ export async function access(tx: Tx, actor: Actor, id: string): Promise<{ row: D
   return { row, state };
 }
 
-function money(value: string, field: string): Decimal {
+function money(value: string, field: string, allowZero = false): Decimal {
   let amount: Decimal;
   try {
     amount = parseMoney(value);
@@ -83,7 +83,9 @@ function money(value: string, field: string): Decimal {
     if (error instanceof MoneyError) throw new AuctionError("AMOUNT_INVALID", "Invalid amount", [field]);
     throw error;
   }
-  if (amount.lte(0)) throw new AuctionError("AMOUNT_INVALID", "The amount must be greater than zero", [field]);
+  if (amount.lt(0) || (!allowZero && amount.lte(0))) {
+    throw new AuctionError("AMOUNT_INVALID", allowZero ? "The amount must not be negative" : "The amount must be greater than zero", [field]);
+  }
   return amount;
 }
 
@@ -104,7 +106,7 @@ async function validItems(tx: Tx, items: SaleItemInput[]) {
       unit: product.unit,
       note: clean(item.note),
       quantity: item.quantity,
-      price: toDb(money(item.price, "items")),
+      price: toDb(money(item.price, "items", true)),
       cost: product.cost,
     };
   });
@@ -308,6 +310,9 @@ async function submit(
   if (row.kind === "sale" && row.items.length === 0) {
     throw new AuctionError("INCOMPLETE", "Add at least one item before submitting", ["items"]);
   }
+  if (row.kind === "sale" && totalOf(row).lte(0)) {
+    throw new AuctionError("AMOUNT_INVALID", "The sale total must be greater than zero", ["items"]);
+  }
   // ตรวจวันครบกำหนดกับวันประมูลซ้ำก่อนส่ง
   const heldOn = row.kind === "sale" ? toDay(row.heldOn) : null;
   if (heldOn && (toDay(row.dueOn) as string) < heldOn) {
@@ -439,6 +444,7 @@ export async function postDirect(
     if (row.kind !== "sale") throw new AuctionError("INVALID", "Opening sales require the approval workflow");
     if (state.status !== "draft") throw new AuctionError("NOT_DRAFT", "Only a draft can be posted directly");
     if (row.items.length === 0) throw new AuctionError("INCOMPLETE", "Add at least one item before posting", ["items"]);
+    if (totalOf(row).lte(0)) throw new AuctionError("AMOUNT_INVALID", "The sale total must be greater than zero", ["items"]);
 
     const heldOn = toDay(row.heldOn);
     if (heldOn && (toDay(row.dueOn) as string) < heldOn) {

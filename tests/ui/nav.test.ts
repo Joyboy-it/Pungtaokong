@@ -5,13 +5,10 @@ import type { Role } from "@/modules/identity";
 const ALL_ROLES: Role[] = ["maker", "checker", "approver", "finance_admin", "board", "system_admin"];
 
 describe("navItemsFor", () => {
-  it("shows the settings link only to roles that manage users, settings or the chart of accounts", () => {
+  it("has no settings hub, because those tasks are cards on the overview", () => {
     for (const role of ALL_ROLES) {
       const items = navItemsFor({ id: "u", roles: [role], approverTier: 1 });
-      const hasSettings = role === "system_admin" || role === "finance_admin";
-      expect(items.some((i) => i.href === "/app/settings" && i.labelKey === "nav.settings" && i.icon === "settings")).toBe(
-        hasSettings,
-      );
+      expect(items.some((i) => i.href === "/app/settings")).toBe(false);
       expect(items.some((i) => i.labelKey === "nav.users")).toBe(false);
     }
   });
@@ -53,9 +50,9 @@ describe("navItemsFor", () => {
     }
   });
 
-  /** แถบล่างมือถือแสดงเมนูหลักเท่านั้น ตั้งค่ากับบัญชีของฉันอยู่ในเมนูผู้ใช้ข้างชื่อ */
+  /** แถบล่างมือถือแสดงเมนูหลักเท่านั้น บัญชีของฉันอยู่ในเมนูผู้ใช้ข้างชื่อ */
   const barItems = (roles: Role[]) =>
-    navItemsFor({ id: "u", roles, approverTier: 1 }).filter((i) => i.icon !== "settings" && i.icon !== "account");
+    navItemsFor({ id: "u", roles, approverTier: 1 }).filter((i) => i.icon !== "account");
 
   it("keeps each single role within the 5-item limit of the bottom bar", () => {
     for (const role of ALL_ROLES) {

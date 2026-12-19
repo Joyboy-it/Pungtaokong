@@ -56,6 +56,7 @@ model JournalEntry {
   reversalRequests Reversal[]       @relation("ReversalOriginal")
   reversalPosted   Reversal?        @relation("ReversalPosted")
   openingBalance   OpeningBalance?
+  transfer         Transfer?
   expense          Expense?
   auctionSale      AuctionSale?
   auctionPayment   AuctionPayment?
@@ -279,6 +280,8 @@ model FinancialAccount {
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   lines           JournalLine[]
   openings        OpeningBalance[]
+  transfersOut    Transfer[]       @relation("TransferFromAccount")
+  transfersIn     Transfer[]       @relation("TransferToAccount")
   expenses        Expense[]
   auctionPayments AuctionPayment[]
   cashSales       AuctionSale[]
@@ -359,6 +362,29 @@ model OpeningBalanceLine {
 
   @@index([openingBalanceId])
   @@map("opening_balance_lines")
+}
+
+/// รายการโอนเงินระหว่างบัญชีเงินของมูลนิธิ สถานะอยู่ที่ approval_cases (record_type = 'transfer')
+/// แถวที่ Post แล้ว (posted_at ไม่ว่าง) แก้ไม่ได้ ทุกแถวลบไม่ได้ (trigger)
+model Transfer {
+  id             String           @id @default(uuid()) @db.Uuid
+  fromAccountId  String           @map("from_account_id") @db.Uuid
+  fromAccount    FinancialAccount @relation("TransferFromAccount", fields: [fromAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  toAccountId    String           @map("to_account_id") @db.Uuid
+  toAccount      FinancialAccount @relation("TransferToAccount", fields: [toAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  amount         Decimal?         @db.Decimal(18, 2)
+  transferredOn  DateTime?        @map("transferred_on") @db.Date
+  note           String?
+  makerId        String           @map("maker_id") @db.Uuid
+  docNumber      String?          @map("doc_number")
+  journalEntryId String?          @unique @map("journal_entry_id") @db.Uuid
+  journalEntry   JournalEntry?    @relation(fields: [journalEntryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  postedAt       DateTime?        @map("posted_at") @db.Timestamptz(6)
+
+  @@index([fromAccountId])
+  @@index([toAccountId])
+  @@map("transfers")
 }
 
 /// รายจ่าย สถานะอยู่ที่ approval_cases (record_type = 'expense') ยอดรวมคำนวณจากบรรทัด ไม่เก็บซ้ำ

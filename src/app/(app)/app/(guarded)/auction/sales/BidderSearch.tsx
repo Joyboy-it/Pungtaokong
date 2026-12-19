@@ -3,10 +3,10 @@
 import { Check, UserPlus, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FocusEvent, KeyboardEvent } from "react";
-import { LinkButton } from "@/ui/LinkButton";
 import { TextField } from "@/ui/TextField";
 import { searchBiddersAction } from "../actions";
 import type { BidderChoice } from "../actions";
+import { BidderCreateDialog } from "./BidderCreateDialog";
 import styles from "./sale-counter.module.css";
 
 /** รอหลังหยุดพิมพ์ก่อนค้น กันยิงคำขอทุกตัวอักษร */
@@ -21,13 +21,16 @@ type Props = {
   initial: BidderChoice[];
   onSelect: (bidder: BidderChoice) => void;
   error?: string | undefined;
-  /** ลิงก์ "เพิ่มผู้ประมูลใหม่" พากลับมาที่ฟอร์มนี้พร้อมผู้ประมูลที่เพิ่ม */
-  addHref: string;
+  /** ลิงก์เดิม (เก็บไว้เพื่อความเข้ากันได้ การเพิ่มผู้ประมูลใหม่ใช้ popup โดยตรง) */
+  addHref?: string;
+  /** โหมดแถวเดียวกะทัดรัดสำหรับแถบหัวเคาน์เตอร์ขาย */
+  compact?: boolean;
 };
 
 /** การ์ดผู้ประมูลใบเดียว: ช่องเดียวที่พิมพ์ค้น (ชื่อ รหัส หรือเบอร์โทร) แล้วเลือกจากรายการที่ขึ้นใต้ช่อง ไม่ต้องกดปุ่มค้นหา
- *  เลือกแล้วช่องแสดงชื่อ มีรหัสกับเบอร์โทรใต้ช่อง (รูปแบบ combobox: ใช้ลูกศร Enter Esc ได้) */
-export function BidderSearch({ selected, initial, onSelect, error, addHref }: Props) {
+ *  เลือกแล้วช่องแสดงชื่อ มีรหัสกับเบอร์โทรใต้ช่อง (รูปแบบ combobox: ใช้ลูกศร Enter Esc ได้) พร้อมปุ่มเพิ่มผู้ประมูลใหม่แบบ popup */
+export function BidderSearch({ selected, initial, onSelect, error, compact = false }: Props) {
+  const [known, setKnown] = useState<BidderChoice[]>(initial);
   const [text, setText] = useState(selected?.name ?? "");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -35,6 +38,8 @@ export function BidderSearch({ selected, initial, onSelect, error, addHref }: Pr
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [active, setActive] = useState(-1);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [prefillName, setPrefillName] = useState("");
   const box = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef(0);
@@ -51,11 +56,11 @@ export function BidderSearch({ selected, initial, onSelect, error, addHref }: Pr
   }, [active]);
 
   /** ยกเลิกคำค้นที่รออยู่หรือกำลังค้น และกลับไปรายชื่อเริ่มต้น */
-  function reset() {
+  function reset(base: BidderChoice[] = known) {
     if (timer.current) clearTimeout(timer.current);
     latest.current += 1;
     setQuery("");
-    setRows(initial);
+    setRows(base);
     setPending(false);
     setFailure(null);
     setActive(-1);
@@ -81,8 +86,8 @@ export function BidderSearch({ selected, initial, onSelect, error, addHref }: Pr
     }, SEARCH_DELAY_MS);
   }
 
-  function choose(row: BidderChoice) {
-    reset();
+  function choose(row: BidderChoice, base?: BidderChoice[]) {
+    reset(base);
     setText(row.name);
     setOpen(false);
     onSelect(row);
@@ -93,6 +98,20 @@ export function BidderSearch({ selected, initial, onSelect, error, addHref }: Pr
     reset();
     setText(selected?.name ?? "");
     setOpen(false);
+  }
+
+  function openCreateModal(seed = "") {
+    setPrefillName(seed);
+    setOpen(false);
+    setModalOpen(true);
+  }
+
+  function handleCreated(created: BidderChoice) {
+    const nextKnown = [created, ...known.filter((item) => item.id !== created.id)];
+    setKnown(nextKnown);
+    setModalOpen(false);
+    setPrefillName("");
+    choose(created, nextKnown);
   }
 
   function changed(e: ChangeEvent<HTMLInputElement>) {
@@ -106,6 +125,7 @@ export function BidderSearch({ selected, initial, onSelect, error, addHref }: Pr
   }
 
   const listed = open && !pending && !failure && rows.length > 0;
+  const showDropdownAdd = !compact || query.length > 0 || rows.length === 0;
 
   function keys(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -127,72 +147,104 @@ export function BidderSearch({ selected, initial, onSelect, error, addHref }: Pr
   }
 
   return (
-    <div className={styles.partyCard} ref={box} onBlur={leave}>
-      <span className={styles.partyIcon}>
-        <UserRound size={26} strokeWidth={2} aria-hidden="true" />
-      </span>
-      <div className={styles.partyField}>
-        <div className={styles.comboWrap}>
-          <TextField
-            id="sale-bidder"
-            label="ผู้ประมูล"
-            placeholder="พิมพ์ชื่อ รหัส หรือเบอร์โทร"
-            value={text}
-            error={error}
-            role="combobox"
-            aria-expanded={open}
-            aria-autocomplete="list"
-            aria-controls={listed ? LIST_ID : undefined}
-            aria-activedescendant={listed && active >= 0 ? optionId(active) : undefined}
-            autoComplete="off"
-            onChange={changed}
-            onFocus={(e) => {
-              setOpen(true);
-              e.target.select();
-            }}
-            onClick={() => setOpen(true)}
-            onKeyDown={keys}
-          />
-          {open ? (
-            <div className={styles.comboPopup} onMouseDown={(e) => e.preventDefault()}>
-              {failure ? (
-                <p role="alert" className={styles.comboNote}>
-                  {failure}
-                </p>
-              ) : pending ? (
-                <p aria-live="polite" className={styles.comboNote}>
-                  กำลังค้นหา…
-                </p>
-              ) : rows.length === 0 ? (
-                <p className={styles.comboNote}>{query ? `ไม่พบผู้ประมูลที่ตรงกับ “${query}” ลองค้นด้วยคำอื่น หรือเพิ่มผู้ประมูลใหม่` : "ยังไม่มีผู้ประมูลในทะเบียน เพิ่มผู้ประมูลใหม่ได้เลย"}</p>
-              ) : (
-                <ul id={LIST_ID} role="listbox" aria-label="ผู้ประมูล" className={styles.comboList}>
-                  {rows.map((row, index) => (
-                    <li
-                      key={row.id}
-                      id={optionId(index)}
-                      role="option"
-                      aria-selected={row.id === selected?.id}
-                      className={index === active ? `${styles.comboOption} ${styles.comboActive}` : styles.comboOption}
-                      onClick={() => choose(row)}
-                    >
-                      <span className={styles.comboName}>{row.name}</span>
-                      <span className={styles.comboDetail}>{detail(row)}</span>
-                      {row.id === selected?.id ? <Check size={20} strokeWidth={2.5} aria-hidden="true" className={styles.comboCheck} /> : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className={styles.addBidder}>
-                <LinkButton href={addHref} icon={UserPlus} variant="secondary">
-                  เพิ่มผู้ประมูลใหม่
-                </LinkButton>
-              </div>
+    <>
+      <div className={compact ? styles.partyCardCompact : styles.partyCard}>
+        <span className={compact ? styles.partyIconCompact : styles.partyIcon}>
+          <UserRound size={compact ? 16 : 26} strokeWidth={2} aria-hidden="true" />
+        </span>
+        <div className={styles.partyField}>
+          <div className={compact ? styles.bidderRow : undefined}>
+            <div className={styles.comboWrap} ref={box} onBlur={leave}>
+              <TextField
+                id="sale-bidder"
+                label="ผู้ประมูล"
+                inline={compact}
+                placeholder="พิมพ์ชื่อ รหัส หรือเบอร์โทร"
+                value={text}
+                error={error}
+                role="combobox"
+                aria-expanded={open}
+                aria-autocomplete="list"
+                aria-controls={listed ? LIST_ID : undefined}
+                aria-activedescendant={listed && active >= 0 ? optionId(active) : undefined}
+                autoComplete="off"
+                onChange={changed}
+                onFocus={(e) => {
+                  setOpen(true);
+                  e.target.select();
+                }}
+                onClick={() => setOpen(true)}
+                onKeyDown={keys}
+              />
+              {open ? (
+                <div className={styles.comboPopup} onMouseDown={(e) => e.preventDefault()}>
+                  {failure ? (
+                    <p role="alert" className={styles.comboNote}>
+                      {failure}
+                    </p>
+                  ) : pending ? (
+                    <p aria-live="polite" className={styles.comboNote}>
+                      กำลังค้นหา…
+                    </p>
+                  ) : rows.length === 0 ? (
+                    <p className={styles.comboNote}>
+                      {query ? `ไม่พบผู้ประมูลที่ตรงกับ “${query}” ลองค้นด้วยคำอื่น หรือเพิ่มผู้ประมูลใหม่` : "ยังไม่มีผู้ประมูลในทะเบียน เพิ่มผู้ประมูลใหม่ได้เลย"}
+                    </p>
+                  ) : (
+                    <ul id={LIST_ID} role="listbox" aria-label="ผู้ประมูล" className={styles.comboList}>
+                      {rows.map((row, index) => (
+                        <li
+                          key={row.id}
+                          id={optionId(index)}
+                          role="option"
+                          aria-selected={row.id === selected?.id}
+                          className={index === active ? `${styles.comboOption} ${styles.comboActive}` : styles.comboOption}
+                          onClick={() => choose(row)}
+                        >
+                          <span className={styles.comboName}>{row.name}</span>
+                          <span className={styles.comboDetail}>{detail(row)}</span>
+                          {row.id === selected?.id ? <Check size={20} strokeWidth={2.5} aria-hidden="true" className={styles.comboCheck} /> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {showDropdownAdd ? (
+                    <div className={styles.addBidder}>
+                      <button type="button" className={styles.comboAddBtn} onClick={() => openCreateModal(query)}>
+                        <UserPlus size={15} strokeWidth={2.2} aria-hidden="true" />
+                        <span>{query ? `เพิ่ม “${query}” เป็นผู้ประมูลใหม่` : "เพิ่มผู้ประมูลใหม่"}</span>
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
-          ) : null}
+            {compact ? (
+              <button
+                type="button"
+                className={styles.addBidderBtn}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => openCreateModal(query)}
+              >
+                <UserPlus size={15} strokeWidth={2.2} aria-hidden="true" />
+                <span>เพิ่มผู้ประมูลใหม่</span>
+              </button>
+            ) : null}
+          </div>
+          {selected ? <p className={styles.partySub}>{detail(selected)}</p> : null}
         </div>
-        {selected ? <p className={styles.partySub}>{detail(selected)}</p> : null}
       </div>
-    </div>
+
+      {modalOpen ? (
+        <BidderCreateDialog
+          initialName={prefillName}
+          onCreated={handleCreated}
+          onClose={() => {
+            setModalOpen(false);
+            setPrefillName("");
+          }}
+        />
+      ) : null}
+    </>
   );
 }

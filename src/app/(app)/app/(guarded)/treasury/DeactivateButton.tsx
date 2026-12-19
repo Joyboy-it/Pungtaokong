@@ -4,10 +4,9 @@ import { Ban } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Banner } from "@/ui/Banner";
-import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { deactivateFinancialAccountAction } from "./actions";
-import styles from "./treasury.module.css";
+import styles from "./treasury-overview.module.css";
 
 type Props = { id: string; name: string };
 
@@ -43,11 +42,17 @@ export function DeactivateButton({ id, name }: Props) {
 
   return (
     <>
-      <Button variant="secondary" icon={Ban} aria-label={`ปิดใช้งาน${label}`} onClick={() => setConfirming(true)}>
-        ปิดใช้งาน
-      </Button>
+      <button
+        type="button"
+        className={styles.deactivateBtn}
+        aria-label={`ปิดใช้งาน${label}`}
+        onClick={() => setConfirming(true)}
+      >
+        <Ban size={14} strokeWidth={2} aria-hidden="true" />
+        <span>ปิดใช้งาน</span>
+      </button>
       {error ? (
-        <div className={styles.notice}>
+        <div className={styles.inlineError}>
           <Banner tone="error">{error}</Banner>
         </div>
       ) : null}

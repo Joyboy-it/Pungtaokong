@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   saveSaleAction: vi.fn(),
   postSaleDirectAction: vi.fn(),
   searchBiddersAction: vi.fn(),
+  createBidderAction: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -20,6 +21,7 @@ vi.mock("@/app/(app)/app/(guarded)/auction/actions", () => ({
   saveSaleAction: mocks.saveSaleAction,
   postSaleDirectAction: mocks.postSaleDirectAction,
   searchBiddersAction: mocks.searchBiddersAction,
+  createBidderAction: mocks.createBidderAction,
 }));
 
 import { SaleCounter } from "@/app/(app)/app/(guarded)/auction/sales/SaleCounter";
@@ -433,7 +435,7 @@ describe("SaleCounter", () => {
     await user.click(bidderBox());
     expect(bidderBox().getAttribute("aria-expanded")).toBe("true");
     expect(within(party).getByRole("listbox")).toBeTruthy();
-    expect(within(party).getByRole("link", { name: "เพิ่มผู้ประมูลใหม่" })).toBeTruthy();
+    expect(within(party).getByRole("button", { name: "เพิ่มผู้ประมูลใหม่" })).toBeTruthy();
   });
 
   it("finds bidders while typing, with no search button, and fills the box with the one picked", async () => {
@@ -481,16 +483,59 @@ describe("SaleCounter", () => {
     expect((bidderBox() as HTMLInputElement).value).toBe("คุณสมชาย ใจดี");
   });
 
-  it("says nothing was found and keeps the add-bidder link, and says so when the search itself fails", async () => {
+  it("says nothing was found and keeps the add-bidder action, and says so when the search itself fails", async () => {
     mocks.searchBiddersAction.mockResolvedValueOnce({ ok: true, rows: [] });
     const user = userEvent.setup();
     renderNew();
     await user.type(bidderBox(), "ไม่มี");
     expect(await screen.findByText(/ไม่พบผู้ประมูลที่ตรงกับ/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "เพิ่มผู้ประมูลใหม่" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /เพิ่ม “ไม่มี” เป็นผู้ประมูลใหม่/ })).toBeTruthy();
     mocks.searchBiddersAction.mockResolvedValueOnce({ ok: false, message: "ค้นหาไม่สำเร็จ" });
     await user.type(bidderBox(), "x");
     expect(await screen.findByText("ค้นหาไม่สำเร็จ")).toBeTruthy();
+  });
+
+  it("opens a popup to create a new bidder, pre-fills unmatched search text, and selects the created bidder immediately", async () => {
+    mocks.searchBiddersAction.mockResolvedValueOnce({ ok: true, rows: [] });
+    mocks.createBidderAction.mockResolvedValueOnce({
+      ok: true,
+      id: "88888888-8888-4888-8888-888888888888",
+      code: "PTY-2026-0099",
+      name: "ร้านทองดี",
+      phone: "0891112222",
+    });
+    const user = userEvent.setup();
+    renderNew();
+
+    // Open popup directly from the toolbar button and validate empty name
+    await user.click(screen.getByRole("button", { name: "เพิ่มผู้ประมูลใหม่" }));
+    const dialog = screen.getByRole("dialog", { name: "เพิ่มผู้ประมูลใหม่" });
+    await user.click(within(dialog).getByRole("button", { name: "บันทึกและเลือกผู้ประมูล" }));
+    expect(within(dialog).getByRole("alert").textContent).toContain("กรุณากรอกชื่อหรือชื่อร้าน");
+    expect(mocks.createBidderAction).not.toHaveBeenCalled();
+
+    // Close popup with Escape
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    // Search unmatched name -> click contextual add button -> name is pre-filled
+    await user.type(bidderBox(), "ร้านทองดี");
+    await user.click(await screen.findByRole("button", { name: /เพิ่ม “ร้านทองดี” เป็นผู้ประมูลใหม่/ }));
+    const dialog2 = screen.getByRole("dialog", { name: "เพิ่มผู้ประมูลใหม่" });
+    expect((within(dialog2).getByLabelText(/ชื่อหรือบริษัท\/ร้านค้า/) as HTMLInputElement).value).toBe("ร้านทองดี");
+
+    await user.click(within(dialog2).getByText("บริษัทหรือร้านค้า"));
+    await user.type(within(dialog2).getByLabelText("เบอร์โทรศัพท์"), "0891112222");
+    await user.click(within(dialog2).getByRole("button", { name: "บันทึกและเลือกผู้ประมูล" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(mocks.createBidderAction).toHaveBeenCalledWith({
+      kind: "company",
+      name: "ร้านทองดี",
+      phone: "0891112222",
+    });
+    expect((bidderBox() as HTMLInputElement).value).toBe("ร้านทองดี");
+    expect(screen.getByText("PTY-2026-0099 · 0891112222")).toBeTruthy();
   });
 
   it("drops the bidder box once the draft exists", async () => {

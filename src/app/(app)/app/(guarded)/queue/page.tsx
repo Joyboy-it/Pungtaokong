@@ -8,7 +8,7 @@ import { can, displayNames } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
 import { MEMBER_CODE_SALE, MemberError, members } from "@/modules/members";
 import { reversals } from "@/modules/reversals";
-import { treasury } from "@/modules/treasury";
+import { TRANSFER, treasury } from "@/modules/treasury";
 import { Banner } from "@/ui/Banner";
 import { ListRow } from "@/ui/ListRow";
 import { StatusBadge } from "@/ui/StatusBadge";
@@ -55,6 +55,13 @@ async function sourceOf(
       if (!detail) return null;
       return { href: `/app/treasury/opening/${id}`, title: `ยอดยกมา ${accountNames.get(detail.financialAccountId) ?? "บัญชีเงิน"}` };
     }
+    if (type === TRANSFER) {
+      const detail = await treasury.transfers.get(tx, actor, id);
+      if (!detail) return null;
+      const fromName = accountNames.get(detail.fromAccountId) ?? "บัญชีต้นทาง";
+      const toName = accountNames.get(detail.toAccountId) ?? "บัญชีปลายทาง";
+      return { href: `/app/treasury/transfers/${id}`, title: `โอนเงิน ${fromName} → ${toName}`, amount: detail.amount };
+    }
     if (type === DONATION) {
       const detail = await donation.get(tx, actor, id);
       return { href: `/app/auction/donations/${id}`, title: `บริจาค ${detail.donorName}`, amount: detail.amount };
@@ -81,7 +88,7 @@ async function load(tx: Tx, actor: Actor, status: Status): Promise<Item[]> {
   const accountNames = new Map(accounts.map((a) => [a.id, a.name]));
   const cases = (await approval.listByStatus(tx, status)).filter(
     (row) =>
-      (isAuctionRecord(row.recordType) || [EXPENSE, OPENING, REVERSAL, DONATION, MEMBER_CODE_SALE].includes(row.recordType)) &&
+      (isAuctionRecord(row.recordType) || [EXPENSE, OPENING, TRANSFER, REVERSAL, DONATION, MEMBER_CODE_SALE].includes(row.recordType)) &&
       row.makerId !== actor.id &&
       canView(actor, row),
   );
@@ -101,7 +108,9 @@ async function load(tx: Tx, actor: Actor, status: Status): Promise<Item[]> {
           ? "บริจาค"
           : row.recordType === MEMBER_CODE_SALE
             ? "จำหน่ายรหัสสมาชิก"
-            : "ยอดยกมา";
+            : row.recordType === TRANSFER
+              ? "โอนเงินระหว่างบัญชี"
+              : "ยอดยกมา";
     if (row.recordType === REVERSAL) {
       typeLabel = "ยกเลิกรายการ";
       const reversal = await reversals.get(tx, row.recordId);

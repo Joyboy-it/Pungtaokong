@@ -55,10 +55,10 @@ export const blankForm = (heldOn: string): SaleForm => ({
 
 const isQuantity = (text: string): boolean => /^\d+$/.test(text.trim()) && Number(text) >= 1;
 
-/** ยอดบรรทัด = ราคา × จำนวน ถ้ากรอกยังไม่ถูกเป็น null */
+/** ยอดบรรทัด = ราคา × จำนวน ถ้ากรอกยังไม่ถูกเป็น null (อนุญาตราคา 0 สำหรับของแถม) */
 export function rowAmount(row: Row): Decimal | null {
   const price = parseMoneyInput(row.price);
-  if (!price || price.lte(0) || !isQuantity(row.quantity)) return null;
+  if (!price || price.lt(0) || !isQuantity(row.quantity)) return null;
   return price.mul(Number(row.quantity));
 }
 
@@ -78,8 +78,8 @@ function rowProblems(row: Row): RowProblems {
   const value = parseMoneyInput(row.price);
   if (row.productId === "") problems.product = "กรุณาเลือกสินค้า";
   if (row.price.trim() === "") problems.price = "กรุณากรอกราคา";
-  else if (value === null) problems.price = "ราคาไม่ถูกต้อง กรอกเป็นตัวเลข เช่น 12,500.00";
-  else if (value.lte(0)) problems.price = "ราคาต้องมากกว่า 0";
+  else if (value === null) problems.price = "ราคาไม่ถูกต้อง กรอกเป็นตัวเลข เช่น 12,500.00 หรือ 0";
+  else if (value.lt(0)) problems.price = "ราคาต้องไม่ติดลบ";
   if (!isQuantity(row.quantity)) problems.quantity = "กรุณากรอกจำนวนอย่างน้อย 1";
   return problems;
 }
@@ -105,6 +105,9 @@ export function validateSale(form: SaleForm, context: { today: string; locked: b
     if (found.product || found.price || found.quantity) rows[row.key] = found;
   }
   if (Object.keys(rows).length > 0) problems.rows = rows;
+  else if (form.rows.length > 0 && billTotal(form.rows).lte(0)) {
+    problems.items = "ยอดรวมทั้งบิลต้องมากกว่า 0 บาท (ของแถมราคา 0 บาทใช้ได้เมื่อมีรายการที่มีราคาในบิลเดียวกัน)";
+  }
   if (form.settlement === "cash" && form.cashAccountId === "") problems.account = "กรุณาเลือกบัญชีเงินสด";
   const due = dueProblem(form.dueOn, form.heldOn);
   if (due) problems.dueOn = due;

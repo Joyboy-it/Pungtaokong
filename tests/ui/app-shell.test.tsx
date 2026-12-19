@@ -217,11 +217,10 @@ describe("AppShell", () => {
     }
   });
 
-  it("keeps settings, my account and sign-out in a user menu in the top bar, not in the side menu", async () => {
+  it("keeps my account and sign-out in a user menu in the top bar, not in the side menu", async () => {
     const user = userEvent.setup();
-    const items = [...ITEMS, { href: "/app/settings", labelKey: "nav.settings" as const, icon: "settings" as const }];
     render(
-      <AppShell name="สมชาย ใจดี" items={items} initialTextSize="normal">
+      <AppShell name="สมชาย ใจดี" items={ITEMS} initialTextSize="normal">
         <p>เนื้อหา</p>
       </AppShell>,
     );
@@ -230,16 +229,14 @@ describe("AppShell", () => {
     const toggle = screen.getByRole("button", { name: "เมนูผู้ใช้ สมชาย ใจดี" });
     expect(top.contains(toggle)).toBe(true);
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByRole("link", { name: "ตั้งค่า" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "บัญชีของฉัน" })).toBeNull();
     expect(screen.queryByRole("button", { name: "ออกจากระบบ" })).toBeNull();
 
     await user.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    for (const label of ["ตั้งค่า", "บัญชีของฉัน"]) {
-      const link = screen.getByRole("link", { name: label });
-      expect(top.contains(link)).toBe(true);
-      expect(nav.contains(link)).toBe(false);
-    }
+    const account = screen.getByRole("link", { name: "บัญชีของฉัน" });
+    expect(top.contains(account)).toBe(true);
+    expect(nav.contains(account)).toBe(false);
     expect(top.contains(screen.getByRole("button", { name: "ออกจากระบบ" }))).toBe(true);
     expect(within(nav).queryByRole("button")).toBeNull();
   });

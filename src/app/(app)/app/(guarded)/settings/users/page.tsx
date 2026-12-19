@@ -16,7 +16,7 @@ export default async function UsersPage() {
   return (
     <>
       <PageHead
-        backHref="/app/settings"
+        backHref="/app"
         title="ผู้ใช้และสิทธิ์"
         description="ตั้งชื่อสั้นสำหรับเข้าสู่ระบบ แล้วกำหนดบทบาทของแต่ละคน"
         action={

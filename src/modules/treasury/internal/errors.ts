@@ -7,7 +7,11 @@ export type TreasuryErrorCode =
   | "INVALID"
   | "INACTIVE"
   | "OPENING_EXISTS"
-  | "NOT_DRAFT";
+  | "NOT_DRAFT"
+  | "SAME_ACCOUNT"
+  | "INSUFFICIENT_BALANCE"
+  | "BEFORE_OPENING"
+  | "FILE_LIMIT";
 
 export class TreasuryError extends Error {
   constructor(

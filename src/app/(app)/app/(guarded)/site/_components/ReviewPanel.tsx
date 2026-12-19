@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Send } from "lucide-react";
+import { Archive, Send, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { ContentStatus } from "@/modules/site-content/kinds";
@@ -65,7 +65,15 @@ export function ReviewPanel({
 
   return (
     <section className={styles.panel} aria-labelledby="review-heading">
-      <h2 id="review-heading">การเผยแพร่</h2>
+      <div className={styles.panelHeader}>
+        <h2 id="review-heading">
+          <ShieldCheck size={18} strokeWidth={2} aria-hidden="true" />
+          การเผยแพร่
+        </h2>
+        <span className={styles.badge} data-status={pendingEdit ? "draft" : status}>
+          {pendingEdit ? "มีฉบับแก้ไข" : status === "published" ? "ออนไลน์" : status === "archived" ? "ปิดการแสดง" : "ฉบับร่าง"}
+        </span>
+      </div>
       {status === "published" ? (
         <p>
           {hasDraft

@@ -3,10 +3,32 @@ import Link from "next/link";
 import styles from "../sections.module.css";
 
 /** แบ่งหน้าของหน้ารายการเต็ม ใช้ลิงก์ธรรมดา (ใช้ได้แม้สคริปต์ยังไม่โหลด) ไม่แสดงถ้ามีหน้าเดียว */
-export function Pager({ basePath, page, total, pageSize }: { basePath: string; page: number; total: number; pageSize: number }) {
+export function Pager({
+  basePath,
+  page,
+  total,
+  pageSize,
+  query,
+}: {
+  basePath: string;
+  page: number;
+  total: number;
+  pageSize: number;
+  query?: Record<string, string>;
+}) {
   const last = Math.max(1, Math.ceil(total / pageSize));
   if (last <= 1) return null;
-  const href = (n: number) => (n <= 1 ? basePath : `${basePath}?page=${n}`);
+  const href = (n: number) => {
+    const params = new URLSearchParams();
+    if (query) {
+      for (const [key, value] of Object.entries(query)) {
+        if (value) params.set(key, value);
+      }
+    }
+    if (n > 1) params.set("page", String(n));
+    const qs = params.toString();
+    return qs ? `${basePath}?${qs}` : basePath;
+  };
   return (
     <nav className={styles.pager} aria-label="เลือกหน้ารายการ">
       {page > 1 ? (

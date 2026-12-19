@@ -104,6 +104,11 @@ async function isReferencedByPublished(id: string): Promise<boolean> {
       where: { ...published, OR: [{ coverMediaId: id }, { galleryMediaIds: { has: id } }] },
       select: { id: true },
     }),
+    // สินค้า: เปิดเฉพาะภาพปกและอัลบั้มของสินค้าที่เผยแพร่แล้ว
+    prisma.siteProduct.findFirst({
+      where: { ...published, OR: [{ coverMediaId: id }, { galleryMediaIds: { has: id } }] },
+      select: { id: true },
+    }),
     prisma.siteSponsor.findFirst({ where: { ...published, logoMediaId: id }, select: { id: true } }),
     // หน้าหนังสือ: อ่านเฉพาะคอลัมน์ของฉบับที่แสดงอยู่ ฉบับแก้ไข งานอัปโหลดที่ยังไม่ผูก และหนังสือเลิกแสดงจึงไม่เปิดสาธารณะ (ADR 0015)
     prisma.siteBook.findFirst({

@@ -62,7 +62,7 @@ export function AppShell({ name, image = null, items, initialTextSize, initialLa
     pathname === "/app/auction/products" ||
     pathname === "/app/parties" ||
     pathname === "/app/settings/users" ||
-    pathname.startsWith("/app/site/about") ||
+    pathname.startsWith("/app/site") ||
     entry;
   const mainItems = items.filter((item) => !USER_ICONS.includes(item.icon));
   const userItems = items.filter((item) => USER_ICONS.includes(item.icon));

@@ -5,6 +5,7 @@ import type {
   PublicBookCard,
   PublicNews,
   PublicPage,
+  PublicProduct,
   PublicProject,
   PublicSponsor,
   PublicTestimonial,
@@ -37,6 +38,8 @@ function strictCached<A extends unknown[], T>(name: string, read: (...args: A) =
 
 /** จำนวนหนังสือล่าสุดบนหน้าแรก */
 const HOME_BOOK_COUNT = 3;
+/** จำนวนสินค้าใหม่บนหน้าแรก */
+const HOME_PRODUCT_COUNT = 4;
 /** ชุดผู้สนับสนุนที่หน้าแรกสุ่มได้ สูงสุดเท่านี้ เรียงคงที่ตอนอ่านเพื่อให้แคชเก็บชุดเดิม */
 const HOME_SPONSOR_POOL = 100;
 
@@ -48,28 +51,30 @@ export type HomeData = {
   testimonials: PublicPage<PublicTestimonial>;
   sponsors: PublicPage<PublicSponsor>;
   books: PublicPage<PublicBookCard>;
+  newProducts: PublicPage<PublicProduct>;
 };
 
 // ชื่อคีย์แคชไม่ผูกกับโค้ด รายการเก่าที่ค้างในดิสก์ (.next/cache) อยู่ได้ถึง 1 ชั่วโมงแม้เปลี่ยนโค้ดแล้ว
 // เมื่อรูปร่างของ SiteConfig เปลี่ยน ให้เพิ่มเลขท้ายชื่อนี้ ไม่เช่นนั้นหน้าเว็บจะได้ค่าเก่าที่ขาดช่องใหม่
 // (เช่น แถบประกาศไม่มี href ทำให้ <Link> ล้ม): v2 = เพิ่ม href/showUntil ของแถบประกาศและข้อความปุ่ม Hero, v3 = เพิ่มฟีด Facebook, v4 = เพิ่มแผนที่ในข้อมูลติดต่อ, v5 = เพิ่มข้อมูลมูลนิธิ (ชื่อ โลโก้), v6 = เพิ่มภาพพื้นหลังโซนโครงการ ข่าว และวารสาร, v7 = หน้าเกี่ยวกับเราใช้รูปใบอนุญาตและโฉนดแทนข้อความเลขทะเบียน, v8 = หน้าเกี่ยวกับเราแบบ 5 ส่วน (ไทม์ไลน์ คณะกรรมการ ทำเนียบ และเอกสารหลายใบ), v9 = รายชื่อคณะกรรมการและทำเนียบชุดใหม่
-// ข้อมูลหน้าแรก (getHome): home-v2 = เพิ่มส่วนหนังสือ (books), home-v3 = ผู้สนับสนุนสูงสุด 100 รายเพื่อสุ่มบนหน้าแรก เหตุผลเดียวกับด้านบน
+// ข้อมูลหน้าแรก (getHome): home-v2 = เพิ่มส่วนหนังสือ (books), home-v3 = ผู้สนับสนุนสูงสุด 100 รายเพื่อสุ่มบนหน้าแรก, home-v5 = เพิ่มส่วนสินค้าใหม่ (newProducts) เหตุผลเดียวกับด้านบน
 export const getConfig = safeCached("config-v9", async (): Promise<SiteConfig> => resolveConfig(await siteContent.getPublicSettings()), resolveConfig({}));
 
 export const getHome = safeCached<[], HomeData>(
-  "home-v3",
+  "home-v5",
   async (): Promise<HomeData> => {
     const o = { pageSize: RAIL_LIMIT };
-    const [projects, news, testimonials, sponsors, books] = await Promise.all([
+    const [projects, news, testimonials, sponsors, books, newProducts] = await Promise.all([
       siteContent.listProjects({ ...o, featuredOnly: true }),
       siteContent.listNews(o),
       siteContent.listTestimonials(o),
       siteContent.listSponsors({ pageSize: HOME_SPONSOR_POOL }),
       siteContent.listBooks({ pageSize: HOME_BOOK_COUNT }),
+      siteContent.listProducts({ pageSize: HOME_PRODUCT_COUNT, newOnly: true }),
     ]);
-    return { projects, news, testimonials, sponsors, books };
+    return { projects, news, testimonials, sponsors, books, newProducts };
   },
-  { projects: emptyPage(), news: emptyPage(), testimonials: emptyPage(), sponsors: emptyPage(), books: emptyPage() },
+  { projects: emptyPage(), news: emptyPage(), testimonials: emptyPage(), sponsors: emptyPage(), books: emptyPage(), newProducts: emptyPage() },
 );
 
 export const getProjectsPage = safeCached("projects", (page: number) => siteContent.listProjects({ page }), emptyPage<PublicProject>());
@@ -78,9 +83,22 @@ export const getTestimonialsPage = safeCached("testimonials", (page: number) => 
 export const getSponsorsPage = safeCached("sponsors", (page: number) => siteContent.listSponsors({ page }), emptyPage<PublicSponsor>());
 
 export const getBooksPage = safeCached("books", (page: number) => siteContent.listBooks({ page }), emptyPage<PublicBookCard>());
+export const getProductsPage = safeCached(
+  "products",
+  (page: number, filter: { newOnly?: boolean; category?: string } = {}) =>
+    siteContent.listProducts({ page, newOnly: filter.newOnly, category: filter.category }),
+  emptyPage<PublicProduct>(),
+);
+export const getProductCategories = safeCached("product-categories", () => siteContent.listProductCategories(), [] as string[]);
 
 export const getProject = strictCached("project-v2", (slug: string) => siteContent.getProjectBySlug(slug));
 export const getNews = strictCached("news-item-v2", (slug: string) => siteContent.getNewsBySlug(slug));
 export const getBook = strictCached("book-item", (slug: string) => siteContent.getBookBySlug(slug));
+export const getProduct = strictCached("product-item", (slug: string) => siteContent.getProductBySlug(slug));
 
-export const getSlugs = safeCached("slugs", () => siteContent.listPublishedSlugs(), { projects: [] as string[], news: [] as string[], books: [] as string[] });
+export const getSlugs = safeCached("slugs-v2", () => siteContent.listPublishedSlugs(), {
+  projects: [] as string[],
+  news: [] as string[],
+  books: [] as string[],
+  products: [] as string[],
+});

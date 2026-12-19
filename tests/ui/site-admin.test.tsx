@@ -68,6 +68,7 @@ beforeEach(() => {
   mocks.contentCounts.mockResolvedValue({
     projects: { pending: 2, published: 5 },
     news: { pending: 0, published: 3 },
+    products: { pending: 1, published: 4 },
     testimonials: { pending: 0, published: 0 },
     sponsors: { pending: 0, published: 0 },
     books: { pending: 0, published: 0 },
@@ -247,6 +248,19 @@ describe("FieldsForm", () => {
     expect(picker.getAttribute("type")).toBe("file");
     expect(picker.getAttribute("accept")).toBe("image/jpeg,image/png,image/webp");
     expect(screen.getByText(/ไม่เกิน 5 MB/)).not.toBeNull();
+  });
+
+  it("renders decimal input mode for product price and defaults availability to in_stock", async () => {
+    const onSubmit = vi.fn(async () => ({ ok: true as const }));
+    render(<FieldsForm idPrefix="pr" fields={KIND_SPECS.products.fields} initial={{}} submitLabel="บันทึกฉบับร่าง" onSubmit={onSubmit} />);
+    const priceInput = screen.getByLabelText(/^ราคา/);
+    expect(priceInput.getAttribute("inputmode")).toBe("decimal");
+    await userEvent.type(screen.getByLabelText(/^ชื่อสินค้า/), "แก้วเก็บอุณหภูมิ");
+    await userEvent.type(priceInput, "350");
+    await userEvent.click(screen.getByRole("button", { name: "บันทึกฉบับร่าง" }));
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ title: "แก้วเก็บอุณหภูมิ", price: "350", availability: "in_stock" })),
+    );
   });
 });
 

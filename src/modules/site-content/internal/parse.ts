@@ -19,6 +19,33 @@ const text = (label: string, max: number) =>
     .min(1, `กรุณากรอก${label}`)
     .max(max, `${label}ยาวเกิน ${max} ตัวอักษร`);
 
+const optionalNullable = (label: string, max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `${label}ยาวเกิน ${max} ตัวอักษร`)
+    .transform((value) => (value === "" ? null : value));
+
+const moneyField = (label: string) =>
+  z
+    .string()
+    .trim()
+    .transform((value, ctx) => {
+      const cleaned = value.replace(/,/g, "");
+      if (cleaned === "") {
+        ctx.addIssue({ code: "custom", message: `กรุณากรอก${label}` });
+        return z.NEVER;
+      }
+      const match = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(cleaned);
+      if (!match) {
+        ctx.addIssue({ code: "custom", message: `${label}ต้องเป็นตัวเลขไม่ติดลบ ทศนิยมไม่เกิน 2 ตำแหน่ง` });
+        return z.NEVER;
+      }
+      const intPart = match[1].replace(/^0+(?=\d)/, "");
+      const fracPart = (match[2] ?? "").padEnd(2, "0");
+      return `${intPart}.${fracPart}`;
+    });
+
 const intIn = (label: string, min: number, max: number) =>
   z
     .string()
@@ -152,10 +179,12 @@ function normalize(fields: FieldSpec[], values: FormValues): FormValues {
   return Object.fromEntries(fields.map((f) => [f.name, (values[f.name] ?? "").toString()]));
 }
 
+const isAlbumKind = (kind: ContentKind): boolean => kind === "projects" || kind === "news" || kind === "products";
+
 /** ค่าฟอร์มของเนื้อหาเฉพาะช่องของประเภทนั้น ตัดช่องว่างหัวท้าย ใช้เก็บเป็นฉบับแก้ไขแล้วตรวจซ้ำด้วย `parseContent` ตอนเผยแพร่ */
 export function normalizeContentValues(kind: ContentKind, values: FormValues): FormValues {
   const normalized = Object.fromEntries(Object.entries(normalize(KIND_SPECS[kind].fields, values)).map(([name, value]) => [name, value.trim()]));
-  if (kind === "projects" || kind === "news") normalized.coverMediaId = (values.coverMediaId ?? "").trim();
+  if (isAlbumKind(kind)) normalized.coverMediaId = (values.coverMediaId ?? "").trim();
   return normalized;
 }
 
@@ -200,6 +229,22 @@ function schemaFor(kind: ContentKind) {
           sortOrder: intIn("ลำดับแสดง", -9999, 9999),
         })
         .transform((v) => v as Record<string, unknown>);
+    case "products":
+      return z
+        .object({
+          title: text("ชื่อสินค้า", 150),
+          sku: optionalNullable("รหัสสินค้า", 50),
+          category: optionalNullable("หมวดหมู่", 60),
+          price: moneyField("ราคา"),
+          availability: oneOf("สถานะสินค้า", ["in_stock", "out_of_stock"]),
+          isNew: checkbox,
+          summary: optional("คำอธิบายสั้น", 300),
+          body: optional("รายละเอียดสินค้า", 8000),
+          coverMediaId: mediaId("ภาพปก"),
+          galleryMediaIds: galleryIds("อัลบั้มภาพสินค้า"),
+          sortOrder: intIn("ลำดับแสดง", -9999, 9999),
+        })
+        .transform((v) => v as Record<string, unknown>);
     case "testimonials":
       return z
         .object({
@@ -239,11 +284,11 @@ function schemaFor(kind: ContentKind) {
 /** ตรวจค่าจากฟอร์มของเนื้อหา แล้วคืนข้อมูลพร้อมบันทึกลงตาราง (ไม่รวมคอลัมน์สถานะ) */
 export function parseContent(kind: ContentKind, values: FormValues): Record<string, unknown> {
   const normalized = normalize(KIND_SPECS[kind].fields, values);
-  if (kind === "projects" || kind === "news") normalized.coverMediaId = (values.coverMediaId ?? "").trim();
+  if (isAlbumKind(kind)) normalized.coverMediaId = (values.coverMediaId ?? "").trim();
   const result = schemaFor(kind).safeParse(normalized);
   if (!result.success) throw new SiteContentError("INVALID_INPUT", firstIssue(result.error));
   const data = result.data;
-  if (kind === "projects" || kind === "news") {
+  if (isAlbumKind(kind)) {
     const ids = data.galleryMediaIds as string[];
     const cover = data.coverMediaId as string | null;
     if (ids.length === 0) data.coverMediaId = null;
@@ -262,6 +307,7 @@ export function parseContent(kind: ContentKind, values: FormValues): Record<stri
 export const MEDIA_FIELDS: Record<ContentKind, string[]> = {
   projects: ["coverMediaId", "galleryMediaIds"],
   news: ["coverMediaId", "galleryMediaIds"],
+  products: ["coverMediaId", "galleryMediaIds"],
   testimonials: [],
   sponsors: ["logoMediaId"],
   // ภาพของหนังสือมาจากงานอัปโหลดที่เสร็จแล้ว (ตรวจตอนแปลง uploadId เป็นรายการหน้า) ไม่ใช่ช่องภาพเดี่ยว

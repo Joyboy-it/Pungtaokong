@@ -214,9 +214,12 @@ export function PdfPagesField({ field, value, onChange, disabled, error, id, api
 
   return (
     <div className={styles.image}>
-      <label htmlFor={inputId} className={styles.imageLabel}>
-        {field.required ? `${field.label} (ต้องกรอก)` : field.label}
-      </label>
+      <div className={styles.imageHeader}>
+        <label htmlFor={inputId} className={styles.imageLabel}>
+          {field.required ? `${field.label} (ต้องกรอก)` : field.label}
+        </label>
+        <span className={styles.mediaCountPill}>{value ? "แนบไฟล์แล้ว" : "PDF สูงสุด 1,000 หน้า"}</span>
+      </div>
       <p id={noteId} className={styles.note}>
         {field.hint}
       </p>
@@ -228,11 +231,11 @@ export function PdfPagesField({ field, value, onChange, disabled, error, id, api
           </Banner>
           {coverThumb ? (
             // eslint-disable-next-line @next/next/no-img-element -- ภาพตัวอย่างจากเส้นทางที่ตรวจสิทธิ์ ไม่ผ่าน next/image
-            <img className={styles.preview} src={`/app/site/media/${coverThumb}`} alt="หน้าแรกของหนังสือที่อัปโหลดแล้ว" />
+            <img className={styles.imagePreview} src={`/app/site/media/${coverThumb}`} alt="หน้าแรกของหนังสือที่อัปโหลดแล้ว" />
           ) : null}
           <div className={styles.actions}>
             <a className={styles.pdfLink} href={`/app/site/book-uploads/${value}/source`} download>
-              <Download size={24} strokeWidth={2} aria-hidden="true" />
+              <Download size={18} strokeWidth={2} aria-hidden="true" />
               ดาวน์โหลดต้นฉบับ PDF (เจ้าหน้าที่เท่านั้น)
             </a>
             <Button variant="secondary" icon={Trash2} disabled={disabled} onClick={() => onChange("")}>
@@ -248,20 +251,22 @@ export function PdfPagesField({ field, value, onChange, disabled, error, id, api
         </Banner>
       ) : null}
 
-      <input
-        ref={input}
-        id={inputId}
-        type="file"
-        accept="application/pdf,.pdf"
-        className={styles.fileInput}
-        aria-describedby={error ? `${errorId} ${noteId}` : noteId}
-        aria-invalid={error ? true : undefined}
-        disabled={disabled || busy}
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) void run(file);
-        }}
-      />
+      <div className={styles.fileDropBox}>
+        <input
+          ref={input}
+          id={inputId}
+          type="file"
+          accept="application/pdf,.pdf"
+          className={styles.fileInput}
+          aria-describedby={error ? `${errorId} ${noteId}` : noteId}
+          aria-invalid={error ? true : undefined}
+          disabled={disabled || busy}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void run(file);
+          }}
+        />
+      </div>
 
       {busy ? (
         <div className={styles.progressGroup} role="group" aria-label="ความคืบหน้าการอัปโหลดหนังสือ">

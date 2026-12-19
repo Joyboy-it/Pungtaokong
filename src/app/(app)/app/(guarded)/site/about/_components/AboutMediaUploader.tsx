@@ -48,41 +48,46 @@ export function AboutMediaUploader({
 
   return (
     <div className={styles.imageBox}>
-      <label htmlFor={inputId} className={siteStyles.imageLabel}>
-        {label}
-      </label>
+      <div className={siteStyles.imageHeader}>
+        <label htmlFor={inputId} className={siteStyles.imageLabel}>
+          {label}
+        </label>
+        <span className={siteStyles.mediaCountPill}>{value ? "มีภาพแล้ว" : "ยังไม่มีภาพ"}</span>
+      </div>
       <p id={noteId} className={siteStyles.note}>
         ไฟล์ JPG, PNG หรือ WebP ขนาดไม่เกิน 5 MB{hint ? ` · ${hint}` : ""}
       </p>
       {value ? (
-        // eslint-disable-next-line @next/next/no-img-element -- ภาพตัวอย่างจากเส้นทางสื่อสำหรับเจ้าหน้าที่
-        <img className={styles.imagePreview} src={`/app/site/media/${value}`} alt={`ตัวอย่าง${label}`} />
+        <div className={siteStyles.singlePreviewWrap}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- ภาพตัวอย่างจากเส้นทางสื่อสำหรับเจ้าหน้าที่ */}
+          <img className={styles.imagePreview} src={`/app/site/media/${value}`} alt={`ตัวอย่าง${label}`} />
+          <div>
+            <Button variant="secondary" icon={ImageOff} disabled={disabled || uploading} onClick={() => onChange(null)}>
+              เอาภาพออก
+            </Button>
+          </div>
+        </div>
       ) : null}
-      <input
-        ref={inputRef}
-        id={inputId}
-        type="file"
-        accept={ACCEPT}
-        className={styles.fileInput}
-        aria-describedby={error ? `${inputId}-error ${noteId}` : noteId}
-        disabled={disabled || uploading}
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) void upload(file);
-        }}
-      />
-      {uploading ? <p role="status">กำลังอัปโหลดภาพ กรุณารอสักครู่</p> : null}
+      <div className={siteStyles.fileDropBox}>
+        <input
+          ref={inputRef}
+          id={inputId}
+          type="file"
+          accept={ACCEPT}
+          className={styles.fileInput}
+          aria-describedby={error ? `${inputId}-error ${noteId}` : noteId}
+          disabled={disabled || uploading}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void upload(file);
+          }}
+        />
+      </div>
+      {uploading ? <p role="status" className={siteStyles.note}>กำลังอัปโหลดภาพ กรุณารอสักครู่</p> : null}
       {error ? (
         <p id={`${inputId}-error`} role="alert" className={siteStyles.fieldError}>
           {error}
         </p>
-      ) : null}
-      {value ? (
-        <div>
-          <Button variant="secondary" icon={ImageOff} disabled={disabled || uploading} onClick={() => onChange(null)}>
-            เอาภาพออก
-          </Button>
-        </div>
       ) : null}
     </div>
   );

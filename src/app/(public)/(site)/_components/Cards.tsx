@@ -1,9 +1,11 @@
-import { ChevronRight, Heart } from "lucide-react";
+import { ChevronRight, Heart, PackageX, ShoppingBag, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { formatDate } from "@/i18n";
+import { formatThbPrice } from "@/modules/site-content";
 import type {
   PublicBookCard,
   PublicNews,
+  PublicProduct,
   PublicProject,
   PublicSponsor,
   PublicTestimonial,
@@ -34,7 +36,7 @@ export function ProjectCard({ project }: { project: PublicProject }) {
       <p className={styles.progressText}>
         ความคืบหน้า {project.progress}% · {STATE_LABEL[project.state]}
       </p>
-      <span className={styles.more}>
+      <span className={styles.more} data-more="">
         ดูรายละเอียด
         <ChevronRight size={24} strokeWidth={2} aria-hidden="true" />
       </span>
@@ -60,11 +62,56 @@ export function NewsCard({ item }: { item: PublicNews }) {
 export function BookCard({ book }: { book: PublicBookCard }) {
   return (
     <Link href={`/books/${book.slug}`} className={styles.projectCard}>
-      <MediaImage id={book.coverMediaId} alt={`ปกหนังสือ ${book.title}`} className={styles.bookCover} />
+      <span className={styles.imageFrame} data-frame="">
+        <MediaImage id={book.coverMediaId} alt={`ปกหนังสือ ${book.title}`} className={styles.bookCover} />
+      </span>
       <time dateTime={book.date}>{thaiDate(book.date)}</time>
       <h3>{book.title}</h3>
-      <span className={styles.more}>
+      <span className={styles.more} data-more="">
         อ่านแบบพลิกหน้า ({book.pageCount} หน้า)
+        <ChevronRight size={24} strokeWidth={2} aria-hidden="true" />
+      </span>
+    </Link>
+  );
+}
+
+export function ProductCard({ product }: { product: PublicProduct }) {
+  return (
+    <Link href={`/products/${product.slug}`} className={`${styles.projectCard} ${styles.productCard}`}>
+      {product.coverMediaId ? (
+        <span className={styles.imageFrame} data-frame="">
+          {/* eslint-disable-next-line @next/next/no-img-element -- ภาพจากเส้นทาง /media ที่ตรวจสิทธิ์เอง ไม่ผ่านตัวปรับขนาดของ next/image */}
+          <img src={`/media/${product.coverMediaId}`} alt={product.title} loading="lazy" decoding="async" className={styles.productCover} />
+        </span>
+      ) : (
+        <span className={styles.productPlaceholder} aria-hidden="true">
+          <ShoppingBag size={36} strokeWidth={1.6} />
+        </span>
+      )}
+      {product.isNew || product.availability === "out_of_stock" || product.category ? (
+        <div className={styles.productMetaRow}>
+          {product.isNew ? (
+            <span className={styles.productBadgeNew} data-badge-new="">
+              <Sparkles size={14} strokeWidth={2.2} aria-hidden="true" />
+              สินค้าใหม่
+            </span>
+          ) : null}
+          {product.availability === "out_of_stock" ? (
+            <span className={styles.productBadgeOut}>
+              <PackageX size={14} strokeWidth={2.2} aria-hidden="true" />
+              สินค้าหมด
+            </span>
+          ) : null}
+          {product.category ? <span className={styles.productCategory}>{product.category}</span> : null}
+        </div>
+      ) : null}
+      <h3>{product.title}</h3>
+      {product.sku ? <p className={styles.productSku}>รหัส {product.sku}</p> : null}
+      <p className={styles.productPrice} data-price="">
+        {formatThbPrice(product.price)} <span className={styles.productUnit}>บาท</span>
+      </p>
+      <span className={styles.more} data-more="">
+        ดูรายละเอียด
         <ChevronRight size={24} strokeWidth={2} aria-hidden="true" />
       </span>
     </Link>
@@ -74,9 +121,9 @@ export function BookCard({ book }: { book: PublicBookCard }) {
 export function TestimonialCard({ item }: { item: PublicTestimonial }) {
   return (
     <figure className={styles.quote}>
-      <div className={styles.quoteMark} aria-hidden="true">
+      <div className={styles.quoteMark} data-quote-mark="" aria-hidden="true">
         <span />
-        <Heart className={styles.quoteHeart} size={18} strokeWidth={2} fill="currentColor" aria-hidden="true" />
+        <Heart className={styles.quoteHeart} data-quote-heart="" size={18} strokeWidth={2} fill="currentColor" aria-hidden="true" />
         <span />
       </div>
       <blockquote>{item.quote}</blockquote>

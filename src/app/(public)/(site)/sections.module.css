@@ -1220,3 +1220,87 @@
   border-radius: var(--radius-control);
   background: var(--color-muted);
 }
+
+/* การ์ดสินค้า */
+.productCard {
+  height: 100%;
+}
+
+.productCover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-control);
+  background: #ffffff;
+}
+
+.productPlaceholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-control);
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
+}
+
+.productMetaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.productBadgeNew,
+.productBadgeOut,
+.productCategory {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.productBadgeNew {
+  border: 1px solid var(--site-brand);
+  background: var(--site-brand-soft);
+  color: var(--site-brand);
+}
+
+.productBadgeOut {
+  border: 1px solid var(--color-destructive);
+  background: #fef2f2;
+  color: var(--color-destructive);
+}
+
+.productCategory {
+  border: 1px solid var(--color-divider);
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
+}
+
+.productSku {
+  color: var(--color-muted-foreground);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.productPrice {
+  margin-top: auto;
+  padding-top: var(--space-xs);
+  color: var(--site-brand);
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.productUnit {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}

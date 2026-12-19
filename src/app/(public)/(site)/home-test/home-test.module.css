@@ -157,6 +157,8 @@
 }
 
 .heroDonate {
+  position: relative;
+  overflow: hidden;
   min-height: 72px;
   padding: 0 32px;
   font-size: var(--fs-h3);
@@ -213,8 +215,18 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   text-align: center;
+}
+
+.statItem::after {
+  content: "";
+  width: 32px;
+  height: 3px;
+  margin-top: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--site-gold), var(--site-gold-line));
+  transform-origin: center;
 }
 
 .statValue {
@@ -239,6 +251,61 @@
   border-radius: 24px;
 }
 
+/* โซนสินค้าใหม่บนหน้าแรก */
+.productSection {
+  background: radial-gradient(ellipse 68% 52% at 50% 0%, rgb(255 243 207 / 0.45), transparent 72%);
+}
+
+.productItem > * {
+  position: relative;
+  overflow: hidden;
+}
+
+.productItem > *::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--site-gold), var(--site-brand), var(--site-gold));
+  transform: scaleX(0);
+  transform-origin: center;
+  pointer-events: none;
+}
+
+.productItem [data-frame] {
+  position: relative;
+}
+
+/* โครงการ ข่าว หนังสือ: กรอบตัดขอบและแถบเน้นทอง-แดงด้านบนเหมือนโซนสินค้าใหม่ */
+.showcaseItem > * {
+  position: relative;
+  overflow: hidden;
+}
+
+.showcaseItem > *::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--site-gold), var(--site-brand), var(--site-gold));
+  transform: scaleX(0);
+  transform-origin: center;
+  pointer-events: none;
+}
+
+.showcaseItem [data-frame] {
+  position: relative;
+}
+
+.showcaseItem [data-progress] {
+  position: relative;
+  overflow: hidden;
+}
+
 .newsBoard {
   display: grid;
   gap: 48px;
@@ -261,6 +328,8 @@
 
 /* วิธีมีส่วนร่วม */
 .wayCard {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -271,6 +340,19 @@
   color: var(--color-foreground);
   text-decoration: none;
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
+}
+
+.wayCard::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--site-gold-deep), var(--site-gold-line), var(--site-gold-deep));
+  transform: scaleX(0);
+  transform-origin: center;
+  pointer-events: none;
 }
 
 .wayCard h3,
@@ -320,6 +402,10 @@
   }
 
   .cols3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cols4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -376,6 +462,10 @@
 
   .cols3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .cols4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .grid {
@@ -436,6 +526,57 @@
 
   .heroPhoto::before {
     animation: outline 1000ms var(--ease) 500ms both;
+    transition: transform 350ms var(--ease);
+  }
+
+  .heroPhoto:hover::before {
+    transform: translate3d(-4px, 4px, 0);
+  }
+
+  .heroFrame::after {
+    content: "";
+    position: absolute;
+    inset: -12% -25%;
+    background: linear-gradient(110deg, transparent 32%, rgb(255 250 232 / 0.58) 50%, transparent 68%);
+    transform: translate3d(-135%, 0, 0);
+    animation: product-sheen 1050ms var(--ease) 680ms 1 both;
+    pointer-events: none;
+  }
+
+  .heroDonate {
+    transition:
+      transform 240ms var(--ease),
+      box-shadow 260ms ease,
+      background-color 180ms ease;
+  }
+
+  .heroDonate::after {
+    content: "";
+    position: absolute;
+    inset: -12% -30%;
+    background: linear-gradient(110deg, transparent 34%, rgb(255 255 255 / 0.5) 50%, transparent 66%);
+    transform: translate3d(-135%, 0, 0);
+    pointer-events: none;
+  }
+
+  .heroDonate:hover,
+  .heroDonate:focus-visible {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 26px rgb(138 95 10 / 0.32);
+  }
+
+  .heroDonate:hover::after,
+  .heroDonate:focus-visible::after {
+    animation: product-sheen-hover 680ms var(--ease) 1;
+  }
+
+  .heroDonate svg {
+    transition: transform 280ms var(--ease);
+  }
+
+  .heroDonate:hover svg,
+  .heroDonate:focus-visible svg {
+    transform: scale(1.1) rotate(-6deg);
   }
 
   /* เลื่อนถึงแล้วเล่น: จุดเริ่มของแต่ละเอฟเฟกต์ */
@@ -520,6 +661,338 @@
     transform: scale(1.05);
   }
 
+  /* แอนิเมชันโซนสินค้าใหม่: เลื่อนถึงแล้วเล่นทีละจังหวะ (ไม่วนซ้ำ) + ลูกเล่นเมื่อ hover/โฟกัส */
+  .page[data-motion="js"] .productItem[data-reveal][data-state] {
+    transition:
+      opacity 700ms var(--ease) var(--reveal-delay, 0ms),
+      transform 750ms cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+  }
+
+  .page[data-motion="js"] .productItem[data-reveal][data-state="hidden"] {
+    opacity: 0;
+    transform: translate3d(0, 40px, 0) scale(0.95);
+  }
+
+  .productItem[data-state] [data-frame] img {
+    transition:
+      transform 850ms var(--ease) calc(var(--reveal-delay, 0ms) + 80ms),
+      opacity 650ms var(--ease) calc(var(--reveal-delay, 0ms) + 80ms);
+  }
+
+  .productItem[data-state="hidden"] [data-frame] img {
+    opacity: 0.65;
+    transform: scale(1.1);
+  }
+
+  .productItem [data-frame]::before,
+  .productItem [data-frame]::after {
+    content: "";
+    position: absolute;
+    inset: -12% -25%;
+    background: linear-gradient(110deg, transparent 32%, rgb(255 250 232 / 0.72) 50%, transparent 68%);
+    transform: translate3d(-135%, 0, 0);
+    pointer-events: none;
+  }
+
+  .productItem[data-state="shown"] [data-frame]::before {
+    animation: product-sheen 900ms var(--ease) calc(var(--reveal-delay, 0ms) + 260ms) 1 both;
+  }
+
+  .productItem:hover [data-frame]::after,
+  .productItem:focus-within [data-frame]::after {
+    animation: product-sheen-hover 650ms var(--ease) 1;
+  }
+
+  .productItem[data-state] [data-badge-new] {
+    transition:
+      opacity 500ms var(--ease) calc(var(--reveal-delay, 0ms) + 200ms),
+      transform 520ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--reveal-delay, 0ms) + 200ms);
+  }
+
+  .productItem[data-state="hidden"] [data-badge-new] {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.8);
+  }
+
+  .productItem[data-state] [data-price] {
+    transition:
+      opacity 550ms var(--ease) calc(var(--reveal-delay, 0ms) + 260ms),
+      transform 550ms var(--ease) calc(var(--reveal-delay, 0ms) + 260ms);
+  }
+
+  .productItem[data-state="hidden"] [data-price] {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+
+  .productItem > *::before {
+    transition: transform 320ms var(--ease);
+  }
+
+  .productItem:hover > *::before,
+  .productItem:focus-within > *::before {
+    transform: scaleX(1);
+  }
+
+  .productItem:hover > *,
+  .productItem:focus-within > * {
+    border-color: var(--site-brand);
+    box-shadow:
+      0 16px 32px rgb(127 29 29 / 0.16),
+      0 4px 12px rgb(185 138 30 / 0.2);
+  }
+
+  .productItem:hover [data-frame] img,
+  .productItem:focus-within [data-frame] img {
+    transform: scale(1.05);
+    transition: transform 380ms var(--ease) 0ms;
+  }
+
+  .productItem [data-badge-new] svg {
+    transition: transform 300ms var(--ease);
+  }
+
+  .productItem:hover [data-badge-new] svg,
+  .productItem:focus-within [data-badge-new] svg {
+    transform: rotate(15deg) scale(1.12);
+  }
+
+  .productItem [data-more] svg,
+  .productSection .seeAll svg {
+    transition: transform 250ms var(--ease);
+  }
+
+  .productItem:hover [data-more] svg,
+  .productItem:focus-within [data-more] svg {
+    transform: translateX(5px);
+  }
+
+  .productSection .seeAll a:hover svg,
+  .productSection .seeAll a:focus-visible svg {
+    transform: translateX(4px);
+  }
+
+  /* แอนิเมชันตัวเลขผลงาน (Stats) */
+  .page[data-motion="js"] .stats[data-reveal][data-state="hidden"] {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0) scale(0.98);
+  }
+
+  .statItem .statValue {
+    transition: transform 260ms var(--ease);
+  }
+
+  .statItem:hover .statValue {
+    transform: translateY(-3px) scale(1.04);
+  }
+
+  .statItem::after {
+    transition: transform 600ms var(--ease) calc(var(--reveal-delay, 0ms) + 260ms);
+  }
+
+  .statItem[data-state="hidden"]::after {
+    transform: scaleX(0);
+  }
+
+  /* แอนิเมชันโครงการเด่น ข่าวสาร และวารสาร/หนังสือ (.showcaseItem) */
+  .page[data-motion="js"] .showcaseItem[data-reveal][data-state] {
+    transition:
+      opacity 700ms var(--ease) var(--reveal-delay, 0ms),
+      transform 750ms cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+  }
+
+  .page[data-motion="js"] .showcaseItem[data-reveal][data-state="hidden"] {
+    opacity: 0;
+    transform: translate3d(0, 36px, 0) scale(0.96);
+  }
+
+  .showcaseItem[data-state] [data-frame] img {
+    transition:
+      transform 850ms var(--ease) calc(var(--reveal-delay, 0ms) + 80ms),
+      opacity 650ms var(--ease) calc(var(--reveal-delay, 0ms) + 80ms);
+  }
+
+  .showcaseItem[data-state="hidden"] [data-frame] img {
+    opacity: 0.7;
+    transform: scale(1.08);
+  }
+
+  .showcaseItem [data-frame]::before,
+  .showcaseItem [data-frame]::after {
+    content: "";
+    position: absolute;
+    inset: -12% -25%;
+    background: linear-gradient(110deg, transparent 32%, rgb(255 250 232 / 0.65) 50%, transparent 68%);
+    transform: translate3d(-135%, 0, 0);
+    pointer-events: none;
+  }
+
+  .showcaseItem[data-state="shown"] [data-frame]::before {
+    animation: product-sheen 900ms var(--ease) calc(var(--reveal-delay, 0ms) + 240ms) 1 both;
+  }
+
+  .showcaseItem:hover [data-frame]::after,
+  .showcaseItem:focus-within [data-frame]::after {
+    animation: product-sheen-hover 650ms var(--ease) 1;
+  }
+
+  .showcaseItem > *::before {
+    transition: transform 320ms var(--ease);
+  }
+
+  .showcaseItem:hover > *::before,
+  .showcaseItem:focus-within > *::before {
+    transform: scaleX(1);
+  }
+
+  .showcaseItem:hover > *,
+  .showcaseItem:focus-within > * {
+    border-color: var(--site-brand);
+    box-shadow:
+      0 16px 32px rgb(127 29 29 / 0.16),
+      0 4px 12px rgb(185 138 30 / 0.18);
+  }
+
+  .showcaseItem:hover [data-frame] img,
+  .showcaseItem:focus-within [data-frame] img {
+    transform: scale(1.05);
+    transition: transform 380ms var(--ease) 0ms;
+  }
+
+  /* แถบความคืบหน้าโครงการ: แสงประกายวิ่งผ่านหนึ่งครั้งเมื่อเติมเสร็จ */
+  .showcaseItem [data-progress]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 20%, rgb(255 255 255 / 0.55) 50%, transparent 80%);
+    transform: translate3d(-120%, 0, 0);
+    pointer-events: none;
+  }
+
+  .showcaseItem[data-state="shown"] [data-progress]::after {
+    animation: product-sheen 850ms var(--ease) calc(var(--reveal-delay, 0ms) + 650ms) 1 both;
+  }
+
+  /* หนังสือ: เอียงรับเล็กน้อยเมื่อ hover/โฟกัส */
+  .bookItem:hover [data-frame] img,
+  .bookItem:focus-within [data-frame] img {
+    transform: scale(1.04) rotate(-1deg);
+  }
+
+  /* แอนิเมชันวิธีมีส่วนร่วม (.wayItem / .wayCard) */
+  .wayCard::before {
+    transition: transform 320ms var(--ease);
+  }
+
+  .wayCard:hover::before,
+  .wayCard:focus-visible::before {
+    transform: scaleX(1);
+  }
+
+  .wayItem[data-state] .wayIcon {
+    transition:
+      opacity 520ms var(--ease) calc(var(--reveal-delay, 0ms) + 180ms),
+      transform 560ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--reveal-delay, 0ms) + 180ms),
+      box-shadow 260ms ease;
+  }
+
+  .wayItem[data-state="hidden"] .wayIcon {
+    opacity: 0;
+    transform: scale(0.65) rotate(-12deg);
+  }
+
+  .wayCard:hover .wayIcon,
+  .wayCard:focus-visible .wayIcon {
+    transform: scale(1.1) rotate(-6deg);
+    box-shadow: 0 0 0 6px rgb(217 180 90 / 0.28);
+    transition:
+      transform 280ms var(--ease) 0ms,
+      box-shadow 280ms ease 0ms;
+  }
+
+  /* แอนิเมชันเสียงผู้รับประโยชน์ (.quoteItem) */
+  .page[data-motion="js"] .quoteItem[data-reveal][data-state="hidden"] {
+    opacity: 0;
+    transform: translate3d(0, 32px, 0) scale(0.96);
+  }
+
+  .quoteItem [data-quote-mark] > span {
+    transform-origin: right center;
+    transition: transform 650ms var(--ease) calc(var(--reveal-delay, 0ms) + 220ms);
+  }
+
+  .quoteItem [data-quote-mark] > span:last-child {
+    transform-origin: left center;
+  }
+
+  .quoteItem[data-state="hidden"] [data-quote-mark] > span {
+    transform: scaleX(0);
+  }
+
+  .quoteItem [data-quote-heart] {
+    transition:
+      opacity 500ms var(--ease) calc(var(--reveal-delay, 0ms) + 160ms),
+      transform 520ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--reveal-delay, 0ms) + 160ms);
+  }
+
+  .quoteItem[data-state="hidden"] [data-quote-heart] {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+
+  .quoteItem:hover > *,
+  .quoteItem:focus-within > * {
+    border-color: var(--site-gold);
+    box-shadow:
+      0 14px 28px rgb(138 95 10 / 0.16),
+      0 4px 12px rgb(185 138 30 / 0.18);
+  }
+
+  .quoteItem:hover [data-quote-heart],
+  .quoteItem:focus-within [data-quote-heart] {
+    transform: scale(1.18);
+    transition: transform 260ms var(--ease) 0ms;
+  }
+
+  /* แอนิเมชันผู้สนับสนุนหลัก (.sponsorItem) */
+  .page[data-motion="js"] .sponsorItem[data-reveal][data-state="hidden"] {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0) scale(0.95);
+  }
+
+  .sponsorItem:hover > *,
+  .sponsorItem:focus-within > * {
+    transform: translateY(-5px);
+    border-color: var(--site-gold);
+    box-shadow: 0 12px 24px rgb(138 95 10 / 0.16);
+  }
+
+  .sponsorItem:hover [data-frame] img,
+  .sponsorItem:focus-within [data-frame] img {
+    transform: scale(1.04);
+  }
+
+  /* ลูกศรลิงก์ "ดูรายละเอียด" และปุ่ม "ดูทั้งหมด" ทุกส่วนบนหน้าแรก */
+  .page [data-more] svg,
+  .seeAll svg,
+  .seeAllPlain svg {
+    transition: transform 250ms var(--ease);
+  }
+
+  .cardItem:hover [data-more] svg,
+  .cardItem:focus-within [data-more] svg,
+  .wayCard:hover [data-more] svg,
+  .wayCard:focus-visible [data-more] svg {
+    transform: translateX(5px);
+  }
+
+  .seeAll a:hover svg,
+  .seeAll a:focus-visible svg,
+  .seeAllPlain a:hover svg,
+  .seeAllPlain a:focus-visible svg {
+    transform: translateX(4px);
+  }
+
   /* โหมดเทียบ (?motion=css): CSS ล้วน ไม่ใช้ JavaScript */
   @supports (animation-timeline: view()) {
     .page[data-motion="css"] [data-reveal] {
@@ -585,5 +1058,37 @@
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+@keyframes product-sheen {
+  0% {
+    opacity: 0;
+    transform: translate3d(-135%, 0, 0);
+  }
+
+  20% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(135%, 0, 0);
+  }
+}
+
+@keyframes product-sheen-hover {
+  0% {
+    opacity: 0;
+    transform: translate3d(-135%, 0, 0);
+  }
+
+  25% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(135%, 0, 0);
   }
 }

@@ -30,7 +30,7 @@ import HomePage from "@/app/(public)/(site)/page";
 import styles from "@/app/(public)/(site)/site.module.css";
 import * as data from "@/app/(public)/(site)/site-data";
 import { sitemapPaths } from "@/app/sitemap";
-import { BOOKS, NEWS, PROJECTS } from "../helpers/site-fixtures";
+import { BOOKS, NEWS, PRODUCTS, PROJECTS } from "../helpers/site-fixtures";
 
 afterEach(() => {
   consent.value = undefined;
@@ -179,10 +179,15 @@ describe("site shell", () => {
   it("has no dead internal link: every href is a built page or the sign-in page", async () => {
     const { container } = await renderSite();
     const known = new Set([
-      ...sitemapPaths({ projects: PROJECTS.map((p) => p.slug), news: NEWS.map((n) => n.slug), books: BOOKS.map((b) => b.slug) }),
+      ...sitemapPaths({
+        projects: PROJECTS.map((p) => p.slug),
+        news: NEWS.map((n) => n.slug),
+        books: BOOKS.map((b) => b.slug),
+        products: PRODUCTS.map((p) => p.slug),
+      }),
       "/login",
     ]);
-    const hrefs = [...container.querySelectorAll("a[href^='/']")].map((a) => a.getAttribute("href") ?? "");
+    const hrefs = [...container.querySelectorAll("a[href^='/']")].map((a) => (a.getAttribute("href") ?? "").split("?")[0]);
     expect(hrefs.length).toBeGreaterThan(0);
     for (const href of hrefs) expect(known.has(href), href).toBe(true);
   });

@@ -5,6 +5,7 @@ import type {
   PublicBookCard,
   PublicNews,
   PublicPage,
+  PublicProduct,
   PublicProject,
   PublicSponsor,
   PublicTestimonial,
@@ -13,7 +14,7 @@ import { LinkButton } from "@/ui/LinkButton";
 import type { SiteConfig } from "../../config";
 import { HERO, WAYS } from "../../content";
 import { DONATE_HREF } from "../../site-nav";
-import { BookCard, NewsCard, ProjectCard, TestimonialCard } from "../../_components/Cards";
+import { BookCard, NewsCard, ProductCard, ProjectCard, TestimonialCard } from "../../_components/Cards";
 import { CountUp } from "../../_components/CountUp";
 import { FacebookFeed } from "../../_components/FacebookFeed";
 import { HomeSponsorCard } from "../../_components/HomeSections";
@@ -23,7 +24,7 @@ import shell from "../../site.module.css";
 import styles from "../home-test.module.css";
 import { reveal } from "../reveal";
 
-const COUNT = { projects: 3, news: 4, books: 3, testimonials: 3 } as const;
+const COUNT = { projects: 3, news: 4, books: 3, products: 4, testimonials: 3 } as const;
 const WAY_ICONS = [HeartHandshake, Users, Handshake] as const;
 
 function Title({ id, children }: { id: string; children: React.ReactNode }) {
@@ -89,9 +90,9 @@ export function TestStats({ stats }: { stats: SiteConfig["stats"] }) {
   if (stats.length === 0) return null;
   return (
     <section className={`${styles.wrap} ${styles.statsWrap}`} aria-label="ตัวเลขผลงาน">
-      <ul className={styles.stats}>
+      <ul className={styles.stats} {...reveal("up")}>
         {stats.map((s, index) => (
-          <li key={s.label} {...reveal("up", index)}>
+          <li key={s.label} className={styles.statItem} {...reveal("up", index)}>
             <span className={styles.statValue}>
               <CountUp value={s.value} /> {s.unit ? <span className={styles.statUnit}>{s.unit}</span> : null}
             </span>
@@ -111,7 +112,7 @@ export function TestProjects({ projects }: { projects: PublicPage<PublicProject>
         <Title id="t-projects">โครงการเด่น</Title>
         <ul className={`${styles.grid} ${styles.cols3}`}>
           {projects.items.slice(0, COUNT.projects).map((p, index) => (
-            <li key={p.slug} className={styles.cardItem} {...reveal("up", index)}>
+            <li key={p.slug} className={`${styles.cardItem} ${styles.showcaseItem}`} {...reveal("up", index)}>
               <ProjectCard project={p} />
             </li>
           ))}
@@ -139,18 +140,16 @@ export function TestNews({
     <section className={styles.section} aria-labelledby={hasNews ? "t-news" : "facebook-feed"}>
       <div className={`${styles.wrap} ${hasNews && facebook ? styles.newsBoard : ""}`}>
         {hasNews ? (
-          <div className={styles.newsMain} {...reveal("left")}>
-            <h2 id="t-news" className={styles.title}>
-              ข่าวและกิจกรรมล่าสุด
-            </h2>
+          <div className={styles.newsMain}>
+            <Title id="t-news">ข่าวและกิจกรรมล่าสุด</Title>
             <ul className={`${styles.grid} ${styles.cols2}`}>
-              {news.items.slice(0, COUNT.news).map((n) => (
-                <li key={n.slug} className={styles.cardItem}>
+              {news.items.slice(0, COUNT.news).map((n, index) => (
+                <li key={n.slug} className={`${styles.cardItem} ${styles.showcaseItem}`} {...reveal("up", index)}>
                   <NewsCard item={n} />
                 </li>
               ))}
             </ul>
-            <div className={styles.seeAllPlain}>
+            <div className={styles.seeAllPlain} {...reveal("up")}>
               <LinkButton href="/news" variant="secondary" icon={ArrowRight}>
                 ดูข่าวทั้งหมด
               </LinkButton>
@@ -175,7 +174,7 @@ export function TestBooks({ books }: { books: PublicPage<PublicBookCard> }) {
         <Title id="t-books">วารสารและหนังสือ</Title>
         <ul className={`${styles.grid} ${styles.cols3}`}>
           {books.items.slice(0, COUNT.books).map((book, index) => (
-            <li key={book.slug} className={styles.cardItem} {...reveal("up", index)}>
+            <li key={book.slug} className={`${styles.cardItem} ${styles.showcaseItem} ${styles.bookItem}`} {...reveal("up", index)}>
               <BookCard book={book} />
             </li>
           ))}
@@ -195,14 +194,18 @@ export function TestWays() {
           {WAYS.map((w, index) => {
             const Icon = WAY_ICONS[index % WAY_ICONS.length] ?? HeartHandshake;
             return (
-              <li key={w.title} {...reveal(index === 0 ? "left" : index === WAYS.length - 1 ? "right" : "up", index)}>
+              <li
+                key={w.title}
+                className={styles.wayItem}
+                {...reveal(index === 0 ? "left" : index === WAYS.length - 1 ? "right" : "up", index)}
+              >
                 <Link href={w.href} className={styles.wayCard}>
                   <span className={styles.wayIcon} aria-hidden="true">
                     <Icon size={32} strokeWidth={2} />
                   </span>
                   <h3>{w.title}</h3>
                   <p>{w.help}</p>
-                  <span className={sections.more}>
+                  <span className={sections.more} data-more="">
                     {w.cta}
                     <ChevronRight size={24} strokeWidth={2} aria-hidden="true" />
                   </span>
@@ -211,6 +214,25 @@ export function TestWays() {
             );
           })}
         </ul>
+      </div>
+    </section>
+  );
+}
+
+export function TestNewProducts({ products }: { products: PublicPage<PublicProduct> }) {
+  if (products.items.length === 0) return null;
+  return (
+    <section className={`${styles.section} ${styles.productSection}`} aria-labelledby="t-new-products">
+      <div className={styles.wrap}>
+        <Title id="t-new-products">สินค้าใหม่</Title>
+        <ul className={`${styles.grid} ${styles.cols4}`}>
+          {products.items.slice(0, COUNT.products).map((product, index) => (
+            <li key={product.slug} className={`${styles.cardItem} ${styles.productItem}`} {...reveal("up", index)}>
+              <ProductCard product={product} />
+            </li>
+          ))}
+        </ul>
+        <SeeAll href="/products?filter=new" label="ดูสินค้าใหม่ทั้งหมด" />
       </div>
     </section>
   );
@@ -225,7 +247,7 @@ export function TestTestimonials({ testimonials }: { testimonials: PublicPage<Pu
         <Title id="t-voices">เสียงจากผู้รับประโยชน์และผู้บริจาค</Title>
         <ul className={`${styles.grid} ${styles.cols3}`}>
           {shown.map((t, index) => (
-            <li key={t.id} className={styles.cardItem} {...reveal("up", index)}>
+            <li key={t.id} className={`${styles.cardItem} ${styles.quoteItem}`} {...reveal("up", index)}>
               <TestimonialCard item={t} />
             </li>
           ))}
@@ -244,7 +266,7 @@ export function TestSponsors({ sponsors }: { sponsors: PublicPage<PublicSponsor>
         <Title id="t-sponsors">ผู้สนับสนุนหลัก</Title>
         <ul className={`${styles.grid} ${styles.sponsors}`}>
           {sponsors.items.map((item, index) => (
-            <li key={`${item.id}-${index}`} className={styles.cardItem} {...reveal("up", index)}>
+            <li key={`${item.id}-${index}`} className={`${styles.cardItem} ${styles.sponsorItem}`} {...reveal("up", index % 5)}>
               <HomeSponsorCard item={item} />
             </li>
           ))}

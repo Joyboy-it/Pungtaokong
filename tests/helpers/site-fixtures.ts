@@ -6,6 +6,7 @@ import type {
   PublicBookCard,
   PublicNews,
   PublicPage,
+  PublicProduct,
   PublicProject,
   PublicSponsor,
   PublicTestimonial,
@@ -55,12 +56,42 @@ export const BOOK_CARDS: PublicBookCard[] = BOOKS.map((b) => ({
   pageCount: b.pageMediaIds.length,
 }));
 
+export const PRODUCTS: PublicProduct[] = [
+  {
+    slug: "pr1",
+    title: "แก้วเก็บอุณหภูมิ",
+    sku: "SJ-001",
+    category: "ของที่ระลึก",
+    price: "350.00",
+    summary: "แก้วสแตนเลสลายมูลนิธิ",
+    body: ["ขนาด 20 ออนซ์", "รายได้สมทบทุนมูลนิธิ"],
+    availability: "in_stock",
+    isNew: true,
+    coverMediaId: MEDIA(21),
+    galleryMediaIds: [MEDIA(21), MEDIA(22)],
+  },
+  {
+    slug: "pr2",
+    title: "ถุงผ้าแคนวาส",
+    sku: null,
+    category: "กระเป๋า",
+    price: "250.00",
+    summary: "ถุงผ้าหนาพกพาสะดวก",
+    body: ["เนื้อผ้าแคนวาสอย่างดี"],
+    availability: "out_of_stock",
+    isNew: false,
+    coverMediaId: null,
+    galleryMediaIds: [],
+  },
+];
+
 export const FULL_HOME: HomeData = {
   projects: page(PROJECTS),
   news: page(NEWS),
   testimonials: page(TESTIMONIALS),
   sponsors: page(SPONSORS),
   books: page(BOOK_CARDS),
+  newProducts: page(PRODUCTS.filter((p) => p.isNew)),
 };
 
 export const EMPTY_HOME: HomeData = {
@@ -69,6 +100,7 @@ export const EMPTY_HOME: HomeData = {
   testimonials: page([]),
   sponsors: page([]),
   books: page([]),
+  newProducts: page([]),
 };
 
 /** ตัวแทนของ site-data สำหรับเทสต์หน้าเว็บ: ค่าตั้งใช้ข้อความตัวอย่างสำรอง ที่เหลือใช้ข้อมูลตัวอย่างข้างบน */
@@ -81,9 +113,24 @@ export function siteDataMock() {
     getTestimonialsPage: vi.fn(async () => page(TESTIMONIALS)),
     getSponsorsPage: vi.fn(async () => page(SPONSORS)),
     getBooksPage: vi.fn(async () => page(BOOK_CARDS)),
+    getProductsPage: vi.fn(async (_page: number, filter: { newOnly?: boolean; category?: string } = {}) => {
+      const filtered = PRODUCTS.filter((p) => {
+        if (filter.newOnly && !p.isNew) return false;
+        if (filter.category && p.category !== filter.category) return false;
+        return true;
+      });
+      return page(filtered);
+    }),
+    getProductCategories: vi.fn(async () => ["กระเป๋า", "ของที่ระลึก"]),
     getProject: vi.fn(async (slug: string) => PROJECTS.find((p) => p.slug === slug) ?? null),
     getNews: vi.fn(async (slug: string) => NEWS.find((n) => n.slug === slug) ?? null),
     getBook: vi.fn(async (slug: string) => BOOKS.find((b) => b.slug === slug) ?? null),
-    getSlugs: vi.fn(async () => ({ projects: PROJECTS.map((p) => p.slug), news: NEWS.map((n) => n.slug), books: BOOKS.map((b) => b.slug) })),
+    getProduct: vi.fn(async (slug: string) => PRODUCTS.find((p) => p.slug === slug) ?? null),
+    getSlugs: vi.fn(async () => ({
+      projects: PROJECTS.map((p) => p.slug),
+      news: NEWS.map((n) => n.slug),
+      books: BOOKS.map((b) => b.slug),
+      products: PRODUCTS.map((p) => p.slug),
+    })),
   };
 }

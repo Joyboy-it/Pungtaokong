@@ -1,10 +1,11 @@
+import { Landmark } from "lucide-react";
 import { withTransaction } from "@/lib/db";
 import { formatThaiDate } from "@/lib/time";
 import { can, displayNames } from "@/modules/identity";
 import { siteContent } from "@/modules/site-content";
 import { requirePageActor } from "../../../guard";
-import { PageHead } from "../../PageHead";
 import { NoAccess } from "../_components/NoAccess";
+import { SitePageHeader } from "../_components/SitePageHeader";
 import { AboutEditor } from "./_components/AboutEditor";
 
 export const metadata = { title: "จัดการหน้าเกี่ยวกับเรา" };
@@ -27,9 +28,13 @@ export default async function SiteAboutAdminPage() {
 
   return (
     <>
-      <PageHead
+      <SitePageHeader
         backHref="/app/site"
+        backLabel="ภาพรวมเว็บไซต์"
         title="จัดการหน้าเกี่ยวกับเรา"
+        description="จัดการประวัติ ไทม์ไลน์ วิสัยทัศน์ คณะกรรมการ ทำเนียบ และเอกสารใบอนุญาตของมูลนิธิ"
+        icon={Landmark}
+        tone="brand"
       />
       <AboutEditor
         initial={state.values}

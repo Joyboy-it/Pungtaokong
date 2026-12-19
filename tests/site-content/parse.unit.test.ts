@@ -76,6 +76,52 @@ describe("parseContent", () => {
     fail(() => parseContent("testimonials", { quote: "ดี", who: "ก", consentNote: "" }), /บันทึกความยินยอม/);
   });
 
+  it("parses products with decimal price, optional sku/category, availability and album cover", () => {
+    const one = "11111111-1111-4111-8111-111111111111";
+    const data = parseContent("products", {
+      title: "แก้วเก็บอุณหภูมิ",
+      sku: " SJ-001 ",
+      category: " ของที่ระลึก ",
+      price: "1,250.5",
+      availability: "in_stock",
+      isNew: "true",
+      summary: "แก้วเก็บความเย็น",
+      body: "รายละเอียด",
+      galleryMediaIds: one,
+    });
+    expect(data).toMatchObject({
+      title: "แก้วเก็บอุณหภูมิ",
+      sku: "SJ-001",
+      category: "ของที่ระลึก",
+      price: "1250.50",
+      availability: "in_stock",
+      isNew: true,
+      coverMediaId: one,
+      galleryMediaIds: [one],
+      sortOrder: 0,
+    });
+
+    const minimal = parseContent("products", { title: "ถุงผ้า", price: "0", availability: "out_of_stock" });
+    expect(minimal).toMatchObject({
+      title: "ถุงผ้า",
+      sku: null,
+      category: null,
+      price: "0.00",
+      availability: "out_of_stock",
+      isNew: false,
+      summary: "",
+      body: "",
+      coverMediaId: null,
+      galleryMediaIds: [],
+    });
+
+    fail(() => parseContent("products", { title: "ก", price: "", availability: "in_stock" }), /ราคา/);
+    fail(() => parseContent("products", { title: "ก", price: "-10", availability: "in_stock" }), /ราคา/);
+    fail(() => parseContent("products", { title: "ก", price: "10.123", availability: "in_stock" }), /ราคา/);
+    fail(() => parseContent("products", { title: "ก", price: "abc", availability: "in_stock" }), /ราคา/);
+    fail(() => parseContent("products", { title: "ก", price: "100", availability: "unknown" }), /สถานะสินค้า/);
+  });
+
   it("every kind spec lists only fields the parser accepts", () => {
     for (const kind of Object.keys(KIND_SPECS) as (keyof typeof KIND_SPECS)[]) {
       expect(KIND_SPECS[kind].fields.length).toBeGreaterThan(0);
@@ -125,7 +171,7 @@ describe("settings", () => {
   });
 
   it("only offers destinations that are pages of the public site", () => {
-    expect(LINK_DESTINATIONS.map((item) => item.value)).toEqual(["/donate", "/projects", "/news", "/books", "/about", "/contact", "/stories", "/sponsors"]);
+    expect(LINK_DESTINATIONS.map((item) => item.value)).toEqual(["/donate", "/projects", "/news", "/books", "/products", "/about", "/contact", "/stories", "/sponsors"]);
     for (const item of LINK_DESTINATIONS) {
       expect(existsSync(path.join(process.cwd(), "src/app/(public)/(site)", item.value, "page.tsx")), item.value).toBe(true);
     }

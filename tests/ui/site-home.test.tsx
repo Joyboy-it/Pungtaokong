@@ -41,6 +41,8 @@ describe("home page", () => {
       { name: "ข่าวและกิจกรรมล่าสุด", level: 2 },
       { name: "ติดตามข่าวสารทาง Facebook", level: 2 },
       { name: "วารสารและหนังสือ", level: 2 },
+      { name: "วิธีมีส่วนร่วม", level: 2 },
+      { name: "สินค้าใหม่", level: 2 },
       { name: "เสียงจากผู้รับประโยชน์และผู้บริจาค", level: 2 },
       { name: "ผู้สนับสนุนหลัก", level: 2 },
     ];
@@ -70,6 +72,15 @@ describe("home page", () => {
     expect(within(section).getByRole("link", { name: /วารสารมูลนิธิ ฉบับปีใหม่/ }).getAttribute("href")).toBe("/books/b1");
     expect(within(section).getByAltText("ปกหนังสือ วารสารมูลนิธิ ฉบับปีใหม่")).toBeTruthy();
     expect(within(section).getByRole("link", { name: /ดูวารสารและหนังสือทั้งหมด/ }).getAttribute("href")).toBe("/books");
+  });
+
+  it("shows new products after ways to support and links to all new products", async () => {
+    render(await HomePage());
+    const section = screen.getByRole("region", { name: "สินค้าใหม่" });
+    expect(section.querySelectorAll("li").length).toBe(FULL_HOME.newProducts.items.length);
+    expect(within(section).getByRole("link", { name: /แก้วเก็บอุณหภูมิ/ }).getAttribute("href")).toBe("/products/pr1");
+    expect(section.textContent).toContain("350.00 บาท");
+    expect(within(section).getByRole("link", { name: /ดูสินค้าใหม่ทั้งหมด/ }).getAttribute("href")).toBe("/products?filter=new");
   });
 
   it("has one hero button, donate, and no see-our-work button", async () => {
@@ -228,7 +239,7 @@ describe("home page", () => {
       resolveConfig({ facebook: { enabled: false, pageUrl: "https://www.facebook.com/foundation", heading: "ข่าวจากเพจ" } }),
     );
     render(await HomePage());
-    for (const name of ["โครงการเด่น", "ข่าวและกิจกรรมล่าสุด", "ข่าวจากเพจ", "วารสารและหนังสือ", "เสียงจากผู้รับประโยชน์และผู้บริจาค", "ผู้สนับสนุนหลัก"]) {
+    for (const name of ["โครงการเด่น", "ข่าวและกิจกรรมล่าสุด", "ข่าวจากเพจ", "วารสารและหนังสือ", "สินค้าใหม่", "เสียงจากผู้รับประโยชน์และผู้บริจาค", "ผู้สนับสนุนหลัก"]) {
       expect(screen.queryByRole("heading", { name }), name).toBeNull();
     }
     expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();

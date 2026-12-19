@@ -57,6 +57,21 @@ export type PublicBookCard = {
 
 export type PublicTestimonial = { id: string; quote: string; who: string };
 export type PublicSponsor = { id: string; name: string; linkUrl: string | null; logoMediaId: string | null };
+
+export type PublicProduct = {
+  slug: string;
+  title: string;
+  sku: string | null;
+  category: string | null;
+  /** ราคาหน่วยบาท เก็บเป็นข้อความทศนิยม 2 ตำแหน่ง (ไม่แปลงเป็น float) */
+  price: string;
+  summary: string;
+  body: string[];
+  availability: "in_stock" | "out_of_stock";
+  isNew: boolean;
+  coverMediaId: string | null;
+  galleryMediaIds: string[];
+};
 const paragraphs = (body: string): string[] =>
   body
     .split(/\r?\n\s*\r?\n/)
@@ -243,12 +258,85 @@ export async function listSponsors(o: { page?: number; pageSize?: number } = {})
   };
 }
 
-/** สลักของโครงการและข่าวที่เผยแพร่แล้วทั้งหมด (ใช้ทำแผนผังเว็บ) */
-export async function listPublishedSlugs(): Promise<{ projects: string[]; news: string[]; books: string[] }> {
-  const [projects, news, books] = await Promise.all([
+const toProduct = (row: {
+  slug: string;
+  title: string;
+  sku: string | null;
+  category: string | null;
+  price: { toFixed(digits: number): string };
+  summary: string;
+  body: string;
+  availability: string;
+  isNew: boolean;
+  coverMediaId: string | null;
+  galleryMediaIds: string[];
+}): PublicProduct => ({
+  slug: row.slug,
+  title: row.title,
+  sku: row.sku,
+  category: row.category,
+  price: row.price.toFixed(2),
+  summary: row.summary,
+  body: paragraphs(row.body),
+  availability: row.availability === "out_of_stock" ? "out_of_stock" : "in_stock",
+  isNew: row.isNew,
+  coverMediaId: row.coverMediaId,
+  galleryMediaIds: row.galleryMediaIds ?? [],
+});
+
+export async function listProducts(
+  o: { page?: number; pageSize?: number; newOnly?: boolean; category?: string } = {},
+): Promise<PublicPage<PublicProduct>> {
+  const page = clampPage(o.page);
+  const pageSize = o.pageSize ?? PUBLIC_PAGE_SIZE;
+  const category = o.category?.trim();
+  const where = {
+    status: "published",
+    ...(o.newOnly ? { isNew: true } : {}),
+    ...(category ? { category } : {}),
+  };
+  const [rows, total] = await Promise.all([
+    prisma.siteProduct.findMany({
+      where,
+      orderBy: [{ sortOrder: "asc" }, { publishedAt: "desc" }],
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.siteProduct.count({ where }),
+  ]);
+  return { items: rows.map(toProduct), total, page, pageSize };
+}
+
+/** รายชื่อหมวดหมู่สินค้าทั้งหมดจากรายการที่เผยแพร่แล้ว เรียงตามตัวอักษรไทย */
+export async function listProductCategories(): Promise<string[]> {
+  const rows = await prisma.siteProduct.findMany({
+    where: { status: "published", category: { not: null } },
+    distinct: ["category"],
+    select: { category: true },
+  });
+  return rows
+    .map((r) => r.category?.trim() ?? "")
+    .filter((c) => c.length > 0)
+    .sort((a, b) => a.localeCompare(b, "th"));
+}
+
+export async function getProductBySlug(slug: string): Promise<PublicProduct | null> {
+  const row = await prisma.siteProduct.findFirst({ where: { slug, status: "published" } });
+  return row ? toProduct(row) : null;
+}
+
+/** สลักของโครงการ ข่าว หนังสือ และสินค้าที่เผยแพร่แล้วทั้งหมด (ใช้ทำแผนผังเว็บ) */
+export async function listPublishedSlugs(): Promise<{ projects: string[]; news: string[]; books: string[]; products: string[] }> {
+  const [projects, news, books, products] = await Promise.all([
     prisma.siteProject.findMany({ where: { status: "published" }, select: { slug: true }, orderBy: { publishedAt: "desc" } }),
     prisma.siteNews.findMany({ where: { status: "published" }, select: { slug: true }, orderBy: { newsDate: "desc" } }),
     prisma.siteBook.findMany({ where: { status: "published" }, select: { slug: true }, orderBy: { issueDate: "desc" } }),
+    prisma.siteProduct.findMany({ where: { status: "published" }, select: { slug: true }, orderBy: { publishedAt: "desc" } }),
   ]);
-  return { projects: projects.map((p) => p.slug), news: news.map((n) => n.slug), books: books.map((b) => b.slug) };
+  return {
+    projects: projects.map((p) => p.slug),
+    news: news.map((n) => n.slug),
+    books: books.map((b) => b.slug),
+    products: products.map((p) => p.slug),
+  };
 }

@@ -13,12 +13,14 @@ describe("site seo", () => {
     expect(urls.some((u) => /\/login|\/app/.test(u))).toBe(false);
   });
 
-  it("the sitemap lists published projects and news by slug, and the full-list pages", () => {
-    const paths = sitemapPaths({ projects: ["p1"], news: ["n1"], books: ["b1"] });
+  it("the sitemap lists published projects, news, books and products by slug, and the full-list pages", () => {
+    const paths = sitemapPaths({ projects: ["p1"], news: ["n1"], books: ["b1"], products: ["pr1"] });
     expect(paths).toContain("/projects/p1");
     expect(paths).toContain("/news/n1");
     expect(paths).toContain("/books/b1");
+    expect(paths).toContain("/products/pr1");
     expect(paths).toContain("/books");
+    expect(paths).toContain("/products");
     for (const path of ["/stories", "/sponsors"]) expect(paths).toContain(path);
   });
 

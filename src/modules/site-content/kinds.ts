@@ -2,7 +2,7 @@
 
 import { FACEBOOK_DEFAULTS } from "./facebook";
 
-export const CONTENT_KINDS = ["projects", "news", "testimonials", "sponsors", "books"] as const;
+export const CONTENT_KINDS = ["projects", "news", "products", "testimonials", "sponsors", "books"] as const;
 export type ContentKind = (typeof CONTENT_KINDS)[number];
 
 export function isContentKind(value: string): value is ContentKind {
@@ -12,7 +12,7 @@ export function isContentKind(value: string): value is ContentKind {
 export type ContentStatus = "draft" | "published" | "archived";
 
 /** pdfPages = ไฟล์ PDF ที่แปลงเป็นหน้าหนังสือ ค่าฟอร์มคือรหัสงานอัปโหลด (ADR 0015) */
-export type FieldType = "text" | "textarea" | "number" | "date" | "image" | "images" | "checkbox" | "select" | "pdfPages";
+export type FieldType = "text" | "textarea" | "number" | "money" | "date" | "image" | "images" | "checkbox" | "select" | "pdfPages";
 
 export type FieldSpec = {
   name: string;
@@ -87,6 +87,33 @@ export const KIND_SPECS: Record<ContentKind, KindSpec> = {
       { name: "body", label: "เนื้อข่าว", type: "textarea", required: true, rows: 8, hint: "เว้นบรรทัดว่างเพื่อขึ้นย่อหน้าใหม่" },
       { name: "galleryMediaIds", label: "อัลบั้มภาพ", type: "images", hint: "เลือกภาพหนึ่งใบเป็นภาพปกสำหรับการ์ดรายการ" },
       NEWS_SORT_ORDER,
+    ],
+  },
+  products: {
+    label: "สินค้า",
+    singular: "สินค้า",
+    createLabel: "เพิ่มสินค้า",
+    description: "สินค้าที่แสดงบนหน้าเว็บและส่วนสินค้าใหม่ สั่งซื้อผ่าน LINE OA",
+    fields: [
+      { name: "title", label: "ชื่อสินค้า", type: "text", required: true },
+      { name: "sku", label: "รหัสสินค้า", type: "text" },
+      { name: "category", label: "หมวดหมู่", type: "text", hint: "เช่น ของที่ระลึก หรือ วัตถุมงคล (หน้าเว็บสร้างปุ่มกรองตามหมวดที่มีอัตโนมัติ)" },
+      { name: "price", label: "ราคา (บาท)", type: "money", required: true, hint: "ตัวเลขเท่านั้น เช่น 350 หรือ 1,250.00" },
+      {
+        name: "availability",
+        label: "สถานะสินค้า",
+        type: "select",
+        required: true,
+        options: [
+          { value: "in_stock", label: "พร้อมจำหน่าย" },
+          { value: "out_of_stock", label: "สินค้าหมดชั่วคราว" },
+        ],
+      },
+      { name: "isNew", label: "แสดงในส่วน “สินค้าใหม่” บนหน้าแรก", type: "checkbox" },
+      { name: "summary", label: "คำอธิบายสั้น", type: "textarea", rows: 3, hint: "ไม่เกิน 300 ตัวอักษร" },
+      { name: "body", label: "รายละเอียดสินค้า", type: "textarea", rows: 8, hint: "เว้นบรรทัดว่างเพื่อขึ้นย่อหน้าใหม่" },
+      { name: "galleryMediaIds", label: "อัลบั้มภาพสินค้า", type: "images", hint: "เลือกภาพหนึ่งใบเป็นภาพปกสำหรับการ์ดรายการ" },
+      SORT_ORDER,
     ],
   },
   testimonials: {
@@ -180,6 +207,7 @@ export const LINK_DESTINATIONS = [
   { value: "/projects", label: "โครงการและกิจกรรม" },
   { value: "/news", label: "ข่าวสารและบทความ" },
   { value: "/books", label: "วารสารและหนังสือ" },
+  { value: "/products", label: "สินค้า" },
   { value: "/about", label: "เกี่ยวกับเรา" },
   { value: "/contact", label: "ติดต่อเรา" },
   { value: "/stories", label: "เสียงจากผู้รับประโยชน์และผู้บริจาค" },
@@ -298,7 +326,7 @@ export const SETTING_SPECS: Record<SettingKey, SettingCardSpec> = {
       { name: "phone", label: "โทรศัพท์", type: "text" },
       { name: "email", label: "อีเมล", type: "text" },
       { name: "hours", label: "เวลาทำการ", type: "text" },
-      { name: "lineOa", label: "LINE OA", type: "text" },
+      { name: "lineOa", label: "LINE OA", type: "text", hint: "กรอก ID ที่ขึ้นต้นด้วย @ เช่น @pungtaokong หรือลิงก์ lin.ee เพื่อใช้กับปุ่มสั่งซื้อสินค้า" },
       {
         name: "mapUrl",
         label: "ลิงก์แผนที่ Google",

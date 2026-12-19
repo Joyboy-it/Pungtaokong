@@ -6,6 +6,7 @@ import { MotionController } from "./home-test/_components/MotionController";
 import {
   TestBooks,
   TestHero,
+  TestNewProducts,
   TestNews,
   TestProjects,
   TestSponsors,
@@ -52,6 +53,7 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
         </div>
       ) : null}
       <TestWays />
+      <TestNewProducts products={home.newProducts} />
       <TestTestimonials testimonials={home.testimonials} />
       <TestSponsors sponsors={sponsors} />
     </main>

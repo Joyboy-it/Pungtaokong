@@ -66,6 +66,8 @@ function delegateOf(tx: Tx, kind: ContentKind): Delegate {
       return tx.siteProject as unknown as Delegate;
     case "news":
       return tx.siteNews as unknown as Delegate;
+    case "products":
+      return tx.siteProduct as unknown as Delegate;
     case "testimonials":
       return tx.siteTestimonial as unknown as Delegate;
     case "sponsors":
@@ -78,6 +80,7 @@ function delegateOf(tx: Tx, kind: ContentKind): Delegate {
 const ENTITY_TYPES: Record<ContentKind, string> = {
   projects: "site_project",
   news: "site_news",
+  products: "site_product",
   testimonials: "site_testimonial",
   sponsors: "site_sponsor",
   books: "site_book",
@@ -152,7 +155,7 @@ export async function createItem(tx: Tx, actor: Actor, kind: ContentKind, values
   const data = parseContent(kind, values);
   await assertMediaExist(tx, kind, data);
   const columns = await bookColumns(tx, kind, data, { actor });
-  const slug = kind === "projects" || kind === "news" || kind === "books" ? { slug: randomUUID().slice(0, 8) } : {};
+  const slug = kind === "projects" || kind === "news" || kind === "books" || kind === "products" ? { slug: randomUUID().slice(0, 8) } : {};
   const row = await delegateOf(tx, kind).create({
     data: { ...data, ...columns, ...slug, status: "draft", authorId: actor.id },
   });
@@ -428,7 +431,7 @@ export async function getItem(tx: Tx, actor: Actor, kind: ContentKind, id: strin
     hasDraft: pending,
     lastEditorId: lastEditorOf(row),
     liveTitle: titleOf(kind, row),
-    values: kind === "projects" || kind === "news"
+    values: kind === "projects" || kind === "news" || kind === "products"
       ? albumFormValues(pending ? { ...blankValues(kind), ...draftValues(row) } : toFormValues(kind, row))
       : pending ? { ...blankValues(kind), ...draftValues(row) } : toFormValues(kind, row),
   };
@@ -444,13 +447,15 @@ function toFormValues(kind: ContentKind, row: Row): FormValues {
     const raw = row[field.name];
     if (raw === null || raw === undefined) values[field.name] = "";
     else if (field.type === "checkbox") values[field.name] = raw === true ? "true" : "";
-    else if (field.type === "date" && raw instanceof Date) {
+    else if (field.type === "money" && typeof raw === "object" && "toFixed" in raw && typeof (raw as { toFixed?: unknown }).toFixed === "function") {
+      values[field.name] = (raw as { toFixed(digits: number): string }).toFixed(2);
+    } else if (field.type === "date" && raw instanceof Date) {
       // newsDate เป็นคอลัมน์ DATE (เที่ยงคืน UTC) ส่วนช่วงเวลาแสดงเป็น timestamptz ตามเวลาไทย
       values[field.name] = field.name === "newsDate" || field.name === "issueDate" ? raw.toISOString().slice(0, 10) : bangkokDate(raw);
     } else if (Array.isArray(raw)) values[field.name] = raw.filter((item): item is string => typeof item === "string").join(",");
     else values[field.name] = String(raw);
   }
-  if (kind === "projects" || kind === "news") {
+  if (kind === "projects" || kind === "news" || kind === "products") {
     values.coverMediaId = typeof row.coverMediaId === "string" ? row.coverMediaId : "";
   }
   return values;

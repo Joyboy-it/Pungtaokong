@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Banner } from "@/ui/Banner";
 import { Button } from "@/ui/Button";
 import { cleanupBookUploadsAction } from "../actions";
+import styles from "../site.module.css";
 
 /** ปุ่มล้างงานอัปโหลดหนังสือที่ค้าง ยกเลิก หรือถูกแทนที่เกินเวลาเก็บรักษา (แสดงเฉพาะผู้มีสิทธิ์ content.manage) */
 export function CleanupBooksButton() {
@@ -29,10 +30,16 @@ export function CleanupBooksButton() {
   }
 
   return (
-    <div>
-      <Button variant="secondary" icon={Eraser} pending={pending} onClick={() => void run()}>
-        ล้างงานอัปโหลดค้าง
-      </Button>
+    <div className={styles.banner}>
+      <div className={styles.utilityBar}>
+        <div className={styles.utilityCopy}>
+          <span className={styles.utilityTitle}>ดูแลพื้นที่จัดเก็บไฟล์ PDF</span>
+          <span className={styles.utilityHint}>ล้างงานอัปโหลดที่ค้าง ยกเลิก หรือถูกแทนที่เกินเวลาเก็บรักษา</span>
+        </div>
+        <Button variant="secondary" icon={Eraser} pending={pending} onClick={() => void run()}>
+          ล้างงานอัปโหลดค้าง
+        </Button>
+      </div>
       {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
     </div>
   );

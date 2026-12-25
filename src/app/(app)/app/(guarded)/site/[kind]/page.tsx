@@ -10,6 +10,7 @@ import {
   FileEdit,
   FileText,
   Handshake,
+  Images,
   Newspaper,
   Plus,
   Quote,
@@ -44,6 +45,7 @@ const STATUS_ICONS: Record<ContentStatus, LucideIcon> = {
 const KIND_HEADER: Record<ContentKind, { icon: LucideIcon; tone: HeaderTone }> = {
   projects: { icon: FileText, tone: "emerald" },
   news: { icon: Newspaper, tone: "blue" },
+  albums: { icon: Images, tone: "indigo" },
   products: { icon: ShoppingBag, tone: "brand" },
   testimonials: { icon: Quote, tone: "amber" },
   sponsors: { icon: Handshake, tone: "violet" },

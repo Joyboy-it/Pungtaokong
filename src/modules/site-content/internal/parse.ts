@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { coerceLegacyAbout, emptyAboutSetting } from "../about";
 import type { AboutSetting } from "../about";
+import { extractAlbumMediaIds, parseAlbumItemsJson, resolveAlbumCoverMediaId } from "../albums";
 import { SiteContentError } from "./errors";
 import { FACEBOOK_DEFAULTS, parseFacebookPageUrl } from "../facebook";
 import { MAP_EMBED_DEFAULT, parseMapEmbedUrl } from "../map";
@@ -180,11 +181,12 @@ function normalize(fields: FieldSpec[], values: FormValues): FormValues {
 }
 
 const isAlbumKind = (kind: ContentKind): boolean => kind === "projects" || kind === "news" || kind === "products";
+const hasCoverField = (kind: ContentKind): boolean => isAlbumKind(kind) || kind === "albums";
 
 /** ค่าฟอร์มของเนื้อหาเฉพาะช่องของประเภทนั้น ตัดช่องว่างหัวท้าย ใช้เก็บเป็นฉบับแก้ไขแล้วตรวจซ้ำด้วย `parseContent` ตอนเผยแพร่ */
 export function normalizeContentValues(kind: ContentKind, values: FormValues): FormValues {
   const normalized = Object.fromEntries(Object.entries(normalize(KIND_SPECS[kind].fields, values)).map(([name, value]) => [name, value.trim()]));
-  if (isAlbumKind(kind)) normalized.coverMediaId = (values.coverMediaId ?? "").trim();
+  if (hasCoverField(kind)) normalized.coverMediaId = (values.coverMediaId ?? "").trim();
   return normalized;
 }
 
@@ -226,6 +228,21 @@ function schemaFor(kind: ContentKind) {
           body: text("เนื้อข่าว", 8000),
           coverMediaId: mediaId("ภาพปก"),
           galleryMediaIds: galleryIds("อัลบั้มภาพ"),
+          sortOrder: intIn("ลำดับแสดง", -9999, 9999),
+        })
+        .transform((v) => v as Record<string, unknown>);
+    case "albums":
+      return z
+        .object({
+          title: text("ชื่อกิจกรรม / อัลบั้ม", 150),
+          eventDate: plainDate("วันที่จัดกิจกรรม"),
+          category: optionalNullable("หมวดกิจกรรม", 60),
+          location: optionalNullable("สถานที่จัดกิจกรรม", 150),
+          summary: optional("คำโปรยสั้น", 300),
+          body: optional("เรื่องเล่าบรรยากาศกิจกรรม", 8000),
+          featured: checkbox,
+          coverMediaId: mediaId("ภาพปกอัลบั้ม"),
+          items: z.string(),
           sortOrder: intIn("ลำดับแสดง", -9999, 9999),
         })
         .transform((v) => v as Record<string, unknown>);
@@ -284,7 +301,7 @@ function schemaFor(kind: ContentKind) {
 /** ตรวจค่าจากฟอร์มของเนื้อหา แล้วคืนข้อมูลพร้อมบันทึกลงตาราง (ไม่รวมคอลัมน์สถานะ) */
 export function parseContent(kind: ContentKind, values: FormValues): Record<string, unknown> {
   const normalized = normalize(KIND_SPECS[kind].fields, values);
-  if (isAlbumKind(kind)) normalized.coverMediaId = (values.coverMediaId ?? "").trim();
+  if (hasCoverField(kind)) normalized.coverMediaId = (values.coverMediaId ?? "").trim();
   const result = schemaFor(kind).safeParse(normalized);
   if (!result.success) throw new SiteContentError("INVALID_INPUT", firstIssue(result.error));
   const data = result.data;
@@ -294,6 +311,13 @@ export function parseContent(kind: ContentKind, values: FormValues): Record<stri
     if (ids.length === 0) data.coverMediaId = null;
     else if (!cover) data.coverMediaId = ids[0];
     else if (!ids.includes(cover)) throw new SiteContentError("INVALID_INPUT", "ภาพปกต้องเป็นภาพในอัลบั้ม");
+  }
+  if (kind === "albums") {
+    const items = parseAlbumItemsJson(String(data.items ?? ""));
+    const cover = resolveAlbumCoverMediaId(data.coverMediaId as string | null, items);
+    data.items = items;
+    data.coverMediaId = cover;
+    data.mediaIds = extractAlbumMediaIds(cover, items);
   }
   const from = data.showFrom as Date | null | undefined;
   const until = data.showUntil as Date | null | undefined;
@@ -307,6 +331,7 @@ export function parseContent(kind: ContentKind, values: FormValues): Record<stri
 export const MEDIA_FIELDS: Record<ContentKind, string[]> = {
   projects: ["coverMediaId", "galleryMediaIds"],
   news: ["coverMediaId", "galleryMediaIds"],
+  albums: ["coverMediaId", "mediaIds"],
   products: ["coverMediaId", "galleryMediaIds"],
   testimonials: [],
   sponsors: ["logoMediaId"],

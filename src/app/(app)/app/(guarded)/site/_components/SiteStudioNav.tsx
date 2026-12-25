@@ -8,6 +8,7 @@ import {
   FileText,
   Globe,
   Handshake,
+  Images,
   Landmark,
   LayoutDashboard,
   Newspaper,
@@ -32,6 +33,7 @@ const OVERVIEW: NavEntry[] = [{ href: "/app/site", label: "ภาพรวมเ
 const CONTENT_ITEMS: NavEntry[] = [
   { href: "/app/site/projects", label: "โครงการ", icon: FileText },
   { href: "/app/site/news", label: "ข่าวและกิจกรรม", icon: Newspaper },
+  { href: "/app/site/albums", label: "อัลบั้มกิจกรรม", icon: Images },
   { href: "/app/site/products", label: "สินค้า", icon: ShoppingBag },
   { href: "/app/site/testimonials", label: "เสียงจากผู้รับประโยชน์", icon: Quote },
   { href: "/app/site/sponsors", label: "ผู้สนับสนุนหลัก", icon: Handshake },

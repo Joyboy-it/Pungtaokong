@@ -187,7 +187,8 @@ describe("site pages", () => {
     expect(page).toContain("ที่อยู่ของมูลนิธิ (กรุณาแก้ไข)");
     expect(page).toContain("02-000-0000");
     expect(page).toContain("contact@example.org");
-    expect(page).toContain("4 ธันวาคม 2569");
+    expect(page).toContain("วิดีโอ YouTube");
+    expect(page).toContain("25 ธันวาคม 2569");
     expect(screen.getByRole("link", { name: "ติดต่อเรา" }).getAttribute("href")).toBe("/contact");
   });
 

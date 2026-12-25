@@ -171,7 +171,7 @@ describe("settings", () => {
   });
 
   it("only offers destinations that are pages of the public site", () => {
-    expect(LINK_DESTINATIONS.map((item) => item.value)).toEqual(["/donate", "/projects", "/news", "/books", "/products", "/about", "/contact", "/stories", "/sponsors"]);
+    expect(LINK_DESTINATIONS.map((item) => item.value)).toEqual(["/donate", "/projects", "/news", "/albums", "/books", "/products", "/about", "/contact", "/stories", "/sponsors"]);
     for (const item of LINK_DESTINATIONS) {
       expect(existsSync(path.join(process.cwd(), "src/app/(public)/(site)", item.value, "page.tsx")), item.value).toBe(true);
     }

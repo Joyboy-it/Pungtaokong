@@ -13,6 +13,7 @@ import { SelectField } from "@/ui/SelectField";
 import { TextAreaField } from "@/ui/TextAreaField";
 import { TextField } from "@/ui/TextField";
 import styles from "../site.module.css";
+import { AlbumItemsField } from "./AlbumItemsField";
 import { PdfPagesField } from "./PdfPagesField";
 
 export type FormValues = Record<string, string>;
@@ -453,6 +454,17 @@ export function FieldsForm({
                 cover={values.coverMediaId ?? ""}
                 disabled={disabled}
                 onChange={(gallery, nextCover) => setValues((current) => ({ ...current, [field.name]: gallery, coverMediaId: nextCover }))}
+              />
+            );
+          case "albumItems":
+            return (
+              <AlbumItemsField
+                key={field.name}
+                field={field}
+                value={value}
+                cover={values.coverMediaId ?? ""}
+                disabled={disabled}
+                onChange={(itemsJson, nextCover) => setValues((current) => ({ ...current, [field.name]: itemsJson, coverMediaId: nextCover }))}
               />
             );
           case "pdfPages":

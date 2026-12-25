@@ -2,6 +2,8 @@ import { vi } from "vitest";
 import { resolveConfig } from "@/app/(public)/(site)/config";
 import type { HomeData } from "@/app/(public)/(site)/site-data";
 import type {
+  PublicAlbum,
+  PublicAlbumCard,
   PublicBook,
   PublicBookCard,
   PublicNews,
@@ -85,9 +87,55 @@ export const PRODUCTS: PublicProduct[] = [
   },
 ];
 
+export const ALBUMS: PublicAlbum[] = [
+  {
+    slug: "a1",
+    title: "งานบุญประจำปี 2569",
+    date: "2026-11-01",
+    category: "งานบุญประจำปี",
+    location: "ศาลเจ้าปึงเถ่ากง",
+    summary: "ภาพบรรยากาศงานบุญประจำปีและพิธีไหว้เจ้า",
+    body: ["บรรยากาศเต็มไปด้วยความศรัทธาและความร่วมแรงร่วมใจ"],
+    coverMediaId: MEDIA(31),
+    previewMediaIds: [MEDIA(31), MEDIA(32), MEDIA(33)],
+    photoCount: 2,
+    videoCount: 1,
+    featured: true,
+    items: [
+      { id: "ai-1", kind: "image", mediaId: MEDIA(31), caption: "พิธีเปิดงานช่วงเช้า", alt: "พิธีเปิดงานช่วงเช้า", featured: true },
+      { id: "ai-2", kind: "image", mediaId: MEDIA(32), caption: "ร่วมกันแจกข้าวสาร", alt: "ร่วมกันแจกข้าวสาร", featured: false },
+      {
+        id: "ai-3",
+        kind: "video",
+        youtubeId: "dQw4w9WgXcQ",
+        youtubeUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        posterMediaId: MEDIA(33),
+        caption: "วิดีโอสรุปบรรยากาศงานบุญ",
+        duration: "02:30",
+        featured: false,
+      },
+    ],
+  },
+];
+
+export const ALBUM_CARDS: PublicAlbumCard[] = ALBUMS.map((a) => ({
+  slug: a.slug,
+  title: a.title,
+  date: a.date,
+  category: a.category,
+  location: a.location,
+  summary: a.summary,
+  coverMediaId: a.coverMediaId,
+  previewMediaIds: [MEDIA(31), MEDIA(32), MEDIA(33)],
+  photoCount: a.photoCount,
+  videoCount: a.videoCount,
+  featured: a.featured,
+}));
+
 export const FULL_HOME: HomeData = {
   projects: page(PROJECTS),
   news: page(NEWS),
+  albums: page(ALBUM_CARDS),
   testimonials: page(TESTIMONIALS),
   sponsors: page(SPONSORS),
   books: page(BOOK_CARDS),
@@ -97,6 +145,7 @@ export const FULL_HOME: HomeData = {
 export const EMPTY_HOME: HomeData = {
   projects: page([]),
   news: page([]),
+  albums: page([]),
   testimonials: page([]),
   sponsors: page([]),
   books: page([]),
@@ -110,6 +159,15 @@ export function siteDataMock() {
     getHome: vi.fn(async () => FULL_HOME),
     getProjectsPage: vi.fn(async () => page(PROJECTS)),
     getNewsPage: vi.fn(async () => page(NEWS)),
+    getAlbumsPage: vi.fn(async (_page: number, filter: { year?: number; category?: string } = {}) => {
+      const filtered = ALBUM_CARDS.filter((a) => {
+        if (filter.year && Number(a.date.slice(0, 4)) !== filter.year) return false;
+        if (filter.category && a.category !== filter.category) return false;
+        return true;
+      });
+      return page(filtered);
+    }),
+    getAlbumFilters: vi.fn(async () => ({ years: [2026], categories: ["งานบุญประจำปี"] })),
     getTestimonialsPage: vi.fn(async () => page(TESTIMONIALS)),
     getSponsorsPage: vi.fn(async () => page(SPONSORS)),
     getBooksPage: vi.fn(async () => page(BOOK_CARDS)),
@@ -124,11 +182,13 @@ export function siteDataMock() {
     getProductCategories: vi.fn(async () => ["กระเป๋า", "ของที่ระลึก"]),
     getProject: vi.fn(async (slug: string) => PROJECTS.find((p) => p.slug === slug) ?? null),
     getNews: vi.fn(async (slug: string) => NEWS.find((n) => n.slug === slug) ?? null),
+    getAlbum: vi.fn(async (slug: string) => ALBUMS.find((a) => a.slug === slug) ?? null),
     getBook: vi.fn(async (slug: string) => BOOKS.find((b) => b.slug === slug) ?? null),
     getProduct: vi.fn(async (slug: string) => PRODUCTS.find((p) => p.slug === slug) ?? null),
     getSlugs: vi.fn(async () => ({
       projects: PROJECTS.map((p) => p.slug),
       news: NEWS.map((n) => n.slug),
+      albums: ALBUMS.map((a) => a.slug),
       books: BOOKS.map((b) => b.slug),
       products: PRODUCTS.map((p) => p.slug),
     })),

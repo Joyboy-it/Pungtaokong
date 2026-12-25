@@ -2,6 +2,9 @@ import { unstable_cache } from "next/cache";
 import { SITE_CACHE_TAG } from "@/app/site-cache";
 import { RAIL_LIMIT, siteContent } from "@/modules/site-content";
 import type {
+  AlbumFilters,
+  PublicAlbum,
+  PublicAlbumCard,
   PublicBookCard,
   PublicNews,
   PublicPage,
@@ -36,6 +39,8 @@ function strictCached<A extends unknown[], T>(name: string, read: (...args: A) =
   return unstable_cache(read, ["site-data", name], { tags: [SITE_CACHE_TAG], revalidate: REVALIDATE_SECONDS });
 }
 
+/** จำนวนอัลบั้มกิจกรรมล่าสุดบนหน้าแรก */
+const HOME_ALBUM_COUNT = 3;
 /** จำนวนหนังสือล่าสุดบนหน้าแรก */
 const HOME_BOOK_COUNT = 3;
 /** จำนวนสินค้าใหม่บนหน้าแรก */
@@ -48,6 +53,7 @@ const emptyPage = <T>(): PublicPage<T> => ({ items: [], total: 0, page: 1, pageS
 export type HomeData = {
   projects: PublicPage<PublicProject>;
   news: PublicPage<PublicNews>;
+  albums: PublicPage<PublicAlbumCard>;
   testimonials: PublicPage<PublicTestimonial>;
   sponsors: PublicPage<PublicSponsor>;
   books: PublicPage<PublicBookCard>;
@@ -57,28 +63,47 @@ export type HomeData = {
 // ชื่อคีย์แคชไม่ผูกกับโค้ด รายการเก่าที่ค้างในดิสก์ (.next/cache) อยู่ได้ถึง 1 ชั่วโมงแม้เปลี่ยนโค้ดแล้ว
 // เมื่อรูปร่างของ SiteConfig เปลี่ยน ให้เพิ่มเลขท้ายชื่อนี้ ไม่เช่นนั้นหน้าเว็บจะได้ค่าเก่าที่ขาดช่องใหม่
 // (เช่น แถบประกาศไม่มี href ทำให้ <Link> ล้ม): v2 = เพิ่ม href/showUntil ของแถบประกาศและข้อความปุ่ม Hero, v3 = เพิ่มฟีด Facebook, v4 = เพิ่มแผนที่ในข้อมูลติดต่อ, v5 = เพิ่มข้อมูลมูลนิธิ (ชื่อ โลโก้), v6 = เพิ่มภาพพื้นหลังโซนโครงการ ข่าว และวารสาร, v7 = หน้าเกี่ยวกับเราใช้รูปใบอนุญาตและโฉนดแทนข้อความเลขทะเบียน, v8 = หน้าเกี่ยวกับเราแบบ 5 ส่วน (ไทม์ไลน์ คณะกรรมการ ทำเนียบ และเอกสารหลายใบ), v9 = รายชื่อคณะกรรมการและทำเนียบชุดใหม่
-// ข้อมูลหน้าแรก (getHome): home-v2 = เพิ่มส่วนหนังสือ (books), home-v3 = ผู้สนับสนุนสูงสุด 100 รายเพื่อสุ่มบนหน้าแรก, home-v5 = เพิ่มส่วนสินค้าใหม่ (newProducts) เหตุผลเดียวกับด้านบน
+// ข้อมูลหน้าแรก (getHome): home-v2 = เพิ่มส่วนหนังสือ (books), home-v3 = ผู้สนับสนุนสูงสุด 100 รายเพื่อสุ่มบนหน้าแรก, home-v5 = เพิ่มส่วนสินค้าใหม่ (newProducts), home-v6 = เพิ่มส่วนอัลบั้มกิจกรรม (albums), home-v7 = เพิ่มภาพตัวอย่าง previewMediaIds สำหรับโชว์เคสอัลบั้มหน้าแรก, home-v8 = ขยายภาพตัวอย่างสูงสุด 12 ภาพเพื่อสลับตำแหน่งบนหน้าแรก เหตุผลเดียวกับด้านบน
 export const getConfig = safeCached("config-v9", async (): Promise<SiteConfig> => resolveConfig(await siteContent.getPublicSettings()), resolveConfig({}));
 
 export const getHome = safeCached<[], HomeData>(
-  "home-v5",
+  "home-v8",
   async (): Promise<HomeData> => {
     const o = { pageSize: RAIL_LIMIT };
-    const [projects, news, testimonials, sponsors, books, newProducts] = await Promise.all([
+    const [projects, news, albums, testimonials, sponsors, books, newProducts] = await Promise.all([
       siteContent.listProjects({ ...o, featuredOnly: true }),
       siteContent.listNews(o),
+      siteContent.listAlbums({ pageSize: HOME_ALBUM_COUNT, featuredFirst: true }),
       siteContent.listTestimonials(o),
       siteContent.listSponsors({ pageSize: HOME_SPONSOR_POOL }),
       siteContent.listBooks({ pageSize: HOME_BOOK_COUNT }),
       siteContent.listProducts({ pageSize: HOME_PRODUCT_COUNT, newOnly: true }),
     ]);
-    return { projects, news, testimonials, sponsors, books, newProducts };
+    return { projects, news, albums, testimonials, sponsors, books, newProducts };
   },
-  { projects: emptyPage(), news: emptyPage(), testimonials: emptyPage(), sponsors: emptyPage(), books: emptyPage(), newProducts: emptyPage() },
+  {
+    projects: emptyPage(),
+    news: emptyPage(),
+    albums: emptyPage(),
+    testimonials: emptyPage(),
+    sponsors: emptyPage(),
+    books: emptyPage(),
+    newProducts: emptyPage(),
+  },
 );
 
 export const getProjectsPage = safeCached("projects", (page: number) => siteContent.listProjects({ page }), emptyPage<PublicProject>());
 export const getNewsPage = safeCached("news", (page: number) => siteContent.listNews({ page }), emptyPage<PublicNews>());
+export const getAlbumsPage = safeCached(
+  "albums",
+  (page: number, filter: { year?: number; category?: string } = {}) =>
+    siteContent.listAlbums({ page, year: filter.year, category: filter.category }),
+  emptyPage<PublicAlbumCard>(),
+);
+export const getAlbumFilters = safeCached<[], AlbumFilters>("album-filters", () => siteContent.listAlbumFilters(), {
+  years: [],
+  categories: [],
+});
 export const getTestimonialsPage = safeCached("testimonials", (page: number) => siteContent.listTestimonials({ page }), emptyPage<PublicTestimonial>());
 export const getSponsorsPage = safeCached("sponsors", (page: number) => siteContent.listSponsors({ page }), emptyPage<PublicSponsor>());
 
@@ -93,12 +118,14 @@ export const getProductCategories = safeCached("product-categories", () => siteC
 
 export const getProject = strictCached("project-v2", (slug: string) => siteContent.getProjectBySlug(slug));
 export const getNews = strictCached("news-item-v2", (slug: string) => siteContent.getNewsBySlug(slug));
+export const getAlbum = strictCached("album-item", (slug: string): Promise<PublicAlbum | null> => siteContent.getAlbumBySlug(slug));
 export const getBook = strictCached("book-item", (slug: string) => siteContent.getBookBySlug(slug));
 export const getProduct = strictCached("product-item", (slug: string) => siteContent.getProductBySlug(slug));
 
-export const getSlugs = safeCached("slugs-v2", () => siteContent.listPublishedSlugs(), {
+export const getSlugs = safeCached("slugs-v3", () => siteContent.listPublishedSlugs(), {
   projects: [] as string[],
   news: [] as string[],
+  albums: [] as string[],
   books: [] as string[],
   products: [] as string[],
 });

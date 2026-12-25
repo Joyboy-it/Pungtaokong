@@ -32,6 +32,9 @@ export const siteContent = {
   getProjectBySlug: publicReads.getProjectBySlug,
   listNews: publicReads.listNews,
   getNewsBySlug: publicReads.getNewsBySlug,
+  listAlbums: publicReads.listAlbums,
+  listAlbumFilters: publicReads.listAlbumFilters,
+  getAlbumBySlug: publicReads.getAlbumBySlug,
   listTestimonials: publicReads.listTestimonials,
   listSponsors: publicReads.listSponsors,
   listBooks: publicReads.listBooks,
@@ -82,6 +85,9 @@ export type { StoredFiles, UploadState } from "./internal/book-uploads";
 export type { CleanupResult } from "./internal/book-cleanup";
 export * from "./book-rules";
 export type {
+  AlbumFilters,
+  PublicAlbum,
+  PublicAlbumCard,
   PublicBook,
   PublicBookCard,
   PublicNews,
@@ -91,6 +97,21 @@ export type {
   PublicSponsor,
   PublicTestimonial,
 } from "./internal/public";
+export {
+  ALBUM_ALT_MAX,
+  ALBUM_CAPTION_MAX,
+  ALBUM_DURATION_MAX,
+  ALBUM_ITEM_LIMIT,
+  albumSelectableMediaIds,
+  countAlbumMedia,
+  extractAlbumMediaIds,
+  parseAlbumItemsJson,
+  readStoredAlbumItems,
+  resolveAlbumCoverMediaId,
+} from "./albums";
+export type { AlbumImageItem, AlbumItem, AlbumVideoItem } from "./albums";
+export { isYouTubeVideoId, parseYouTubeUrl, youtubeEmbedSrc, youtubeWatchUrl } from "./youtube";
+export type { ParsedYouTube } from "./youtube";
 export { buildLineOrderLink, buildLineOrderMessage, formatThbPrice } from "./line-order";
 export type { LineOrderLink, LineOrderProduct } from "./line-order";
 export { FACEBOOK_DEFAULTS, facebookPluginSrc, parseFacebookPageUrl } from "./facebook";

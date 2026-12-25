@@ -97,7 +97,82 @@
 .seeAllPlain {
   display: flex;
   justify-content: center;
-  margin-top: 40px;
+  margin-top: 38px;
+}
+
+.seeAllLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 8px 6px 24px;
+  border: 1.5px solid rgb(127 29 29 / 0.32);
+  border-radius: 999px;
+  background: rgb(255 253 249 / 0.94);
+  backdrop-filter: blur(8px);
+  color: var(--site-brand);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.4;
+  text-decoration: none;
+  box-shadow:
+    0 6px 20px rgb(127 29 29 / 0.08),
+    inset 0 1px 0 rgb(255 255 255 / 0.92);
+}
+
+.seeAllIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--site-brand-soft);
+  border: 1px solid rgb(127 29 29 / 0.16);
+  color: var(--site-brand);
+}
+
+.seeAllLink:hover {
+  background: var(--site-brand);
+  border-color: rgb(217 180 90 / 0.85);
+  color: #ffffff;
+  box-shadow: 0 12px 28px rgb(127 29 29 / 0.22);
+}
+
+.seeAllLink:hover .seeAllIcon,
+.seeAllLink:focus-visible .seeAllIcon {
+  background: rgb(255 255 255 / 0.16);
+  border-color: rgb(253 230 138 / 0.55);
+  color: #fde68a;
+}
+
+.seeAllLink:focus-visible {
+  background: var(--site-brand);
+  border-color: rgb(217 180 90 / 0.85);
+  color: #ffffff;
+  outline: 3px solid var(--color-ring);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .seeAllLink {
+    transition:
+      transform 200ms var(--ease),
+      background-color 200ms var(--ease),
+      border-color 200ms var(--ease),
+      color 200ms var(--ease),
+      box-shadow 220ms var(--ease);
+  }
+
+  .seeAllLink:hover {
+    transform: translateY(-2px);
+  }
+
+  .seeAllIcon {
+    transition: background-color 200ms var(--ease), border-color 200ms var(--ease), color 200ms var(--ease);
+  }
 }
 
 .grid {

@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/db";
+import { albumSelectableMediaIds, countAlbumMedia, readStoredAlbumItems } from "../albums";
+import type { AlbumItem } from "../albums";
 
 // อ่านเนื้อหาที่เผยแพร่แล้วสำหรับหน้าเว็บสาธารณะ ไม่ต้องล็อกอิน ทุกฟังก์ชันกรอง status = published เสมอ
 // ผู้สนับสนุนและประกาศกรองช่วงเวลาแสดงด้วย และไม่คืนฟิลด์ภายใน (ผู้เขียน ผู้เผยแพร่ บันทึกความยินยอม)
@@ -71,6 +73,34 @@ export type PublicProduct = {
   isNew: boolean;
   coverMediaId: string | null;
   galleryMediaIds: string[];
+};
+
+export type PublicAlbumCard = {
+  slug: string;
+  title: string;
+  /** YYYY-MM-DD */
+  date: string;
+  category: string | null;
+  location: string | null;
+  summary: string;
+  coverMediaId: string | null;
+  /** ภาพตัวอย่างสูงสุด 4 ใบ (เริ่มด้วยภาพปก ตามด้วยภาพเด่น/ภาพถัดไปในอัลบั้ม) สำหรับโชว์เคสหน้าแรก */
+  previewMediaIds: string[];
+  photoCount: number;
+  videoCount: number;
+  featured: boolean;
+};
+
+export type PublicAlbum = PublicAlbumCard & {
+  body: string[];
+  items: AlbumItem[];
+};
+
+export type AlbumFilters = {
+  /** ปี ค.ศ. ที่มีอัลบั้มเผยแพร่แล้ว เรียงจากใหม่ไปเก่า */
+  years: number[];
+  /** หมวดกิจกรรมที่มีอัลบั้มเผยแพร่แล้ว เรียงตามตัวอักษรไทย */
+  categories: string[];
 };
 const paragraphs = (body: string): string[] =>
   body
@@ -325,17 +355,139 @@ export async function getProductBySlug(slug: string): Promise<PublicProduct | nu
   return row ? toProduct(row) : null;
 }
 
-/** สลักของโครงการ ข่าว หนังสือ และสินค้าที่เผยแพร่แล้วทั้งหมด (ใช้ทำแผนผังเว็บ) */
-export async function listPublishedSlugs(): Promise<{ projects: string[]; news: string[]; books: string[]; products: string[] }> {
-  const [projects, news, books, products] = await Promise.all([
+const toAlbumCard = (row: {
+  slug: string;
+  title: string;
+  eventDate: Date;
+  category: string | null;
+  location: string | null;
+  summary: string;
+  coverMediaId: string | null;
+  items: unknown;
+  featured: boolean;
+}): { card: PublicAlbumCard; items: AlbumItem[] } => {
+  const items = readStoredAlbumItems(row.items);
+  const { photoCount, videoCount } = countAlbumMedia(items);
+  const selectable = albumSelectableMediaIds(items);
+  const coverMediaId = row.coverMediaId ?? selectable[0] ?? null;
+  const previewSet = new Set<string>();
+  if (coverMediaId) previewSet.add(coverMediaId);
+  for (const item of items) {
+    if (!item.featured) continue;
+    const id = item.kind === "image" ? item.mediaId : item.posterMediaId;
+    if (id) previewSet.add(id);
+    if (previewSet.size >= 12) break;
+  }
+  for (const id of selectable) {
+    previewSet.add(id);
+    if (previewSet.size >= 12) break;
+  }
+  return {
+    items,
+    card: {
+      slug: row.slug,
+      title: row.title,
+      date: row.eventDate.toISOString().slice(0, 10),
+      category: row.category,
+      location: row.location,
+      summary: row.summary,
+      coverMediaId,
+      previewMediaIds: Array.from(previewSet),
+      photoCount,
+      videoCount,
+      featured: row.featured,
+    },
+  };
+};
+
+export async function listAlbums(
+  o: { page?: number; pageSize?: number; year?: number; category?: string; featuredFirst?: boolean } = {},
+): Promise<PublicPage<PublicAlbumCard>> {
+  const page = clampPage(o.page);
+  const pageSize = o.pageSize ?? PUBLIC_PAGE_SIZE;
+  const category = o.category?.trim();
+  const year = typeof o.year === "number" && Number.isInteger(o.year) && o.year >= 1900 && o.year <= 2500 ? o.year : undefined;
+  const where = {
+    status: "published",
+    ...(category ? { category } : {}),
+    ...(year
+      ? {
+          eventDate: {
+            gte: new Date(Date.UTC(year, 0, 1)),
+            lt: new Date(Date.UTC(year + 1, 0, 1)),
+          },
+        }
+      : {}),
+  };
+  const orderBy = o.featuredFirst
+    ? ([{ featured: "desc" }, { sortOrder: "asc" }, { eventDate: "desc" }] as const)
+    : ([{ eventDate: "desc" }, { sortOrder: "asc" }] as const);
+  const [rows, total] = await Promise.all([
+    prisma.siteAlbum.findMany({
+      where,
+      orderBy: [...orderBy],
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.siteAlbum.count({ where }),
+  ]);
+  return {
+    items: rows.map((row) => toAlbumCard(row).card),
+    total,
+    page,
+    pageSize,
+  };
+}
+
+/** ปี ค.ศ. และหมวดกิจกรรมที่มีอัลบั้มเผยแพร่แล้ว สำหรับแถบกรองหน้า /albums */
+export async function listAlbumFilters(): Promise<AlbumFilters> {
+  const rows = await prisma.siteAlbum.findMany({
+    where: { status: "published" },
+    select: { eventDate: true, category: true },
+  });
+  const years = new Set<number>();
+  const categories = new Set<string>();
+  for (const row of rows) {
+    years.add(row.eventDate.getUTCFullYear());
+    const cat = row.category?.trim();
+    if (cat) categories.add(cat);
+  }
+  return {
+    years: Array.from(years).sort((a, b) => b - a),
+    categories: Array.from(categories).sort((a, b) => a.localeCompare(b, "th")),
+  };
+}
+
+export async function getAlbumBySlug(slug: string): Promise<PublicAlbum | null> {
+  const row = await prisma.siteAlbum.findFirst({ where: { slug, status: "published" } });
+  if (!row) return null;
+  const { card, items } = toAlbumCard(row);
+  return {
+    ...card,
+    body: paragraphs(row.body),
+    items,
+  };
+}
+
+/** สลักของโครงการ ข่าว อัลบั้ม หนังสือ และสินค้าที่เผยแพร่แล้วทั้งหมด (ใช้ทำแผนผังเว็บ) */
+export async function listPublishedSlugs(): Promise<{
+  projects: string[];
+  news: string[];
+  albums: string[];
+  books: string[];
+  products: string[];
+}> {
+  const [projects, news, albums, books, products] = await Promise.all([
     prisma.siteProject.findMany({ where: { status: "published" }, select: { slug: true }, orderBy: { publishedAt: "desc" } }),
     prisma.siteNews.findMany({ where: { status: "published" }, select: { slug: true }, orderBy: { newsDate: "desc" } }),
+    prisma.siteAlbum.findMany({ where: { status: "published" }, select: { slug: true }, orderBy: { eventDate: "desc" } }),
     prisma.siteBook.findMany({ where: { status: "published" }, select: { slug: true }, orderBy: { issueDate: "desc" } }),
     prisma.siteProduct.findMany({ where: { status: "published" }, select: { slug: true }, orderBy: { publishedAt: "desc" } }),
   ]);
   return {
     projects: projects.map((p) => p.slug),
     news: news.map((n) => n.slug),
+    albums: albums.map((a) => a.slug),
     books: books.map((b) => b.slug),
     products: products.map((p) => p.slug),
   };

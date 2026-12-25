@@ -1,25 +1,31 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Maximize2, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import styles from "../sections.module.css";
+import { MediaLightbox } from "./MediaLightbox";
+import type { LightboxItem } from "./MediaLightbox";
 
 const SLIDE_MS = 5000;
 const FADE_MS = 600;
 
-/** แสดงภาพเต็มทีละใบ ภาพย่ออยู่ซ้าย และเลื่อนตามลำดับเองทุก 5 วินาทีเมื่อมีมากกว่าหนึ่งภาพ */
-export function PhotoAlbum({ ids }: { ids: string[] }) {
+/** แสดงภาพเต็มทีละใบ ภาพย่ออยู่ซ้าย เลื่อนตามลำดับเองทุก 5 วินาทีเมื่อมีมากกว่าหนึ่งภาพ และกดขยายเต็มจอใน MediaLightbox ได้ */
+export function PhotoAlbum({ ids, title }: { ids: string[]; title?: string }) {
   const [index, setIndex] = useState(0);
   const [motionOk, setMotionOk] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [hold, setHold] = useState(0);
   const currentThumb = useRef<HTMLButtonElement>(null);
   const frame = useRef({ index: 0, ids, motionOk: false });
   const current = Math.min(index, ids.length - 1);
   const id = ids[current] ?? "";
   const [outgoing, setOutgoing] = useState<string | null>(null);
-  const playing = motionOk && !paused && ids.length > 1;
-  frame.current = { index: current, ids, motionOk };
+  const playing = motionOk && !paused && !lightboxOpen && ids.length > 1;
+
+  useEffect(() => {
+    frame.current = { index: current, ids, motionOk };
+  }, [current, ids, motionOk]);
 
   useEffect(() => {
     const query = window.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -61,6 +67,7 @@ export function PhotoAlbum({ ids }: { ids: string[] }) {
   }, [current]);
 
   if (ids.length === 0) return null;
+
   function show(next: number) {
     const target = ids[next];
     if (motionOk && id && target && id !== target) setOutgoing(id);
@@ -68,6 +75,15 @@ export function PhotoAlbum({ ids }: { ids: string[] }) {
     setIndex(next);
     setHold((value) => value + 1);
   }
+
+  const lightboxItems: LightboxItem[] = ids.map((mediaId, i) => ({
+    id: mediaId,
+    kind: "image",
+    src: `/media/${mediaId}`,
+    downloadHref: `/media/${mediaId}?download=1`,
+    alt: `ภาพที่ ${i + 1}`,
+  }));
+
   return (
     <figure className={styles.album}>
       <div className={ids.length > 1 ? `${styles.albumBody} ${styles.albumWithThumbs}` : styles.albumBody}>
@@ -95,29 +111,55 @@ export function PhotoAlbum({ ids }: { ids: string[] }) {
             <img className={styles.fullPhoto} src={`/media/${outgoing}`} alt="" aria-hidden="true" />
           ) : null}
           {/* eslint-disable-next-line @next/next/no-img-element -- ภาพจากเส้นทาง /media ที่ตรวจสิทธิ์เอง */}
-          <img key={id} className={outgoing ? `${styles.fullPhoto} ${styles.fullPhotoIn}` : styles.fullPhoto} src={`/media/${id}`} alt={`ภาพที่ ${current + 1}`} />
+          <img
+            key={id}
+            className={outgoing ? `${styles.fullPhoto} ${styles.fullPhotoIn} ${styles.fullPhotoClickable}` : `${styles.fullPhoto} ${styles.fullPhotoClickable}`}
+            src={`/media/${id}`}
+            alt={`ภาพที่ ${current + 1}`}
+            onClick={() => setLightboxOpen(true)}
+          />
         </div>
       </div>
-      {ids.length > 1 ? (
-        <div className={styles.albumNav}>
-          <button type="button" className={`${styles.albumButton} ${styles.albumPrev}`} disabled={current === 0} onClick={() => show(current - 1)}>
-            <ChevronLeft size={22} strokeWidth={2} aria-hidden="true" />
-            ก่อนหน้า
+
+      <div className={styles.albumNav}>
+        {ids.length > 1 ? (
+          <>
+            <button type="button" className={`${styles.albumButton} ${styles.albumPrev}`} disabled={current === 0} onClick={() => show(current - 1)}>
+              <ChevronLeft size={22} strokeWidth={2} aria-hidden="true" />
+              ก่อนหน้า
+            </button>
+            <p className={styles.albumCount}>
+              {current + 1} จาก {ids.length}
+            </p>
+            <button type="button" className={`${styles.albumButton} ${styles.albumNext}`} disabled={current === ids.length - 1} onClick={() => show(current + 1)}>
+              ถัดไป
+              <ChevronRight size={22} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </>
+        ) : null}
+
+        <div className={styles.albumTools}>
+          <button type="button" className={styles.albumButton} onClick={() => setLightboxOpen(true)}>
+            <Maximize2 size={20} strokeWidth={2} aria-hidden="true" />
+            ขยายเต็มจอ
           </button>
-          <p className={styles.albumCount}>
-            {current + 1} จาก {ids.length}
-          </p>
-          <button type="button" className={`${styles.albumButton} ${styles.albumNext}`} disabled={current === ids.length - 1} onClick={() => show(current + 1)}>
-            ถัดไป
-            <ChevronRight size={22} strokeWidth={2} aria-hidden="true" />
-          </button>
-          {motionOk ? (
-            <button type="button" className={`${styles.albumButton} ${styles.albumPause}`} aria-pressed={paused} onClick={() => setPaused((value) => !value)}>
-              {paused ? <Play size={22} strokeWidth={2} aria-hidden="true" /> : <Pause size={22} strokeWidth={2} aria-hidden="true" />}
+          {ids.length > 1 && motionOk ? (
+            <button type="button" className={styles.albumButton} aria-pressed={paused} onClick={() => setPaused((value) => !value)}>
+              {paused ? <Play size={20} strokeWidth={2} aria-hidden="true" /> : <Pause size={20} strokeWidth={2} aria-hidden="true" />}
               {paused ? "เล่นต่อ" : "หยุดเลื่อน"}
             </button>
           ) : null}
         </div>
+      </div>
+
+      {lightboxOpen ? (
+        <MediaLightbox
+          items={lightboxItems}
+          index={current}
+          title={title}
+          onIndexChange={(next) => show(next)}
+          onClose={() => setLightboxOpen(false)}
+        />
       ) : null}
     </figure>
   );

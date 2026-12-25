@@ -1,8 +1,9 @@
-import { ChevronRight, Heart, PackageX, ShoppingBag, Sparkles } from "lucide-react";
+import { ChevronRight, Heart, Images, PackageX, PlayCircle, ShoppingBag, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { formatDate } from "@/i18n";
 import { formatThbPrice } from "@/modules/site-content";
 import type {
+  PublicAlbumCard,
   PublicBookCard,
   PublicNews,
   PublicProduct,
@@ -56,6 +57,49 @@ export function NewsCard({ item }: { item: PublicNews }) {
       </h3>
       <p>{item.summary}</p>
     </article>
+  );
+}
+
+export function AlbumCard({ album }: { album: PublicAlbumCard }) {
+  return (
+    <Link href={`/albums/${album.slug}`} className={`${styles.projectCard} ${styles.albumCard}`}>
+      <span className={`${styles.imageFrame} ${styles.albumCoverWrap}`} data-frame="">
+        {album.coverMediaId ? (
+          // eslint-disable-next-line @next/next/no-img-element -- ภาพปกอัลบั้มจากเส้นทาง /media ที่ตรวจสิทธิ์เอง
+          <img src={`/media/${album.coverMediaId}?w=600`} alt="" loading="lazy" decoding="async" className={styles.albumCoverImg} />
+        ) : (
+          <span className={styles.albumCoverPlaceholder} aria-hidden="true">
+            <Images size={40} strokeWidth={1.6} />
+          </span>
+        )}
+        {album.photoCount > 0 || album.videoCount > 0 ? (
+          <span className={styles.albumMediaCounts}>
+            {album.photoCount > 0 ? (
+              <span className={styles.albumCountChip}>
+                <Images size={14} strokeWidth={2} aria-hidden="true" />
+                {album.photoCount} ภาพ
+              </span>
+            ) : null}
+            {album.videoCount > 0 ? (
+              <span className={`${styles.albumCountChip} ${styles.albumCountVideo}`}>
+                <PlayCircle size={14} strokeWidth={2} aria-hidden="true" />
+                {album.videoCount} วิดีโอ
+              </span>
+            ) : null}
+          </span>
+        ) : null}
+      </span>
+      <div className={styles.albumCardMeta}>
+        <time dateTime={album.date}>{thaiDate(album.date)}</time>
+        {album.category ? <span className={styles.productCategory}>{album.category}</span> : null}
+      </div>
+      <h3>{album.title}</h3>
+      {album.summary ? <p>{album.summary}</p> : null}
+      <span className={styles.more} data-more="">
+        ชมอัลบั้ม
+        <ChevronRight size={24} strokeWidth={2} aria-hidden="true" />
+      </span>
+    </Link>
   );
 }
 

@@ -5,6 +5,7 @@ export const SITE_NAV_ALL: SiteNavItem[] = [
   { href: "/about", label: "เกี่ยวกับเรา", built: true },
   { href: "/projects", label: "โครงการและกิจกรรม", built: true },
   { href: "/news", label: "ข่าวสารและบทความ", built: true },
+  { href: "/albums", label: "อัลบั้มกิจกรรม", built: true },
   { href: "/books", label: "วารสารและหนังสือ", built: true },
   { href: "/products", label: "สินค้า", built: true },
   { href: "/members", label: "รหัสสมาชิก", built: true },

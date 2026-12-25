@@ -4,9 +4,28 @@ import { PRIVACY_HREF } from "../site-nav";
 import styles from "../site.module.css";
 import { EmbedChoice } from "./EmbedChoice";
 
+function describeProviders({ facebook, maps, youtube }: { facebook: boolean; maps: boolean; youtube: boolean }): string {
+  const names: string[] = [];
+  if (facebook) names.push("ฟีด Facebook");
+  if (maps) names.push("แผนที่ Google");
+  if (youtube) names.push("วิดีโอ YouTube");
+  if (names.length === 0) return "บริการภายนอก";
+  if (names.length === 1) return names[0]!;
+  if (names.length === 2) return `${names[0]} และ${names[1]}`;
+  return `${names.slice(0, -1).join(" ")} และ${names[names.length - 1]}`;
+}
+
 /** ถามครั้งเดียวเมื่อยังไม่เคยเลือก และยังมีการฝังอย่างน้อยหนึ่งอย่าง เป็นการ์ดลอย ไม่ล็อกหน้าจอ */
-export function ConsentNotice({ facebook, maps }: { facebook: boolean; maps: boolean }) {
-  const embedded = facebook && maps ? "ฟีด Facebook และแผนที่ Google" : facebook ? "ฟีด Facebook" : "แผนที่ Google";
+export function ConsentNotice({
+  facebook,
+  maps,
+  youtube = false,
+}: {
+  facebook: boolean;
+  maps: boolean;
+  youtube?: boolean;
+}) {
+  const embedded = describeProviders({ facebook, maps, youtube });
   return (
     <section aria-label="การใช้คุกกี้" className={styles.consent}>
       <div className={styles.consentContent}>
@@ -29,6 +48,7 @@ export function ConsentNotice({ facebook, maps }: { facebook: boolean; maps: boo
           icon="accept"
           label="ยอมรับทั้งหมด"
           maps={maps}
+          youtube={youtube}
         />
         <EmbedChoice
           className={styles.consentReject}
@@ -36,6 +56,7 @@ export function ConsentNotice({ facebook, maps }: { facebook: boolean; maps: boo
           icon="necessary"
           label="ใช้เฉพาะที่จำเป็น"
           maps={false}
+          youtube={false}
         />
       </div>
     </section>

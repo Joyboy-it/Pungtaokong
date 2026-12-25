@@ -7,6 +7,7 @@ import {
   FileText,
   Globe,
   Handshake,
+  Images,
   Landmark,
   Layers,
   Newspaper,
@@ -33,6 +34,7 @@ export const metadata = { title: "เนื้อหาเว็บไซต์"
 const KIND_META: Record<ContentKind, { icon: LucideIcon; tone: HeaderTone }> = {
   projects: { icon: FileText, tone: "emerald" },
   news: { icon: Newspaper, tone: "blue" },
+  albums: { icon: Images, tone: "indigo" },
   products: { icon: ShoppingBag, tone: "brand" },
   testimonials: { icon: Quote, tone: "amber" },
   sponsors: { icon: Handshake, tone: "violet" },

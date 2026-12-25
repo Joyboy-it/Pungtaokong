@@ -4,6 +4,7 @@ import { shuffle } from "./shuffle";
 import { getConfig, getHome } from "./site-data";
 import { MotionController } from "./home-test/_components/MotionController";
 import {
+  TestAlbums,
   TestBooks,
   TestHero,
   TestNewProducts,
@@ -34,7 +35,7 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
       <NoticeBar notice={config.notice} />
       <TestHero hero={config.hero} />
       <TestStats stats={config.stats} />
-      {home.projects.items.length > 0 || home.news.items.length > 0 || config.facebook || home.books.items.length > 0 ? (
+      {home.projects.items.length > 0 || home.news.items.length > 0 || config.facebook || home.albums.items.length > 0 || home.books.items.length > 0 ? (
         <div className={styles.story}>
           {config.homeBand.imageSrc ? (
             <div
@@ -48,6 +49,7 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
             {config.homeBand.imageAlt ? <span className={styles.srOnly}>{config.homeBand.imageAlt}</span> : null}
             <TestProjects projects={home.projects} />
             <TestNews facebook={config.facebook} facebookAllowed={facebookAllowed} mapsAllowed={mapsAllowed} news={home.news} />
+            <TestAlbums albums={home.albums} />
             <TestBooks books={home.books} />
           </div>
         </div>

@@ -1,0 +1,539 @@
+/*
+ * โชว์เคสอัลบั้มกิจกรรมหน้าแรก: แบบ Editorial Cinematic Photo Showcase
+ * แตกต่างจากการ์ดสีขาวทั่วไป โดยใช้ภาพเต็มกรอบ พื้นเข้มอบอุ่น ขอบทองบาง และภาพตัวอย่างจากในอัลบั้ม
+ */
+
+.showcaseList {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.showcaseItem {
+  min-width: 0;
+}
+
+/* ── โหมด 1 อัลบั้ม: Full-Width Cinematic Spread (ภาพหลัก + โมเสก 3 ภาพจากในอัลบั้ม) ── */
+.spreadCard {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr;
+  border-radius: 24px;
+  overflow: hidden;
+  border: 1.5px solid rgb(217 180 90 / 0.65);
+  background: #1c1010;
+  color: #fffaf5;
+  text-decoration: none;
+  box-shadow: 0 20px 50px rgb(69 10 10 / 0.18);
+}
+
+.spreadHero {
+  position: relative;
+  min-height: 360px;
+  overflow: hidden;
+  background: #2b1414;
+}
+
+.spreadHeroLink {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  height: 100%;
+  min-height: inherit;
+  color: inherit;
+  text-decoration: none;
+}
+
+.spreadMosaic {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
+  background: #180d0d;
+}
+
+.mosaicCell {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #2a1515;
+  text-decoration: none;
+}
+
+.mosaicCellInteractive {
+  cursor: pointer;
+}
+
+.mosaicCellInteractive:focus-visible {
+  outline: 3px solid #fde68a;
+  outline-offset: -3px;
+}
+
+.mosaicSwapHint {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgb(22 10 10 / 0.78);
+  border: 1px solid rgb(253 230 138 / 0.45);
+  color: #fffaf5;
+  font-size: 0.76rem;
+  font-weight: 600;
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mosaicCellInteractive:hover .mosaicSwapHint,
+.mosaicCellInteractive:focus-visible .mosaicSwapHint {
+  opacity: 1;
+}
+
+.mosaicImg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.crossfadeBase {
+  z-index: 0;
+  opacity: 1;
+}
+
+.crossfadeTop {
+  z-index: 1;
+  opacity: 1;
+}
+
+.crossfadeTop[data-visible="false"] {
+  opacity: 0;
+}
+
+.mosaicMore {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px;
+  background: linear-gradient(180deg, rgb(24 10 10 / 0.52) 0%, rgb(69 10 10 / 0.86) 100%);
+  color: #fffaf5;
+  text-align: center;
+}
+
+.mosaicMoreNum {
+  font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: #fde68a;
+}
+
+.mosaicMoreLabel {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #fffaf5;
+}
+
+/* ── โหมด 2 และ 3 อัลบั้ม: Full-Bleed Overlay Editorial Panels ── */
+.panelCardWrap {
+  position: relative;
+  height: 100%;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1.5px solid rgb(217 180 90 / 0.6);
+  background: #1c1010;
+  box-shadow: 0 18px 42px rgb(69 10 10 / 0.16);
+}
+
+.panelCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 340px;
+  height: 100%;
+  color: #fffaf5;
+  text-decoration: none;
+}
+
+.heroImg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.heroFallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #450a0a 0%, #7f1d1d 55%, #230f0f 100%);
+  color: rgb(253 230 138 / 0.5);
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(
+    180deg,
+    rgb(18 8 8 / 0.14) 0%,
+    rgb(18 8 8 / 0.34) 44%,
+    rgb(22 10 10 / 0.92) 100%
+  );
+  pointer-events: none;
+}
+
+.topBar {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.topBar > * {
+  pointer-events: auto;
+}
+
+.rotateControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rotateBtn,
+.rotateIconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  border-radius: 999px;
+  background: rgb(22 10 10 / 0.72);
+  border: 1px solid rgb(253 230 138 / 0.45);
+  color: #fffaf5;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+
+.rotateBtn {
+  padding: 0 12px;
+}
+
+.rotateIconBtn {
+  width: 34px;
+  padding: 0;
+}
+
+.rotateBtn:hover,
+.rotateIconBtn:hover {
+  background: rgb(127 29 29 / 0.9);
+  border-color: #fde68a;
+}
+
+.rotateBtn:focus-visible,
+.rotateIconBtn:focus-visible,
+.spreadHeroLink:focus-visible {
+  outline: 3px solid #fde68a;
+  outline-offset: 2px;
+}
+
+.countGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.glassChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgb(22 10 10 / 0.72);
+  border: 1px solid rgb(253 230 138 / 0.45);
+  color: #fffaf5;
+  font-size: 0.88rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(8px);
+}
+
+.glassChipVideo {
+  background: rgb(127 29 29 / 0.88);
+  border-color: rgb(253 230 138 / 0.65);
+}
+
+.miniStrip {
+  display: none;
+}
+
+.content {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 80px 22px 22px;
+}
+
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #fde68a;
+}
+
+.metaDate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.categoryTag {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+  border: 1px solid rgb(255 255 255 / 0.25);
+  color: #fffaf5;
+  font-size: 0.86rem;
+}
+
+.albumTitle {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  font-weight: 700;
+  line-height: 1.35;
+  color: #ffffff;
+}
+
+.albumTitleLead {
+  font-size: clamp(1.55rem, 2.8vw, 2.2rem);
+}
+
+.albumSummary {
+  margin: 0;
+  max-width: 54ch;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: #f5ebe4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ctaPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: rgb(127 29 29 / 0.92);
+  border: 1.5px solid rgb(253 230 138 / 0.65);
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.spreadCard:focus-visible,
+.panelCard:focus-visible {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 4px;
+}
+
+/* ── Desktop & Tablet Editorial Grids ── */
+@media (min-width: 768px) {
+  .showcaseDuo {
+    grid-template-columns: 1.25fr 1fr;
+  }
+
+  .panelCard {
+    min-height: 380px;
+  }
+
+  .content {
+    padding: 96px 28px 28px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .spreadCardWithMosaic {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    min-height: 480px;
+  }
+
+  .spreadHero {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 480px;
+  }
+
+  .spreadMosaic {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 1.15fr 1fr;
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .mosaicCell {
+    aspect-ratio: auto;
+    height: 100%;
+    border-radius: 14px;
+  }
+
+  .mosaicCellWide {
+    grid-column: span 2;
+  }
+
+  .showcaseDuo {
+    grid-template-columns: 1.35fr 1fr;
+    min-height: 460px;
+  }
+
+  .showcaseBento {
+    grid-template-columns: 1.35fr 1fr;
+    grid-template-rows: repeat(2, minmax(250px, 1fr));
+    gap: 20px;
+  }
+
+  .bentoLead {
+    grid-row: span 2;
+  }
+
+  .bentoLead .panelCard {
+    min-height: 520px;
+  }
+
+  .bentoSub .panelCard {
+    min-height: 250px;
+  }
+
+  .bentoSub .content {
+    padding: 64px 22px 20px;
+  }
+
+  .bentoSub .albumTitle {
+    font-size: 1.3rem;
+  }
+
+  .miniStrip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px;
+    border-radius: 12px;
+    background: rgb(22 10 10 / 0.65);
+    border: 1px solid rgb(253 230 138 / 0.35);
+    backdrop-filter: blur(8px);
+  }
+
+  .miniThumbBtn {
+    display: block;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  .miniThumbBtnOn {
+    border-color: #fde68a;
+    box-shadow: 0 0 0 1px rgb(253 230 138 / 0.45);
+  }
+
+  .miniThumb {
+    display: block;
+    width: 48px;
+    height: 36px;
+    object-fit: cover;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .crossfadeTop {
+    transition: opacity 1250ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 520ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+
+  .spreadCard,
+  .panelCardWrap {
+    transition: transform 240ms cubic-bezier(0.22, 0.61, 0.36, 1), box-shadow 240ms ease, border-color 240ms ease;
+  }
+
+  .spreadCard:hover,
+  .panelCardWrap:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 26px 56px rgb(69 10 10 / 0.24);
+    border-color: #eab308;
+  }
+
+  .crossfadeBase {
+    transition: transform 520ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+
+  .mosaicSwapHint {
+    transition: opacity 180ms ease;
+  }
+
+  .spreadHero:hover .heroImg,
+  .panelCardWrap:hover .heroImg {
+    transform: scale(1.045);
+  }
+
+  .mosaicCellInteractive:hover .mosaicImg {
+    transform: scale(1.05);
+  }
+
+  .ctaPill {
+    transition: background-color 180ms ease, border-color 180ms ease;
+  }
+
+  .spreadHero:hover .ctaPill,
+  .panelCardWrap:hover .ctaPill {
+    background: #991b1b;
+    border-color: #fde68a;
+  }
+}

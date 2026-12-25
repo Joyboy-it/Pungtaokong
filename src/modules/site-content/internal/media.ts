@@ -8,7 +8,7 @@ import { can } from "@/modules/identity";
 import type { Actor } from "@/modules/identity";
 import { SiteContentError } from "./errors";
 import { extractAboutMediaIds } from "../about";
-import { preparePublicImage } from "./prepare-image";
+import { preparePublicImage, preparePublicThumb } from "./prepare-image";
 import { readStoredSetting } from "./parse";
 import { sniffImage } from "./sniff";
 import type { MediaMime } from "./sniff";
@@ -104,6 +104,11 @@ async function isReferencedByPublished(id: string): Promise<boolean> {
       where: { ...published, OR: [{ coverMediaId: id }, { galleryMediaIds: { has: id } }] },
       select: { id: true },
     }),
+    // อัลบั้มกิจกรรม: เปิดเฉพาะภาพปกและภาพ/ภาพปกวิดีโอที่อยู่ในฉบับที่เผยแพร่แล้ว (ADR 0019)
+    prisma.siteAlbum.findFirst({
+      where: { ...published, OR: [{ coverMediaId: id }, { mediaIds: { has: id } }] },
+      select: { id: true },
+    }),
     // สินค้า: เปิดเฉพาะภาพปกและอัลบั้มของสินค้าที่เผยแพร่แล้ว
     prisma.siteProduct.findFirst({
       where: { ...published, OR: [{ coverMediaId: id }, { galleryMediaIds: { has: id } }] },
@@ -132,9 +137,32 @@ async function isReferencedByPublished(id: string): Promise<boolean> {
   );
 }
 
+async function readThumbOf(row: { mime: string; fileName: string; storageKey: string }): Promise<MediaFile> {
+  const root = storageRoot();
+  const thumbTarget = resolveInside(root, `${row.storageKey}.w600`);
+  try {
+    const cached = await readFile(thumbTarget);
+    return { mime: "image/webp", fileName: row.fileName, bytes: cached };
+  } catch {
+    // ยังไม่มีไฟล์ย่อแคชบนดิสก์ — สร้างจากไฟล์หลักแล้วบันทึกไว้ใช้ซ้ำ
+  }
+  const full = await readFileOf(row);
+  try {
+    const bytes = await preparePublicThumb(full.bytes);
+    await writeFile(thumbTarget, bytes, { flag: "wx" }).catch((err: NodeJS.ErrnoException) => {
+      if (err?.code !== "EEXIST") {
+        // ยอมให้ส่งภาพย่อที่สร้างได้แม้เขียนแคชไม่ได้ (เช่น ดิสก์อ่านอย่างเดียว)
+      }
+    });
+    return { mime: "image/webp", fileName: row.fileName, bytes };
+  } catch {
+    return full;
+  }
+}
+
 /** สำหรับผู้เข้าชมทั่วไป: คืนเฉพาะภาพที่ใช้ในเนื้อหาที่เผยแพร่แล้ว นอกนั้นถือว่าไม่พบ */
-export async function readPublishedMedia(id: string): Promise<MediaFile> {
+export async function readPublishedMedia(id: string, options?: { thumb?: boolean }): Promise<MediaFile> {
   const row = await prisma.siteMedia.findUnique({ where: { id } });
   if (!row || !(await isReferencedByPublished(id))) throw new SiteContentError("NOT_FOUND", "Image not found");
-  return readFileOf(row);
+  return options?.thumb ? readThumbOf(row) : readFileOf(row);
 }

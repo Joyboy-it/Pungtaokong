@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const consent = vi.hoisted(() => ({ value: undefined as string | undefined }));
@@ -40,6 +40,7 @@ describe("home page", () => {
       { name: "โครงการเด่น", level: 2 },
       { name: "ข่าวและกิจกรรมล่าสุด", level: 2 },
       { name: "ติดตามข่าวสารทาง Facebook", level: 2 },
+      { name: "อัลบั้มกิจกรรมล่าสุด", level: 2 },
       { name: "วารสารและหนังสือ", level: 2 },
       { name: "วิธีมีส่วนร่วม", level: 2 },
       { name: "สินค้าใหม่", level: 2 },
@@ -63,6 +64,24 @@ describe("home page", () => {
     cleanup();
     const again = render(await HomePage());
     expect(again.container.querySelector("[data-photo='home']")?.getAttribute("style")).toContain(`/media/${id}`);
+  });
+
+  it("shows the latest albums as an editorial photo showcase with rotatable preview photos and a link to all of them", async () => {
+    render(await HomePage());
+    const section = screen.getByRole("region", { name: "อัลบั้มกิจกรรมล่าสุด" });
+    expect(section.querySelectorAll("li").length).toBe(FULL_HOME.albums.items.length);
+    const heroLink = within(section).getByRole("link", { name: /งานบุญประจำปี 2569/ });
+    expect(heroLink.getAttribute("href")).toBe("/albums/a1");
+    expect(section.textContent).toContain("2 ภาพ");
+    expect(section.textContent).toContain("1 วิดีโอ");
+    expect(section.querySelectorAll("img").length).toBe(3);
+
+    const beforeSrc = heroLink.querySelector("img")?.getAttribute("src");
+    fireEvent.click(within(section).getByRole("button", { name: "สลับภาพถัดไป" }));
+    const afterSrc = heroLink.querySelector("img")?.getAttribute("src");
+    expect(afterSrc).not.toBe(beforeSrc);
+
+    expect(within(section).getByRole("link", { name: /ดูอัลบั้มทั้งหมด/ }).getAttribute("href")).toBe("/albums");
   });
 
   it("shows the latest books with their cover and a link to all of them", async () => {
@@ -239,7 +258,7 @@ describe("home page", () => {
       resolveConfig({ facebook: { enabled: false, pageUrl: "https://www.facebook.com/foundation", heading: "ข่าวจากเพจ" } }),
     );
     render(await HomePage());
-    for (const name of ["โครงการเด่น", "ข่าวและกิจกรรมล่าสุด", "ข่าวจากเพจ", "วารสารและหนังสือ", "สินค้าใหม่", "เสียงจากผู้รับประโยชน์และผู้บริจาค", "ผู้สนับสนุนหลัก"]) {
+    for (const name of ["โครงการเด่น", "ข่าวและกิจกรรมล่าสุด", "ข่าวจากเพจ", "อัลบั้มกิจกรรมล่าสุด", "วารสารและหนังสือ", "สินค้าใหม่", "เสียงจากผู้รับประโยชน์และผู้บริจาค", "ผู้สนับสนุนหลัก"]) {
       expect(screen.queryByRole("heading", { name }), name).toBeNull();
     }
     expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();

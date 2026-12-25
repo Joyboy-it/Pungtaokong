@@ -21,7 +21,7 @@ export default async function NewsDetailPage({ params }: Props) {
       <time dateTime={item.date} className={styles.helper}>
         {thaiDate(item.date)}
       </time>
-      <PhotoAlbum ids={(item.galleryMediaIds ?? []).length > 0 ? item.galleryMediaIds : item.coverMediaId ? [item.coverMediaId] : []} />
+      <PhotoAlbum title={item.title} ids={(item.galleryMediaIds ?? []).length > 0 ? item.galleryMediaIds : item.coverMediaId ? [item.coverMediaId] : []} />
       <div className={styles.prose}>
         {item.body.map((paragraph, index) => (
           <p key={index}>{paragraph}</p>

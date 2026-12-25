@@ -6,7 +6,7 @@ describe("siteNavItems", () => {
     const items = siteNavItems();
     expect(items.length).toBeGreaterThan(0);
     expect(items.every((i) => i.built)).toBe(true);
-    expect(items.map((i) => i.href)).toEqual(["/about", "/projects", "/news", "/books", "/products", "/members", "/contact"]);
+    expect(items.map((i) => i.href)).toEqual(["/about", "/projects", "/news", "/albums", "/books", "/products", "/members", "/contact"]);
   });
 
   it("keeps the later-phase pages in the sitemap list but out of the menu", () => {

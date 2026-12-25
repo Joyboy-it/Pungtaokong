@@ -119,8 +119,8 @@ const news = (label: string, title: string, newsDate: string, summary: string, b
   values: { title, newsDate, summary, body: body.join("\n\n"), coverMediaId: img(cover), sortOrder: String(sortOrder) },
 });
 
-/** หนังสือต้องมีไฟล์ PDF ที่แปลงแล้ว และสินค้าไม่ใส่ข้อมูลตัวอย่างสมมติ */
-export type SampleKind = Exclude<ContentKind, "books" | "products">;
+/** หนังสือต้องมีไฟล์ PDF ที่แปลงแล้ว และสินค้ากับอัลบั้มกิจกรรมไม่ใส่ข้อมูลตัวอย่างสมมติ */
+export type SampleKind = Exclude<ContentKind, "books" | "products" | "albums">;
 export const SAMPLE_KINDS: SampleKind[] = ["projects", "news", "testimonials", "sponsors"];
 
 export const CONTENT: Record<SampleKind, Item[]> = {

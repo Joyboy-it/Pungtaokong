@@ -23,7 +23,7 @@ export default async function ProjectPage({ params }: Props) {
   if (!project) notFound();
   return (
     <InnerPage title={project.title} lead={project.summary} backHref="/projects">
-      <PhotoAlbum ids={(project.galleryMediaIds ?? []).length > 0 ? project.galleryMediaIds : project.coverMediaId ? [project.coverMediaId] : []} />
+      <PhotoAlbum title={project.title} ids={(project.galleryMediaIds ?? []).length > 0 ? project.galleryMediaIds : project.coverMediaId ? [project.coverMediaId] : []} />
       <div className={sections.prose}>
         <div className={sections.progressTrack} aria-hidden="true">
           <div className={sections.progressFill} style={{ width: `${project.progress}%` }} />

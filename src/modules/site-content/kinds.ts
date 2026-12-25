@@ -2,7 +2,7 @@
 
 import { FACEBOOK_DEFAULTS } from "./facebook";
 
-export const CONTENT_KINDS = ["projects", "news", "products", "testimonials", "sponsors", "books"] as const;
+export const CONTENT_KINDS = ["projects", "news", "albums", "products", "testimonials", "sponsors", "books"] as const;
 export type ContentKind = (typeof CONTENT_KINDS)[number];
 
 export function isContentKind(value: string): value is ContentKind {
@@ -11,8 +11,8 @@ export function isContentKind(value: string): value is ContentKind {
 
 export type ContentStatus = "draft" | "published" | "archived";
 
-/** pdfPages = ไฟล์ PDF ที่แปลงเป็นหน้าหนังสือ ค่าฟอร์มคือรหัสงานอัปโหลด (ADR 0015) */
-export type FieldType = "text" | "textarea" | "number" | "money" | "date" | "image" | "images" | "checkbox" | "select" | "pdfPages";
+/** pdfPages = ไฟล์ PDF ที่แปลงเป็นหน้าหนังสือ ค่าฟอร์มคือรหัสงานอัปโหลด (ADR 0015), albumItems = รายการภาพและวิดีโอ YouTube (ADR 0019) */
+export type FieldType = "text" | "textarea" | "number" | "money" | "date" | "image" | "images" | "albumItems" | "checkbox" | "select" | "pdfPages";
 
 export type FieldSpec = {
   name: string;
@@ -86,6 +86,28 @@ export const KIND_SPECS: Record<ContentKind, KindSpec> = {
       { name: "summary", label: "สรุปสั้น", type: "textarea", required: true, rows: 3, hint: "ไม่เกิน 300 ตัวอักษร" },
       { name: "body", label: "เนื้อข่าว", type: "textarea", required: true, rows: 8, hint: "เว้นบรรทัดว่างเพื่อขึ้นย่อหน้าใหม่" },
       { name: "galleryMediaIds", label: "อัลบั้มภาพ", type: "images", hint: "เลือกภาพหนึ่งใบเป็นภาพปกสำหรับการ์ดรายการ" },
+      NEWS_SORT_ORDER,
+    ],
+  },
+  albums: {
+    label: "อัลบั้มกิจกรรม",
+    singular: "อัลบั้มกิจกรรม",
+    createLabel: "เพิ่มอัลบั้มกิจกรรม",
+    description: "ภาพถ่ายและวิดีโอ YouTube ประทับใจในแต่ละกิจกรรมของมูลนิธิ",
+    fields: [
+      { name: "title", label: "ชื่อกิจกรรม / อัลบั้ม", type: "text", required: true },
+      { name: "eventDate", label: "วันที่จัดกิจกรรม", type: "date", required: true },
+      { name: "category", label: "หมวดกิจกรรม", type: "text", hint: "เช่น งานบุญประจำปี ช่วยเหลือสังคม หรือประมูลการกุศล" },
+      { name: "location", label: "สถานที่จัดกิจกรรม", type: "text" },
+      { name: "summary", label: "คำโปรยสั้น", type: "textarea", rows: 3, hint: "ไม่เกิน 300 ตัวอักษร แสดงในการ์ดและหัวหน้าอัลบั้ม" },
+      { name: "body", label: "เรื่องเล่าบรรยากาศกิจกรรม", type: "textarea", rows: 6, hint: "เว้นบรรทัดว่างเพื่อขึ้นย่อหน้าใหม่" },
+      { name: "featured", label: "ปักหมุดแสดงในส่วนอัลบั้มเด่นบนหน้าแรก", type: "checkbox" },
+      {
+        name: "items",
+        label: "ภาพถ่ายและวิดีโอในอัลบั้ม",
+        type: "albumItems",
+        hint: "ใส่ได้สูงสุด 100 รายการ เลือกหนึ่งภาพเป็นภาพปก และปักหมุดภาพเด่นได้",
+      },
       NEWS_SORT_ORDER,
     ],
   },
@@ -206,6 +228,7 @@ export const LINK_DESTINATIONS = [
   { value: "/donate", label: "หน้าบริจาค" },
   { value: "/projects", label: "โครงการและกิจกรรม" },
   { value: "/news", label: "ข่าวสารและบทความ" },
+  { value: "/albums", label: "อัลบั้มกิจกรรม" },
   { value: "/books", label: "วารสารและหนังสือ" },
   { value: "/products", label: "สินค้า" },
   { value: "/about", label: "เกี่ยวกับเรา" },

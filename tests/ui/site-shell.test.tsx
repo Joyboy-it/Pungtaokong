@@ -30,7 +30,7 @@ import HomePage from "@/app/(public)/(site)/page";
 import styles from "@/app/(public)/(site)/site.module.css";
 import * as data from "@/app/(public)/(site)/site-data";
 import { sitemapPaths } from "@/app/sitemap";
-import { BOOKS, NEWS, PRODUCTS, PROJECTS } from "../helpers/site-fixtures";
+import { ALBUMS, BOOKS, NEWS, PRODUCTS, PROJECTS } from "../helpers/site-fixtures";
 
 afterEach(() => {
   consent.value = undefined;
@@ -182,6 +182,7 @@ describe("site shell", () => {
       ...sitemapPaths({
         projects: PROJECTS.map((p) => p.slug),
         news: NEWS.map((n) => n.slug),
+        albums: ALBUMS.map((a) => a.slug),
         books: BOOKS.map((b) => b.slug),
         products: PRODUCTS.map((p) => p.slug),
       }),
@@ -220,7 +221,7 @@ describe("site shell", () => {
 
     const user = userEvent.setup();
     await user.click(within(notice).getByRole("button", { name: "ยอมรับทั้งหมด" }));
-    expect(consent.set).toHaveBeenCalledWith("pungtaokong-consent", "1.f1.m1", {
+    expect(consent.set).toHaveBeenCalledWith("pungtaokong-consent", "2.f1.m1.y1", {
       path: "/",
       sameSite: "lax",
       httpOnly: true,

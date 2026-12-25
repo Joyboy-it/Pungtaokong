@@ -41,7 +41,7 @@ export default async function ProductDetailPage({ params }: Props) {
       <div className={styles.detailLayout}>
         {mediaIds.length > 0 ? (
           <div className={styles.detailMedia}>
-            <PhotoAlbum ids={mediaIds} />
+            <PhotoAlbum title={product.title} ids={mediaIds} />
           </div>
         ) : null}
 

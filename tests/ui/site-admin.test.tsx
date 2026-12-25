@@ -68,6 +68,7 @@ beforeEach(() => {
   mocks.contentCounts.mockResolvedValue({
     projects: { pending: 2, published: 5 },
     news: { pending: 0, published: 3 },
+    albums: { pending: 1, published: 2 },
     products: { pending: 1, published: 4 },
     testimonials: { pending: 0, published: 0 },
     sponsors: { pending: 0, published: 0 },

@@ -704,6 +704,10 @@
   background: var(--color-muted);
 }
 
+.fullPhotoClickable {
+  cursor: zoom-in;
+}
+
 .album {
   margin: 0;
 }
@@ -770,6 +774,14 @@
 .albumPause {
   grid-column: 1 / -1;
   justify-self: center;
+}
+
+.albumTools {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-xs);
 }
 
 .thumbs {
@@ -851,6 +863,68 @@
   object-fit: cover;
   border-radius: var(--radius-control);
   background: var(--color-muted);
+}
+
+.albumCard {
+  display: flex;
+  flex-direction: column;
+}
+
+.albumCoverWrap {
+  position: relative;
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.albumCoverImg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: var(--color-muted);
+}
+
+.albumCoverPlaceholder {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: linear-gradient(135deg, #fef2f2 0%, #fef3c7 100%);
+  color: var(--site-brand);
+}
+
+.albumMediaCounts {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.albumCountChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgb(26 17 16 / 0.86);
+  color: #fffaf5;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid rgb(253 230 138 / 0.35);
+}
+
+.albumCountVideo {
+  background: rgb(127 29 29 / 0.92);
+}
+
+.albumCardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .imageFrame {

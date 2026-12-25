@@ -950,3 +950,36 @@ model SiteBookUploadPage {
   @@id([uploadId, pageNo])
   @@map("site_book_upload_pages")
 }
+
+/// อัลบั้มภาพและวิดีโอกิจกรรม (หน้าแรกและหน้า /albums) ใช้ระบบเผยแพร่สองคน (ADR 0009) และฉบับแก้ไขทับฉบับแสดงอยู่ (ADR 0012)
+/// items เก็บรายการภาพและวิดีโอ YouTube ตามลำดับ, media_ids เก็บรวมรหัสภาพทั้งหมดของฉบับที่เผยแพร่แล้วเพื่อตรวจสิทธิ์ที่ /media/[id]
+model SiteAlbum {
+  id             String    @id @default(uuid()) @db.Uuid
+  slug           String    @unique
+  title          String
+  eventDate      DateTime  @map("event_date") @db.Date
+  category       String?
+  location       String?
+  summary        String    @default("")
+  body           String    @default("")
+  coverMediaId   String?   @map("cover_media_id") @db.Uuid
+  items          Json      @default("[]")
+  mediaIds       String[]  @default([]) @map("media_ids") @db.Uuid
+  featured       Boolean   @default(false)
+  sortOrder      Int       @default(0) @map("sort_order")
+  status         String    @default("draft")
+  authorId       String    @map("author_id") @db.Uuid
+  publishedBy    String?   @map("published_by") @db.Uuid
+  publishedAt    DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  /// ฉบับแก้ไขของรายการที่แสดงอยู่ (ค่าฟอร์ม) ว่าง = ไม่มีฉบับแก้ไข (ADR 0012)
+  draft          Json?
+  draftAuthorId  String?   @map("draft_author_id") @db.Uuid
+  draftUpdatedAt DateTime? @map("draft_updated_at") @db.Timestamptz(6)
+
+  @@index([status, eventDate])
+  @@index([status, featured, sortOrder])
+  @@index([mediaIds], type: Gin)
+  @@map("site_albums")
+}

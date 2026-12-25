@@ -6,11 +6,12 @@ import { siteUrl } from "./site-url";
 /** หน้ารายการเต็มของแถวเลื่อนบนหน้าแรก (ไม่อยู่ในเมนูหลัก) */
 const LIST_PAGES = ["/stories", "/sponsors"];
 
-/** เฉพาะหน้าสาธารณะที่มีจริง ไม่รวม /login และ /app โครงการ ข่าว หนังสือ และสินค้านับเฉพาะที่เผยแพร่แล้ว */
+/** เฉพาะหน้าสาธารณะที่มีจริง ไม่รวม /login และ /app โครงการ ข่าว อัลบั้ม หนังสือ และสินค้านับเฉพาะที่เผยแพร่แล้ว */
 export function sitemapPaths(
-  slugs: { projects: string[]; news: string[]; books: string[]; products?: string[] } = {
+  slugs: { projects: string[]; news: string[]; albums?: string[]; books: string[]; products?: string[] } = {
     projects: [],
     news: [],
+    albums: [],
     books: [],
     products: [],
   },
@@ -23,6 +24,7 @@ export function sitemapPaths(
     ...LIST_PAGES,
     ...slugs.projects.map((slug) => `/projects/${slug}`),
     ...slugs.news.map((slug) => `/news/${slug}`),
+    ...(slugs.albums ?? []).map((slug) => `/albums/${slug}`),
     ...slugs.books.map((slug) => `/books/${slug}`),
     ...(slugs.products ?? []).map((slug) => `/products/${slug}`),
   ];

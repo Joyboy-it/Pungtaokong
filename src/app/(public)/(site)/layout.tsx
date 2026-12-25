@@ -36,7 +36,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       </a>
       <SiteHeader identity={config.identity} />
       {consent.status === "unknown" && (config.facebook !== null || config.contact.mapUrl !== null) ? (
-        <ConsentNotice facebook={config.facebook !== null} maps={config.contact.mapUrl !== null} />
+        <ConsentNotice facebook={config.facebook !== null} maps={config.contact.mapUrl !== null} youtube />
       ) : null}
       {children}
       <SiteFooter

@@ -2,6 +2,7 @@ import { ArrowRight, ChevronRight, Handshake, HeartHandshake, Users } from "luci
 import Image from "next/image";
 import Link from "next/link";
 import type {
+  PublicAlbumCard,
   PublicBookCard,
   PublicNews,
   PublicPage,
@@ -10,7 +11,6 @@ import type {
   PublicSponsor,
   PublicTestimonial,
 } from "@/modules/site-content";
-import { LinkButton } from "@/ui/LinkButton";
 import type { SiteConfig } from "../../config";
 import { HERO, WAYS } from "../../content";
 import { DONATE_HREF } from "../../site-nav";
@@ -23,8 +23,9 @@ import sections from "../../sections.module.css";
 import shell from "../../site.module.css";
 import styles from "../home-test.module.css";
 import { reveal } from "../reveal";
+import { HomeAlbumShowcase } from "./HomeAlbumShowcase";
 
-const COUNT = { projects: 3, news: 4, books: 3, products: 4, testimonials: 3 } as const;
+const COUNT = { projects: 3, news: 4, albums: 3, books: 3, products: 4, testimonials: 3 } as const;
 const WAY_ICONS = [HeartHandshake, Users, Handshake] as const;
 
 function Title({ id, children }: { id: string; children: React.ReactNode }) {
@@ -35,12 +36,15 @@ function Title({ id, children }: { id: string; children: React.ReactNode }) {
   );
 }
 
-function SeeAll({ href, label }: { href: string; label: string }) {
+function SeeAll({ href, label, plain = false }: { href: string; label: string; plain?: boolean }) {
   return (
-    <div className={styles.seeAll} {...reveal("up")}>
-      <LinkButton href={href} variant="secondary" icon={ArrowRight}>
-        {label}
-      </LinkButton>
+    <div className={plain ? styles.seeAllPlain : styles.seeAll} {...reveal("up")}>
+      <Link href={href} className={styles.seeAllLink}>
+        <span>{label}</span>
+        <span className={styles.seeAllIcon} aria-hidden="true">
+          <ArrowRight size={17} strokeWidth={2.3} />
+        </span>
+      </Link>
     </div>
   );
 }
@@ -149,11 +153,7 @@ export function TestNews({
                 </li>
               ))}
             </ul>
-            <div className={styles.seeAllPlain} {...reveal("up")}>
-              <LinkButton href="/news" variant="secondary" icon={ArrowRight}>
-                ดูข่าวทั้งหมด
-              </LinkButton>
-            </div>
+            <SeeAll href="/news" label="ดูข่าวทั้งหมด" plain />
           </div>
         ) : null}
         {facebook ? (
@@ -161,6 +161,24 @@ export function TestNews({
             <FacebookFeed allowed={facebookAllowed} heading={facebook.heading} maps={mapsAllowed} pageUrl={facebook.pageUrl} />
           </div>
         ) : null}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * โชว์เคสอัลบั้มกิจกรรมบนหน้าแรกแบบ Editorial Photo Showcase พร้อมสลับตำแหน่งภาพอัตโนมัติและคลิกสลับได้
+ */
+export function TestAlbums({ albums }: { albums: PublicPage<PublicAlbumCard> }) {
+  if (albums.items.length === 0) return null;
+  const shown = albums.items.slice(0, COUNT.albums);
+
+  return (
+    <section className={styles.section} aria-labelledby="t-albums">
+      <div className={styles.wrap}>
+        <Title id="t-albums">อัลบั้มกิจกรรมล่าสุด</Title>
+        <HomeAlbumShowcase albums={shown} />
+        <SeeAll href="/albums" label="ดูอัลบั้มทั้งหมด" />
       </div>
     </section>
   );

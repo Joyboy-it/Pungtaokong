@@ -217,123 +217,127 @@ export function MediaLightbox({
           </div>
         </header>
 
-        <div className={zoomed ? `${styles.stage} ${styles.stageZoomed}` : styles.stage}>
-          {item.kind === "image" ? (
-            // eslint-disable-next-line @next/next/no-img-element -- ภาพจากเส้นทาง /media ที่ตรวจสิทธิ์เอง
-            <img
-              key={item.id}
-              src={item.src}
-              alt={item.alt}
-              className={zoomed ? `${styles.photo} ${styles.photoZoomed}` : styles.photo}
-            />
-          ) : canYoutube ? (
-            <div className={styles.videoFrameWrap}>
-              <iframe
-                key={item.youtubeId}
-                src={youtubeEmbedSrc(item.youtubeId)}
-                title={item.caption || title || "วิดีโอกิจกรรมจาก YouTube"}
-                className={styles.videoFrame}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowFullScreen
-                referrerPolicy="strict-origin-when-cross-origin"
+        <div className={styles.stageWrap}>
+          {items.length > 1 ? (
+            <button
+              type="button"
+              className={`${styles.navButton} ${styles.navPrev}`}
+              aria-label="ก่อนหน้า"
+              disabled={current === 0}
+              onClick={() => onIndexChange(current - 1)}
+            >
+              <ChevronLeft size={26} strokeWidth={2.2} aria-hidden="true" />
+            </button>
+          ) : null}
+
+          <div className={zoomed ? `${styles.stage} ${styles.stageZoomed}` : styles.stage}>
+            {item.kind === "image" ? (
+              // eslint-disable-next-line @next/next/no-img-element -- ภาพจากเส้นทาง /media ที่ตรวจสิทธิ์เอง
+              <img
+                key={item.id}
+                src={item.src}
+                alt={item.alt}
+                className={zoomed ? `${styles.photo} ${styles.photoZoomed}` : styles.photo}
               />
-            </div>
-          ) : (
-            <div className={styles.videoGate}>
-              {item.posterSrc ? (
-                // eslint-disable-next-line @next/next/no-img-element -- ภาพปกวิดีโอจากเส้นทาง /media ที่ตรวจสิทธิ์เอง
-                <img src={item.posterSrc} alt="" aria-hidden="true" className={styles.videoGatePoster} />
-              ) : null}
-              <div className={styles.videoGatePanel}>
-                <PlayCircle size={48} strokeWidth={1.75} aria-hidden="true" className={styles.videoGateIcon} />
-                <p className={styles.videoGateHeading}>
-                  วิดีโอจาก YouTube{item.duration ? ` · ${item.duration}` : ""}
-                </p>
-                <p className={styles.videoGateText}>
-                  เพื่อความเป็นส่วนตัวของท่าน เว็บไซต์ยังไม่เชื่อมต่อกับ YouTube จนกว่าท่านจะกดอนุญาตให้แสดงวิดีโอ
-                </p>
-                <div className={styles.videoGateActions}>
-                  <EmbedChoice
-                    youtube
-                    icon="youtube"
-                    variant="primary"
-                    label="เปิดดูวิดีโอ YouTube"
-                    className={styles.videoAllowBtn}
-                    onDone={() => setLocalYoutubeAllowed(true)}
-                  />
-                  <a
-                    href={item.watchUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={styles.toolButton}
-                  >
-                    <ExternalLink size={18} strokeWidth={2} aria-hidden="true" />
-                    <span>เปิดดูบน YouTube (เปิดแท็บใหม่)</span>
-                  </a>
+            ) : canYoutube ? (
+              <div className={styles.videoFrameWrap}>
+                <iframe
+                  key={item.youtubeId}
+                  src={youtubeEmbedSrc(item.youtubeId)}
+                  title={item.caption || title || "วิดีโอกิจกรรมจาก YouTube"}
+                  className={styles.videoFrame}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                  referrerPolicy="strict-origin-when-cross-origin"
+                />
+              </div>
+            ) : (
+              <div className={styles.videoGate}>
+                {item.posterSrc ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- ภาพปกวิดีโอจากเส้นทาง /media ที่ตรวจสิทธิ์เอง
+                  <img src={item.posterSrc} alt="" aria-hidden="true" className={styles.videoGatePoster} />
+                ) : null}
+                <div className={styles.videoGatePanel}>
+                  <PlayCircle size={48} strokeWidth={1.75} aria-hidden="true" className={styles.videoGateIcon} />
+                  <p className={styles.videoGateHeading}>
+                    วิดีโอจาก YouTube{item.duration ? ` · ${item.duration}` : ""}
+                  </p>
+                  <p className={styles.videoGateText}>
+                    เพื่อความเป็นส่วนตัวของท่าน เว็บไซต์ยังไม่เชื่อมต่อกับ YouTube จนกว่าท่านจะกดอนุญาตให้แสดงวิดีโอ
+                  </p>
+                  <div className={styles.videoGateActions}>
+                    <EmbedChoice
+                      youtube
+                      icon="youtube"
+                      variant="primary"
+                      label="เปิดดูวิดีโอ YouTube"
+                      className={styles.videoAllowBtn}
+                      onDone={() => setLocalYoutubeAllowed(true)}
+                    />
+                    <a
+                      href={item.watchUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={styles.toolButton}
+                    >
+                      <ExternalLink size={18} strokeWidth={2} aria-hidden="true" />
+                      <span>เปิดดูบน YouTube (เปิดแท็บใหม่)</span>
+                    </a>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
+
+          {items.length > 1 ? (
+            <button
+              type="button"
+              className={`${styles.navButton} ${styles.navNext}`}
+              aria-label="ถัดไป"
+              disabled={current === items.length - 1}
+              onClick={() => onIndexChange(current + 1)}
+            >
+              <ChevronRight size={26} strokeWidth={2.2} aria-hidden="true" />
+            </button>
+          ) : null}
         </div>
 
         <footer className={styles.footer}>
           {item.caption ? <p className={styles.caption}>{item.caption}</p> : null}
 
           {items.length > 1 ? (
-            <div className={styles.navBar}>
-              <button
-                type="button"
-                className={styles.navButton}
-                disabled={current === 0}
-                onClick={() => onIndexChange(current - 1)}
-              >
-                <ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
-                <span>ก่อนหน้า</span>
-              </button>
-
-              <div className={styles.filmstrip} role="group" aria-label="แถบเลือกรายการในอัลบั้ม">
-                {items.map((entry, entryIndex) => {
-                  const active = entryIndex === current;
-                  return (
-                    <button
-                      key={entry.id}
-                      ref={active ? activeThumbRef : undefined}
-                      type="button"
-                      className={active ? `${styles.stripItem} ${styles.stripItemOn}` : styles.stripItem}
-                      aria-pressed={active}
-                      aria-label={
-                        entry.kind === "video"
-                          ? `วิดีโอลำดับที่ ${entryIndex + 1}${entry.caption ? `: ${entry.caption}` : ""}`
-                          : `ภาพลำดับที่ ${entryIndex + 1}${entry.caption ? `: ${entry.caption}` : ""}`
-                      }
-                      onClick={() => onIndexChange(entryIndex)}
-                    >
-                      {entry.kind === "image" ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- ภาพย่อจากเส้นทาง /media
-                        <img src={entry.thumbSrc ?? entry.src} alt="" loading="lazy" decoding="async" className={styles.stripImage} />
-                      ) : entry.posterSrc ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- ภาพปกวิดีโอจากเส้นทาง /media
-                        <img src={entry.posterSrc} alt="" loading="lazy" decoding="async" className={styles.stripImage} />
-                      ) : (
-                        <span className={styles.stripVideoBlank} aria-hidden="true">
-                          <PlayCircle size={22} strokeWidth={2} />
-                        </span>
-                      )}
-                      {entry.kind === "video" ? <span className={styles.stripVideoTag}>วิดีโอ</span> : null}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                className={styles.navButton}
-                disabled={current === items.length - 1}
-                onClick={() => onIndexChange(current + 1)}
-              >
-                <span>ถัดไป</span>
-                <ChevronRight size={20} strokeWidth={2} aria-hidden="true" />
-              </button>
+            <div className={styles.filmstrip} role="group" aria-label="แถบเลือกรายการในอัลบั้ม">
+              {items.map((entry, entryIndex) => {
+                const active = entryIndex === current;
+                return (
+                  <button
+                    key={entry.id}
+                    ref={active ? activeThumbRef : undefined}
+                    type="button"
+                    className={active ? `${styles.stripItem} ${styles.stripItemOn}` : styles.stripItem}
+                    aria-pressed={active}
+                    aria-label={
+                      entry.kind === "video"
+                        ? `วิดีโอลำดับที่ ${entryIndex + 1}${entry.caption ? `: ${entry.caption}` : ""}`
+                        : `ภาพลำดับที่ ${entryIndex + 1}${entry.caption ? `: ${entry.caption}` : ""}`
+                    }
+                    onClick={() => onIndexChange(entryIndex)}
+                  >
+                    {entry.kind === "image" ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- ภาพย่อจากเส้นทาง /media
+                      <img src={entry.thumbSrc ?? entry.src} alt="" loading="lazy" decoding="async" className={styles.stripImage} />
+                    ) : entry.posterSrc ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- ภาพปกวิดีโอจากเส้นทาง /media
+                      <img src={entry.posterSrc} alt="" loading="lazy" decoding="async" className={styles.stripImage} />
+                    ) : (
+                      <span className={styles.stripVideoBlank} aria-hidden="true">
+                        <PlayCircle size={22} strokeWidth={2} />
+                      </span>
+                    )}
+                    {entry.kind === "video" ? <span className={styles.stripVideoTag}>วิดีโอ</span> : null}
+                  </button>
+                );
+              })}
             </div>
           ) : null}
         </footer>

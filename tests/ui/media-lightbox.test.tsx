@@ -74,6 +74,10 @@ describe("MediaLightbox", () => {
     await user.keyboard("{ArrowRight}");
     expect(onIndexChange).toHaveBeenCalledWith(1);
 
+    expect((within(dialog).getByRole("button", { name: "ก่อนหน้า" }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(within(dialog).getByRole("button", { name: "ถัดไป" }));
+    expect(onIndexChange).toHaveBeenCalledWith(1);
+
     await user.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalledTimes(1);
   });

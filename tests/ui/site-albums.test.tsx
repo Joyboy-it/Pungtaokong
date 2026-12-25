@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/app/(public)/(site)/site-data", async () => (await import("../helpers/site-fixtures")).siteDataMock());
 
 import AlbumDetailPage from "@/app/(public)/(site)/albums/[slug]/page";
-import { ALBUM_GALLERY_BATCH, AlbumBentoGallery } from "@/app/(public)/(site)/albums/_components/AlbumBentoGallery";
+import { AlbumBentoGallery } from "@/app/(public)/(site)/albums/_components/AlbumBentoGallery";
 import AlbumsPage from "@/app/(public)/(site)/albums/page";
 
 afterEach(() => {
@@ -79,9 +79,8 @@ describe("public albums pages", () => {
     expect(frame.getAttribute("src")).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&modestbranding=1");
   });
 
-  it("loads large albums progressively in batches and expands on click", async () => {
-    const user = userEvent.setup();
-    const manyItems = Array.from({ length: ALBUM_GALLERY_BATCH + 6 }, (_, i) => ({
+  it("shows every photo in a large album without a load-more step", () => {
+    const manyItems = Array.from({ length: 100 }, (_, i) => ({
       id: `item-${i + 1}`,
       kind: "image" as const,
       mediaId: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
@@ -91,10 +90,8 @@ describe("public albums pages", () => {
     }));
 
     render(<AlbumBentoGallery title="อัลบั้มใหญ่" items={manyItems} youtubeAllowed={false} />);
-    expect(screen.getAllByRole("button", { name: /^ขยายดูภาพ/ }).length).toBe(ALBUM_GALLERY_BATCH);
-    expect(screen.getByText(`แสดงแล้ว ${ALBUM_GALLERY_BATCH} จาก ${manyItems.length} รายการ`)).toBeTruthy();
-
-    await user.click(screen.getByRole("button", { name: /แสดงเพิ่มอีก 6 รายการ/ }));
     expect(screen.getAllByRole("button", { name: /^ขยายดูภาพ/ }).length).toBe(manyItems.length);
+    expect(screen.queryByRole("button", { name: /แสดงเพิ่ม/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /แสดงทั้งหมด/ })).toBeNull();
   });
 });

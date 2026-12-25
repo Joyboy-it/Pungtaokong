@@ -97,10 +97,43 @@
   white-space: nowrap;
 }
 
-.toolButton:hover,
-.navButton:hover:not(:disabled) {
+.navButton {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  width: 52px;
+  height: 52px;
+  min-width: 52px;
+  min-height: 52px;
+  padding: 0;
+  border: 1.5px solid rgb(253 230 138 / 0.42);
+  border-radius: 999px;
+  transform: translateY(-50%);
+  background: rgb(26 17 16 / 0.78);
+  color: #fffaf5;
+  box-shadow:
+    0 10px 28px rgb(0 0 0 / 0.42),
+    inset 0 1px 0 rgb(255 255 255 / 0.12);
+  backdrop-filter: blur(10px);
+}
+
+.navPrev {
+  left: 8px;
+}
+
+.navNext {
+  right: 8px;
+}
+
+.toolButton:hover {
   background: rgb(255 255 255 / 0.18);
   border-color: rgb(253 230 138 / 0.7);
+}
+
+.navButton:hover:not(:disabled) {
+  background: var(--site-brand);
+  border-color: rgb(253 230 138 / 0.85);
+  color: #fde68a;
 }
 
 .toolButton:focus-visible,
@@ -124,6 +157,14 @@
   cursor: not-allowed;
 }
 
+.stageWrap {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
 .stage {
   position: relative;
   flex: 1 1 0;
@@ -132,7 +173,7 @@
   justify-content: center;
   min-width: 0;
   min-height: 0;
-  padding: 14px 20px;
+  padding: 14px 68px;
   overflow: hidden;
 }
 
@@ -262,13 +303,6 @@
   color: #fffaf5;
 }
 
-.navBar {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-}
-
 .filmstrip {
   display: flex;
   align-items: center;
@@ -350,15 +384,46 @@
     padding: 10px 20px;
   }
 
-  .toolButton,
-  .navButton {
+  .toolButton {
     min-height: 40px;
+  }
+
+  .navButton {
+    width: 56px;
+    height: 56px;
+    min-width: 56px;
+    min-height: 56px;
+  }
+
+  .navPrev {
+    left: 16px;
+  }
+
+  .navNext {
+    right: 16px;
+  }
+
+  .stage {
+    padding-left: 84px;
+    padding-right: 84px;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .photo {
     animation: lightboxIn 220ms ease-out;
+  }
+
+  .navButton {
+    transition:
+      transform 180ms cubic-bezier(0.22, 0.61, 0.36, 1),
+      background-color 180ms cubic-bezier(0.22, 0.61, 0.36, 1),
+      border-color 180ms cubic-bezier(0.22, 0.61, 0.36, 1),
+      color 180ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+
+  .navButton:hover:not(:disabled) {
+    transform: translateY(-50%) scale(1.06);
   }
 }
 

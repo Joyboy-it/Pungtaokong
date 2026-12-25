@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Film, Images, LayoutGrid, Maximize2, Play, Sparkles } from "lucide-react";
+import { Film, Images, LayoutGrid, Maximize2, Play, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { AlbumImageItem, AlbumItem, AlbumVideoItem } from "@/modules/site-content";
 import { MediaLightbox } from "../../_components/MediaLightbox";
@@ -8,8 +8,6 @@ import type { LightboxItem } from "../../_components/MediaLightbox";
 import styles from "../albums.module.css";
 
 type MediaFilter = "all" | "image" | "video";
-
-export const ALBUM_GALLERY_BATCH = 24;
 
 function toLightboxItems(items: AlbumItem[]): LightboxItem[] {
   return items.map((item, idx) =>
@@ -49,7 +47,6 @@ export function AlbumBentoGallery({
   youtubeAllowed: boolean;
 }) {
   const [filter, setFilter] = useState<MediaFilter>("all");
-  const [visiblePhotoCount, setVisiblePhotoCount] = useState(ALBUM_GALLERY_BATCH);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
   const videos = useMemo(
@@ -71,18 +68,12 @@ export function AlbumBentoGallery({
     return [...videos, ...photos];
   }, [filter, photos, videos]);
 
-  const renderedPhotos = useMemo(
-    () => (showPhotos ? photos.slice(0, visiblePhotoCount) : []),
-    [photos, showPhotos, visiblePhotoCount],
-  );
-  const remainingPhotos = showPhotos ? Math.max(0, photos.length - renderedPhotos.length) : 0;
   const lightboxItems = useMemo(() => toLightboxItems(visible), [visible]);
   const hasExplicitFeaturedPhoto = useMemo(() => photos.some((item) => item.featured), [photos]);
   const photoIndexOffset = showVideos ? videos.length : 0;
 
   function selectFilter(next: MediaFilter) {
     setFilter(next);
-    setVisiblePhotoCount(ALBUM_GALLERY_BATCH);
     setActiveIndex(null);
   }
 
@@ -220,7 +211,7 @@ export function AlbumBentoGallery({
           ) : null}
 
           <div className={styles.bentoGrid}>
-            {renderedPhotos.map((item, idx) => {
+            {photos.map((item, idx) => {
               const isFeatured = item.featured || (!hasExplicitFeaturedPhoto && idx === 0 && photos.length >= 3);
               const tileClass = isFeatured
                 ? `${styles.bentoTile} ${styles.tileFeatured}`
@@ -267,33 +258,6 @@ export function AlbumBentoGallery({
               );
             })}
           </div>
-
-          {remainingPhotos > 0 ? (
-            <div className={styles.loadMoreBar}>
-              <p className={styles.loadMoreMeta}>
-                แสดงแล้ว {renderedPhotos.length} จาก {photos.length} รายการ
-              </p>
-              <div className={styles.loadMoreActions}>
-                <button
-                  type="button"
-                  className={styles.loadMoreBtn}
-                  onClick={() => setVisiblePhotoCount((prev) => prev + ALBUM_GALLERY_BATCH)}
-                >
-                  <ChevronDown size={18} strokeWidth={2.2} aria-hidden="true" />
-                  แสดงเพิ่มอีก {Math.min(ALBUM_GALLERY_BATCH, remainingPhotos)} รายการ
-                </button>
-                {remainingPhotos > ALBUM_GALLERY_BATCH ? (
-                  <button
-                    type="button"
-                    className={styles.loadMoreAllBtn}
-                    onClick={() => setVisiblePhotoCount(photos.length)}
-                  >
-                    แสดงทั้งหมด ({photos.length})
-                  </button>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
         </div>
       ) : null}
 
